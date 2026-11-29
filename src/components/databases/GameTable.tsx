@@ -11,6 +11,8 @@ import { useStore } from "zustand";
 import type { GameSort, NormalizedGame } from "@/bindings";
 import { activeTabAtom, tabsAtom } from "@/state/atoms";
 import { FAVORITE_YELLOW, useFavorites } from "@/utils/accounts/favorites";
+import { accountOwner, moveCount } from "@/utils/gameDisplay";
+import { GameFooter, PlayerLine, ResultCell, TimeControl, useGameMeta } from "./gameCard/GameParts";
 import { getDatabases, query_games } from "@/utils/db";
 import { createTab } from "@/utils/tabs";
 import { DatabaseViewStateContext } from "./DatabaseViewStateContext";
@@ -20,6 +22,12 @@ import { GameFilters } from "./GameFilters";
 import classes from "./styles.module.css";
 import { useGameCollection } from "./useGameCollection";
 
+/** Opening name and visible ending of a row (computed per visible game). */
+function OpeningCell({ game }: { game: NormalizedGame }) {
+  const { final, opening } = useGameMeta(game);
+  return <GameFooter opening={opening} plies={null} ending={final?.ending} />;
+}
+
 /** The favorites filter loads every game, so it is only offered for small databases. */
 const FAVORITES_FILTER_MAX = 5000;
 
@@ -28,6 +36,7 @@ function GameTable() {
   const store = useContext(DatabaseViewStateContext)!;
 
   const file = useStore(store, (s) => s.database?.file)!;
+  const owner = accountOwner(file ?? "");
   const initialTotalCount = useStore(store, (s) => s.database?.game_count);
   const { data: databases } = useSWR(file ? "databases" : null, getDatabases);
   const database = databases?.find((database) => database.file === file);
@@ -202,41 +211,40 @@ function GameTable() {
               },
             },
             {
-              accessor: "white",
-              noWrap: true,
-              render: ({ white, white_elo }) => (
-                <div>
-                  <Text size="sm" fw={500}>
-                    {white}
-                  </Text>
-                  <Text size="xs" c="dimmed">
-                    {white_elo === 0 ? "Unrated" : white_elo}
-                  </Text>
-                </div>
-              ),
+              accessor: "time_control",
+              title: "",
+              width: 72,
+              render: (game) => <TimeControl tc={game.time_control} />,
             },
             {
-              accessor: "black",
-              noWrap: true,
-              render: ({ black, black_elo }) => (
-                <div>
-                  <Text size="sm" fw={500}>
-                    {black}
-                  </Text>
-                  <Text size="xs" c="dimmed">
-                    {black_elo === 0 ? "Unrated" : black_elo}
-                  </Text>
+              accessor: "white",
+              title: t("Databases.Columns.Players"),
+              render: (game) => (
+                <div className={classes.players}>
+                  <PlayerLine name={game.white} rating={game.white_elo} color="white" />
+                  <PlayerLine name={game.black} rating={game.black_elo} color="black" />
                 </div>
               ),
             },
-            { accessor: "date", sortable: true },
             {
               accessor: "result",
-              render: ({ result }) => result?.replaceAll("1/2", "½"),
+              title: t("Databases.Columns.Result"),
+              width: 90,
+              render: (game) => <ResultCell game={game} owner={owner} />,
             },
-            { accessor: "event", noWrap: true },
-            { accessor: "ply_count", title: "Plies", sortable: true },
-            { accessor: "site", noWrap: true },
+            {
+              accessor: "event",
+              title: t("Databases.Columns.Opening"),
+              render: (game) => <OpeningCell game={game} />,
+            },
+            {
+              accessor: "ply_count",
+              title: t("Databases.Columns.Moves"),
+              sortable: true,
+              width: 80,
+              render: ({ ply_count }) => moveCount(ply_count) ?? "–",
+            },
+            { accessor: "date", title: t("Databases.Columns.Date"), sortable: true, width: 110 },
           ]}
           rowClassName={(_, i) => (i === selectedGame ? classes.selected : "")}
           noRecordsText={
