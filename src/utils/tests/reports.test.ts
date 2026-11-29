@@ -77,14 +77,17 @@ describe("report format", () => {
         });
     });
 
-    test("older reports with forced moves load them as best", () => {
+    test("older reports are classified again from their engine analysis", () => {
         const report = sampleReport();
         const old = JSON.parse(serializeReport(report));
+        // An older rule set: a "forced" category and stale counts.
         old.classified[0].classification = "forced";
         old.summary.white.counts = { ...old.summary.white.counts, forced: 2, best: 1 };
         const parsed = parseReport(JSON.stringify(old));
-        expect(parsed.classified[0].classification).toBe("best");
-        expect(parsed.summary.white.counts.best).toBe(3);
+        expect(parsed.classified.map((m) => m.classification)).toEqual(
+            report.classified.map((m) => m.classification),
+        );
+        expect(parsed.summary).toEqual(report.summary);
         expect("forced" in parsed.summary.white.counts).toBe(false);
     });
 
