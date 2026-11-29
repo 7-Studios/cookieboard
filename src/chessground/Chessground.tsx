@@ -113,7 +113,7 @@ function snapBack(api: Api) {
   const piece = api.state.draggable.current?.element;
   if (!(piece instanceof HTMLElement)) return;
   piece.classList.add("cb-snapback");
-  setTimeout(() => piece.classList.remove("cb-snapback"), 180);
+  setTimeout(() => piece.classList.remove("cb-snapback"), 130);
 }
 export interface ChessgroundRef {
   playPremove: () => boolean;
