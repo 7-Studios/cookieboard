@@ -1,4 +1,7 @@
 /**
+ * Fallback Game Rating (the main one is the likelihood model in gameRatingModel.ts,
+ * used when a side has enough informative moves).
+ *
  * Estimated "Game Rating": the rating a player's moves in this one game looked
  * like, in the spirit of chess.com's Game Review, which only says it compares the
  * quality of the moves with what is expected at the player's rating (formula not
