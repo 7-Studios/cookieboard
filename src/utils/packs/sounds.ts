@@ -28,7 +28,7 @@ export const SOUND_EVENTS = [
 ] as const;
 export type SoundEvent = (typeof SOUND_EVENTS)[number];
 
-export const SOUND_EXTENSIONS = ["mp3", "ogg", "wav"] as const;
+export const SOUND_EXTENSIONS = ["mp3", "ogg", "wav", "webm"] as const;
 
 const LEGACY_NAMES: Partial<Record<SoundEvent, string>> = {
     move: "Move",
@@ -132,7 +132,7 @@ export function groupBundledSounds(modules: Record<string, string>): BundledSoun
 }
 
 export const BUNDLED_SOUND_PACKS: BundledSoundPack[] = groupBundledSounds(
-    import.meta.glob("/assets/packs/sounds/*/*.{mp3,ogg,wav,MP3,OGG,WAV}", {
+    import.meta.glob("/assets/packs/sounds/*/*.{mp3,ogg,wav,webm,MP3,OGG,WAV,WEBM}", {
         eager: true,
         query: "?url",
         import: "default",
@@ -149,10 +149,10 @@ export function isCompleteSoundPack(fileNames: string[]): boolean {
     );
 }
 
-const PREFERRED_SOUND_PACKS = ["neo", "chesscom"];
+const PREFERRED_SOUND_PACKS = ["default", "neo", "chesscom"];
 
 /**
- * Default: a bundled neo/chesscom pack as soon as it has a move sound (the
+ * Default: a bundled Default/neo/chesscom pack as soon as it has a move sound (the
  * events it lacks use the standard collection's sound), else the first complete
  * bundled pack, else "standard".
  */

@@ -6,6 +6,7 @@ import { initReactI18next } from "react-i18next";
 import App from "./App";
 import { appDataDir } from "@tauri-apps/api/path";
 import { migrateLegacyPaths } from "./utils/legacyPaths";
+import { migratePackIds } from "./utils/packs/migrate";
 
 import be_BY from "./translation/be-BY.json";
 import de_DE from "./translation/de-DE.json";
@@ -61,6 +62,8 @@ dayjs.extend(customParseFormat);
 setAutoFreeze(false);
 
 async function start() {
+  // Renamed bundled packs (neo sounds -> Default, neo pieces -> Neo).
+  migratePackIds(localStorage);
   try {
     // Settings copied from En Croissant may point into its old data folder.
     if (await migrateLegacyPaths(localStorage, appDataDir)) {
