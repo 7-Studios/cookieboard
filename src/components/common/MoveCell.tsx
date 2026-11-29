@@ -3,7 +3,7 @@ import { IconFlag } from "@tabler/icons-react";
 import { useAtom } from "jotai";
 import type { ReactNode, RefObject } from "react";
 import { currentShowCommentsAtom, moveNotationTypeAtom } from "@/state/atoms";
-import { ANNOTATION_INFO, type Annotation, addPieceSymbol } from "@/utils/annotation";
+import { type Annotation, addPieceSymbol } from "@/utils/annotation";
 import { ClassificationIcon } from "@/components/icons/classification/ClassificationIcon";
 import { CLASSIFICATION_COLORS } from "@/components/icons/classification/glyphs";
 import type { Classification } from "@/utils/classification/types";
@@ -36,9 +36,10 @@ interface MoveCellProps {
 function MoveCell(props: MoveCellProps) {
   const [moveNotationType] = useAtom(moveNotationTypeAtom);
   const [showComments] = useAtom(currentShowCommentsAtom);
-  const visualAnnotation = showComments ? props.annotations[0] : "";
-
-  const color = ANNOTATION_INFO[visualAnnotation]?.color || "gray";
+  // Text color comes only from the classification (see MOVE_LIST_ICONS below); NAGs
+  // such as "?!" (written by the report) used to tint the move and the selected-move
+  // background amber, which read like a classification color.
+  const color = "gray";
   const theme = useMantineTheme();
   const hoverOpacity = props.isCurrentVariation ? 0.25 : 0.1;
   let baseLight = theme.colors.gray[8];
@@ -47,13 +48,6 @@ function MoveCell(props: MoveCellProps) {
   let hoverDark = rgba(baseDark, hoverOpacity);
   let darkBg = "transparent";
   let lightBg = "transparent";
-
-  if (color !== "gray") {
-    baseLight = theme.colors[color][6];
-    hoverLight = rgba(baseLight, hoverOpacity);
-    baseDark = theme.colors[color][6];
-    hoverDark = rgba(baseDark, hoverOpacity);
-  }
 
   if (props.isCurrentVariation) {
     darkBg = rgba(theme.colors[color][6], 0.2);
