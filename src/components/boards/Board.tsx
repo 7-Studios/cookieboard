@@ -53,6 +53,12 @@ import { ANNOTATION_INFO, isBasicAnnotation } from "@/utils/annotation";
 import { getMoveDestination, getVariationLine } from "@/utils/chess";
 import { chessopsError, forceEnPassant, positionFromFen } from "@/utils/chessops";
 import { getTabFile, getTabGameNumber } from "@/utils/tabs";
+import {
+  DRAWING_BRUSHES,
+  ENGINE_ARROW_COLORS,
+  styledArrow,
+  stylizeShapes,
+} from "@/chessground/arrows";
 import { classificationBoardSvg } from "@/components/icons/classification/glyphs";
 import { findClassifiedMove } from "@/utils/classification/lookup";
 import ShowMaterial from "../common/ShowMaterial";
@@ -302,6 +308,14 @@ function Board({
     }
   }
 
+  // CookieBoard: engine arrows in chess.com style (orange for the first engine).
+  shapes = shapes.map((s) => {
+    const slot = arrowColors.findIndex((c) => c.strong === s.brush || c.pale === s.brush);
+    if (slot === -1 || !s.dest) return s;
+    const weight = s.brush === arrowColors[slot].strong ? "primary" : "secondary";
+    return styledArrow(s.orig, s.dest, orientation, ENGINE_ARROW_COLORS[slot], weight);
+  });
+
   // Variation arrows: show all children moves when there are alternatives
   if (showVariationArrows && !practicing && currentNode.children.length > 1) {
     for (const child of currentNode.children) {
@@ -327,6 +341,9 @@ function Board({
   if (!awaitingMove && currentNode.shapes.length > 0) {
     shapes = shapes.concat(currentNode.shapes);
   }
+
+  // CookieBoard: user arrows, highlights and variation arrows in chess.com style.
+  shapes = stylizeShapes(shapes, orientation);
 
   // CookieBoard: classification mark in the top-right corner of the destination square.
   const classificationSquare = currentClassification ? getMoveDestination(currentNode) : undefined;
@@ -609,6 +626,7 @@ function Board({
                   defaultSnapToValidMove: snapArrows,
                   autoShapes: shapes,
                   brushes: {
+                    ...DRAWING_BRUSHES,
                     variation: {
                       key: "v",
                       color: "#9b59b6",

@@ -126,3 +126,25 @@ body {
 cg-container svg.cg-custom-svgs svg {
   overflow: visible;
 }
+
+/*
+ * CookieBoard arrows: finished shapes are redrawn as chess.com-style custom SVGs
+ * (src/chessground/arrows.ts). Hide chessground's native copies, but keep the
+ * arrow being drawn ("current" in its hash) visible while dragging.
+ */
+cg-container svg.cg-shapes g g:not([cgHash*="true"]),
+cg-container svg.cg-shapes-below g g:not([cgHash*="true"]) {
+  display: none;
+}
+
+/* CookieBoard: chess.com-style cursor (set by src/chessground/Chessground.tsx). */
+.cg-wrap.manipulable cg-board {
+  cursor: default;
+}
+[data-cb-cursor="grab"] cg-board {
+  cursor: grab;
+}
+[data-cb-cursor="grabbing"] cg-board,
+[data-cb-cursor="grabbing"] cg-board piece {
+  cursor: grabbing;
+}
