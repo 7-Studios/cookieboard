@@ -194,7 +194,7 @@ function PuzzleBoard({
           }
           turnColor={turn}
           fen={currentNode.fen}
-          check={moveHighlight && pos?.isCheck()}
+          check={false}
         />
       </Box>
     </Box>
