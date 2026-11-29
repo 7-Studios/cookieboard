@@ -60,6 +60,23 @@ export function pieceAnimation(
   return { ...animation, enabled: (animation?.enabled ?? true) && duration > 0, duration };
 }
 
+/** "grab" over a movable piece, "grabbing" while dragging, "" otherwise (right-click drawing too). */
+export function boardCursor(
+  api: Api,
+  e: Pick<PointerEvent, "clientX" | "clientY" | "buttons">,
+): string {
+  const s = api.state;
+  if (e.buttons & 2 || s.drawable.current) return "";
+  if (s.draggable.current) return "grabbing";
+  if (s.viewOnly || !s.movable.color) return "";
+  const key = api.getKeyAtDomPos([e.clientX, e.clientY]);
+  const piece = key ? s.pieces.get(key) : undefined;
+  if (!piece) return "";
+  const movable = s.movable.free || s.movable.color === "both" || s.movable.color === piece.color;
+  const premovable = s.premovable.enabled && piece.color === s.movable.color;
+  return movable || premovable ? "grab" : "";
+}
+
 export interface ChessgroundRef {
   playPremove: () => boolean;
   cancelPremove: () => void;
@@ -91,6 +108,28 @@ export function Chessground({ ref, ...props }: ChessgroundProps) {
   useEffect(() => {
     if (!api || !boardRef.current) return;
     return syncBoardBounds(boardRef.current, api);
+  }, [api]);
+
+  // chess.com-style cursor: open hand over pieces that can move, closed hand while dragging.
+  useEffect(() => {
+    const el = boardRef.current;
+    if (!api || !el) return;
+    const update = (e: PointerEvent) => {
+      el.dataset.cbCursor = boardCursor(api, e);
+    };
+    const reset = () => {
+      el.dataset.cbCursor = "";
+    };
+    el.addEventListener("pointermove", update);
+    el.addEventListener("pointerdown", update);
+    el.addEventListener("pointerup", update);
+    el.addEventListener("pointerleave", reset);
+    return () => {
+      el.removeEventListener("pointermove", update);
+      el.removeEventListener("pointerdown", update);
+      el.removeEventListener("pointerup", update);
+      el.removeEventListener("pointerleave", reset);
+    };
   }, [api]);
 
   useEffect(() => {
