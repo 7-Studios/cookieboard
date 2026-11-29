@@ -1,54 +1,68 @@
 /**
  * Estimated "Game Rating": the rating a player's moves in this one game looked
  * like, in the spirit of chess.com's Game Review. chess.com's formula is not
- * public, so this is a heuristic:
+ * public, so this is a conservative heuristic:
  *
- * 1. Accuracy (Lichess-style, 0–100) maps to a rating through the monotonic
- *    piecewise-linear table below. The anchors were picked so typical club
- *    results land where players expect (≈70% ≈ 1200, ≈85% ≈ 2000, ≈95% ≈ 2700).
- * 2. When the PGN has the player's real rating, the estimate is pulled toward it
- *    (RATING_WEIGHT), since one game says little on its own. Short games lean on
- *    it more.
- * 3. The result is clamped to [MIN_RATING, MAX_RATING] and rounded to 10.
+ * 1. EXPECTED_ACCURACY gives the typical Lichess-style accuracy at each rating.
+ *    That accuracy runs high even at club level (≈78% around 600), so mapping
+ *    accuracy straight to rating overshot (81.6% at 608 came out ≈ 1440).
+ * 2. With the player's rating from the PGN, the estimate starts there and moves by
+ *    POINTS_PER_ACCURACY for every accuracy point above or below what that rating
+ *    usually plays, capped at ±MAX_SWING and shrunk in short games.
+ * 3. Without a rating, the accuracy is read back through the same table.
+ * 4. The result is clamped to [MIN_RATING, MAX_RATING] and rounded to 10.
  */
 
 export const MIN_RATING = 100;
 export const MAX_RATING = 3200;
 
-/** [accuracy, rating] anchors; must be increasing in both columns. */
-export const ACCURACY_TO_RATING: readonly (readonly [number, number])[] = [
-    [0, 100],
-    [40, 250],
-    [50, 450],
-    [60, 800],
-    [70, 1200],
-    [80, 1700],
-    [85, 2000],
-    [90, 2350],
-    [95, 2700],
-    [98, 3000],
-    [100, 3200],
+/** [rating, typical accuracy] anchors; increasing in both columns. */
+export const EXPECTED_ACCURACY: readonly (readonly [number, number])[] = [
+    [100, 70],
+    [400, 75.5],
+    [800, 79],
+    [1200, 82],
+    [1600, 85],
+    [2000, 88],
+    [2400, 91],
+    [2800, 94],
+    [3200, 96.5],
 ];
 
-/** Weight of the PGN rating once the player made at least FULL_GAME_MOVES moves. */
-export const RATING_WEIGHT = 0.3;
+/** Rating points per accuracy point away from the expected accuracy. */
+export const POINTS_PER_ACCURACY = 60;
+/** Largest move away from the PGN rating that one game can justify. */
+export const MAX_SWING = 400;
+/** Games shorter than this (moves by the player) move the estimate less. */
 const FULL_GAME_MOVES = 25;
 /** Below this many moves there is too little to estimate from. */
 export const MIN_MOVES = 5;
 
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
 
-/** Rating for an accuracy, interpolated in ACCURACY_TO_RATING. */
-export function ratingFromAccuracy(accuracy: number): number {
-    const a = clamp(accuracy, 0, 100);
-    for (let i = 1; i < ACCURACY_TO_RATING.length; i++) {
-        const [a1, r1] = ACCURACY_TO_RATING[i];
-        if (a <= a1) {
-            const [a0, r0] = ACCURACY_TO_RATING[i - 1];
-            return r0 + ((a - a0) / (a1 - a0)) * (r1 - r0);
-        }
+function interpolate(
+    table: readonly (readonly [number, number])[],
+    x: number,
+    from: 0 | 1,
+): number {
+    const to = from === 0 ? 1 : 0;
+    if (x <= table[0][from]) return table[0][to];
+    for (let i = 1; i < table.length; i++) {
+        const [a0, b0] = [table[i - 1][from], table[i - 1][to]];
+        const [a1, b1] = [table[i][from], table[i][to]];
+        if (x <= a1) return b0 + ((x - a0) / (a1 - a0)) * (b1 - b0);
     }
-    return MAX_RATING;
+    return table[table.length - 1][to];
+}
+
+/** Typical accuracy at a rating. */
+export function expectedAccuracy(rating: number): number {
+    return interpolate(EXPECTED_ACCURACY, rating, 0);
+}
+
+/** Rating whose typical accuracy this is (used when the PGN has no rating). */
+export function ratingFromAccuracy(accuracy: number): number {
+    return interpolate(EXPECTED_ACCURACY, accuracy, 1);
 }
 
 /**
@@ -61,12 +75,14 @@ export function estimateGameRating(params: {
     rating?: number | null;
 }): number | null {
     if (params.moves < MIN_MOVES) return null;
-    let estimate = ratingFromAccuracy(params.accuracy);
+    let estimate: number;
     if (params.rating && params.rating > 0) {
-        // Fewer moves: less evidence, more weight on the known rating (up to 0.6).
-        const shortness = clamp((FULL_GAME_MOVES - params.moves) / FULL_GAME_MOVES, 0, 1);
-        const weight = RATING_WEIGHT + (0.6 - RATING_WEIGHT) * shortness;
-        estimate = estimate * (1 - weight) + params.rating * weight;
+        const length = clamp(params.moves / FULL_GAME_MOVES, 0, 1);
+        const swing =
+            (params.accuracy - expectedAccuracy(params.rating)) * POINTS_PER_ACCURACY * length;
+        estimate = params.rating + clamp(swing, -MAX_SWING, MAX_SWING);
+    } else {
+        estimate = ratingFromAccuracy(params.accuracy);
     }
     return Math.round(clamp(estimate, MIN_RATING, MAX_RATING) / 10) * 10;
 }
