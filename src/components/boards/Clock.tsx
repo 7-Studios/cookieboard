@@ -1,9 +1,12 @@
 import { Paper, Progress, Text } from "@mantine/core";
-import { useContext } from "react";
+import { useContext, useEffect, useRef } from "react";
 import { match } from "ts-pattern";
 import { useStore } from "zustand";
 import { positionFromFen } from "@/utils/chessops";
 import { getClockInfo } from "@/utils/clock";
+import { playSoundEvent } from "@/utils/sound";
+
+const LOW_TIME_MS = 10_000;
 import { TreeStateContext } from "../common/TreeStateContext";
 import classes from "./Clock.module.css";
 
@@ -39,6 +42,20 @@ function Clock({
     .with("white", () => white.value)
     .with("black", () => black.value)
     .otherwise(() => undefined);
+  // CookieBoard: "low-time" sound once when a live clock drops under 10 seconds.
+  const liveTime = color === "white" ? whiteTime : blackTime;
+  const lowTimePlayed = useRef(false);
+  useEffect(() => {
+    if (liveTime === undefined || liveTime > LOW_TIME_MS) {
+      lowTimePlayed.current = false;
+      return;
+    }
+    if (turn === color && liveTime > 0 && !lowTimePlayed.current) {
+      lowTimePlayed.current = true;
+      playSoundEvent("low-time", { force: true });
+    }
+  }, [liveTime, turn, color]);
+
   const progress = match(color)
     .with("white", () => white.progress)
     .with("black", () => black.progress)

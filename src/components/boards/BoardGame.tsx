@@ -68,6 +68,7 @@ import Board from "./Board";
 import BoardControls from "./BoardControls";
 import EditingCard from "./EditingCard";
 import { OpponentForm, type OpponentSettings } from "./OpponentForm";
+import { playSoundEvent } from "@/utils/sound";
 
 function gameResultToOutcome(result: GameResult): Outcome {
   if (result.type === "whiteWins") return "1-0";
@@ -327,6 +328,7 @@ function BoardGame() {
       setBlackTime(state.blackTime !== null ? Number(state.blackTime) : null);
 
       setGameState("playing");
+      playSoundEvent("game-start", { force: true });
 
       setFen(state.initialFen);
       for (const move of mapBackendMoves(state.moves)) {
@@ -498,6 +500,7 @@ function BoardGame() {
 
       setGameState("gameOver");
       setResult(gameResultToOutcome(payload.result));
+      playSoundEvent("game-end", { force: true });
     });
 
     return () => {

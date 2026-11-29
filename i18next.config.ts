@@ -34,6 +34,7 @@ export default defineConfig({
             "Files.FileType.*",
             "SideBar.*",
             "Classification.*",
+            "Settings.Sound.Events.*",
             "Settings.Keybinds.Actions.*",
             "TimeControl.*",
             "Annotate.*",
