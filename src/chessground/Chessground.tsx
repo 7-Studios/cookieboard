@@ -150,7 +150,8 @@ export function Chessground({ ref, ...props }: ChessgroundProps) {
     const drop = (e: PointerEvent) => {
       // Runs before chessground's mouseup handler, while the drag is still in its state.
       if (isIllegalDrop(api, e)) playSoundEvent("illegal", { exact: true, force: true });
-      update(e);
+      // chessground ends the drag on mouseup, which fires after pointerup.
+      setTimeout(() => update(e), 0);
     };
     el.addEventListener("pointerup", drop);
     el.addEventListener("pointerleave", reset);
