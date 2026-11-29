@@ -65,7 +65,7 @@ body {
 
 /* Selected piece: chess.com's translucent yellow (≈ #F6EB78 on light, #DAC34B on dark). */
 cg-board square.selected {
-  background: rgba(255, 255, 51, 0.5);
+  background: rgba(255, 255, 52, 0.5);
 }
 
 cg-board square.move-dest {

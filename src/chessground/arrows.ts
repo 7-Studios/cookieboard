@@ -1,5 +1,6 @@
 import type { DrawShape } from "@lichess-org/chessground/draw";
 import type { Color, Key } from "@lichess-org/chessground/types";
+import { ENGINE_ARROW } from "@/styles/boardColors";
 
 /**
  * chess.com-style arrows and square highlights, drawn as chessground
@@ -14,8 +15,8 @@ export const ARROW_COLORS = {
     red: "#F24C3D",
     blue: "#48C1F9",
     purple: "#B07BD8",
-    /** Engine suggestions (chess.com's light blue). */
-    sky: "#5DB4E3",
+    /** Engine suggestions: chess.com's light blue (drawn at ENGINE_ARROW_OPACITY). */
+    sky: ENGINE_ARROW.color,
 } as const;
 
 /** Right-click brushes → colors (no modifier = orange, shift/ctrl = red, alt = blue, both = green). */
@@ -108,8 +109,9 @@ export function arrowSvg(
     dy: number,
     color: string,
     weight: ArrowWeight = "primary",
+    opacity?: number,
 ): string {
-    const g = GEOMETRY[weight];
+    const g = { ...GEOMETRY[weight], ...(opacity !== undefined && { opacity }) };
     const polys: string[] = [];
     if (isKnightJump(dx, dy)) {
         // L-shape: long leg first, then a short leg ending in the head.
@@ -136,6 +138,9 @@ export function squareHighlightSvg(color: string): string {
 }
 
 /** Engine arrow colors by engine slot (first engine = chess.com's light blue; user arrows stay orange). */
+/** chess.com's engine arrow: rgba(72, 193, 248, 0.64) (measured from Luka's prints). */
+export const ENGINE_ARROW_OPACITY = ENGINE_ARROW.opacity;
+
 export const ENGINE_ARROW_COLORS = [
     ARROW_COLORS.sky,
     ARROW_COLORS.green,
@@ -161,10 +166,15 @@ export function styledArrow(
     orientation: Color,
     color: string,
     weight: ArrowWeight = "primary",
+    opacity?: number,
 ): DrawShape {
     const [dx, dy] = screenDelta(orig, dest, orientation);
     // `dest` is kept (no brush, so chessground draws nothing for it) for de-duplication.
-    return { orig, dest, customSvg: { html: arrowSvg(dx, dy, color, weight), center: "orig" } };
+    return {
+        orig,
+        dest,
+        customSvg: { html: arrowSvg(dx, dy, color, weight, opacity), center: "orig" },
+    };
 }
 
 /**
