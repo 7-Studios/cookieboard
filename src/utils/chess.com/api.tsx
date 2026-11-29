@@ -9,6 +9,7 @@ import { ChildNode, defaultGame, makePgn, type PgnNodeData } from "chessops/pgn"
 import { makeSan } from "chessops/san";
 import { z } from "zod";
 import { events } from "@/bindings";
+import { KEEP_RECENT } from "@/utils/accounts/retention";
 import { apiHeaders } from "@/utils/http";
 import { getDatabasesDir } from "../directories";
 import { decodeTCN } from "./tcn";
@@ -99,49 +100,74 @@ async function getGameArchives(player: string) {
   return (await response.json()) as Archive;
 }
 
-export async function downloadChessCom(player: string, timestamp: number | null) {
-  const timestampDate = new Date(timestamp ?? 0);
-  const approximateDate = new Date(timestampDate.getFullYear(), timestampDate.getMonth(), 1);
-  const archives = await getGameArchives(player);
-  const file = await resolve(await getDatabasesDir(), `${player}_chesscom.pgn`);
-  info(`Found ${archives.archives.length} archives for ${player}`);
-  writeTextFile(file, "", {
-    append: false,
-  });
-  const filteredArchives = archives.archives.filter((archive) => {
-    const [year, month] = archive.split("/").slice(-2);
-    const archiveDate = new Date(Number.parseInt(year), Number.parseInt(month) - 1);
-    return archiveDate >= approximateDate;
-  });
-
-  for (const archive of filteredArchives) {
-    info(`Fetching games for ${player} from ${archive}`);
-    const response = await fetch(archive, {
-      headers: apiHeaders(),
-      method: "GET",
+/** Games of one monthly archive, or null (after a notification) when it fails. */
+async function fetchArchiveGames(player: string, archive: string) {
+  info(`Fetching games for ${player} from ${archive}`);
+  const response = await fetch(archive, { headers: apiHeaders(), method: "GET" });
+  const games = ChessComGames.safeParse(await response.json());
+  if (!games.success) {
+    error(`Failed to fetch Chess.com games: ${response.status} ${response.url}`);
+    notifications.show({
+      title: "Failed to fetch Chess.com games",
+      message: `Could not find games for "${player}" on chess.com for ${archive}`,
+      color: "red",
+      icon: <IconX />,
     });
-    const games = ChessComGames.safeParse(await response.json());
-
-    if (!games.success) {
-      error(`Failed to fetch Chess.com games: ${response.status} ${response.url}`);
-      notifications.show({
-        title: "Failed to fetch Chess.com games",
-        message: `Could not find games for "${player}" on chess.com for ${archive}`,
-        color: "red",
-        icon: <IconX />,
-      });
-      return;
-    }
-
-    writeTextFile(file, games.data.games.map((g) => g.pgn).join("\n"), {
-      append: true,
-    });
-    events.progressEvent.emit({
-      finished: false,
-      id: `chesscom_${player}`,
-      progress: (filteredArchives.indexOf(archive) / filteredArchives.length) * 100,
-    });
+    return null;
   }
+  return games.data.games;
+}
+
+/**
+ * Writes the player's games to `<databases dir>/<player>_chesscom.pgn` for conversion.
+ * - First sync (`timestamp` null): only the KEEP_RECENT most recent games, reading
+ *   monthly archives from the newest back until there are enough.
+ * - Later syncs: every archive from the month of the last stored game on (games
+ *   already in the database are skipped by the conversion).
+ */
+export async function downloadChessCom(player: string, timestamp: number | null) {
+  const archives = (await getGameArchives(player)).archives;
+  const file = await resolve(await getDatabasesDir(), `${player}_chesscom.pgn`);
+  info(`Found ${archives.length} archives for ${player}`);
+  const progress = (value: number) =>
+    events.progressEvent.emit({ finished: false, id: `chesscom_${player}`, progress: value });
+
+  type Game = NonNullable<Awaited<ReturnType<typeof fetchArchiveGames>>>[number];
+  const collected: Game[] = [];
+
+  if (timestamp === null) {
+    for (const archive of [...archives].reverse()) {
+      const games = await fetchArchiveGames(player, archive);
+      if (!games) return;
+      collected.push(...games);
+      progress(Math.min(99, (collected.length / KEEP_RECENT) * 100));
+      if (collected.length >= KEEP_RECENT) break;
+    }
+    collected.sort((a, b) => a.end_time - b.end_time);
+    collected.splice(0, Math.max(0, collected.length - KEEP_RECENT));
+  } else {
+    const timestampDate = new Date(timestamp);
+    const approximateDate = new Date(timestampDate.getFullYear(), timestampDate.getMonth(), 1);
+    const recent = archives.filter((archive) => {
+      const [year, month] = archive.split("/").slice(-2);
+      return new Date(Number.parseInt(year), Number.parseInt(month) - 1) >= approximateDate;
+    });
+    for (const [i, archive] of recent.entries()) {
+      const games = await fetchArchiveGames(player, archive);
+      if (!games) return;
+      collected.push(...games);
+      progress((i / recent.length) * 100);
+    }
+  }
+
+  await writeTextFile(
+    file,
+    collected
+      .map((g) => g.pgn)
+      .filter(Boolean)
+      .join("\n"),
+    { append: false },
+  );
   events.progressEvent.emit({
     finished: false,
     id: `chesscom_${player}`,

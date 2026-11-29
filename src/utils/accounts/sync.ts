@@ -1,0 +1,88 @@
+import { info, warn } from "@tauri-apps/plugin-log";
+import { BaseDirectory, exists, remove } from "@tauri-apps/plugin-fs";
+import { commands, type NormalizedGame } from "@/bindings";
+import { getMainLine, parsePGN } from "@/utils/chess";
+import { query_games } from "@/utils/db";
+import { gameHash, reportDirectory } from "@/utils/reports/format";
+import { unwrap } from "@/utils/unwrap";
+import { loadFavorites } from "./favorites";
+import { gameKey, KEEP_RECENT, planRetention } from "./retention";
+
+/** Every game of a database (account databases are small: ~100 games). */
+async function allGames(databaseFile: string): Promise<NormalizedGame[]> {
+    const games: NormalizedGame[] = [];
+    for (let page = 1; ; page++) {
+        const res = await query_games(databaseFile, {
+            options: { skipCount: true, page, pageSize: 1000, sort: "id", direction: "asc" },
+        });
+        games.push(...res.data);
+        if (res.data.length < 1000) return games;
+    }
+}
+
+/** Report folder name of a database game (same hash the report panel uses). */
+async function reportHashOf(game: NormalizedGame): Promise<string | null> {
+    try {
+        const tree = await parsePGN(game.moves, game.fen);
+        return await gameHash(tree.root.fen, getMainLine(tree.root));
+    } catch {
+        return null;
+    }
+}
+
+export interface RetentionResult {
+    kept: number;
+    removed: number;
+    reportsRemoved: number;
+}
+
+/**
+ * Applies the account rule after a sync: keep the KEEP_RECENT most recent games and
+ * every favorite, delete the rest along with their saved reports (reports of
+ * favorites and of games still kept are never touched).
+ */
+export async function applyAccountRetention(databaseFile: string): Promise<RetentionResult> {
+    const games = await allGames(databaseFile);
+    const favorites = await loadFavorites(databaseFile);
+    const plan = planRetention(games, favorites, KEEP_RECENT);
+    if (plan.remove.length === 0) {
+        return { kept: plan.keep.length, removed: 0, reportsRemoved: 0 };
+    }
+
+    // Hashes still in use (kept games) protect their reports, e.g. a favorite with
+    // the same moves as a removed game.
+    const keptHashes = new Set(
+        (
+            await Promise.all(plan.keep.filter((g) => favorites.has(gameKey(g))).map(reportHashOf))
+        ).filter((h): h is string => h !== null),
+    );
+    const removedHashes = new Set<string>();
+    for (const game of plan.remove) {
+        const hash = await reportHashOf(game);
+        if (hash && !keptHashes.has(hash)) removedHashes.add(hash);
+        unwrap(await commands.deleteDbGame(databaseFile, game.id));
+    }
+
+    let reportsRemoved = 0;
+    for (const hash of removedHashes) {
+        const dir = reportDirectory(hash);
+        try {
+            if (await exists(dir, { baseDir: BaseDirectory.AppData })) {
+                await remove(dir, { baseDir: BaseDirectory.AppData, recursive: true });
+                reportsRemoved++;
+            }
+        } catch (e) {
+            warn(`Could not remove reports in ${dir}: ${e}`);
+        }
+    }
+
+    try {
+        unwrap(await commands.compactDatabase(databaseFile));
+    } catch (e) {
+        warn(`Could not compact ${databaseFile}: ${e}`);
+    }
+    info(
+        `Sync retention for ${databaseFile}: kept ${plan.keep.length}, removed ${plan.remove.length} games and ${reportsRemoved} report folders`,
+    );
+    return { kept: plan.keep.length, removed: plan.remove.length, reportsRemoved };
+}
