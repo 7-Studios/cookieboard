@@ -12,7 +12,7 @@ import { getPGN } from "@/utils/chess";
 import { parseSanOrUci, positionFromFen } from "@/utils/chessops";
 import { isPrefix } from "@/utils/misc";
 import { getAnnotation } from "@/utils/score";
-import { playSound } from "@/utils/sound";
+import { playMoveSound } from "@/utils/sound";
 import {
     createNode,
     defaultTree,
@@ -145,7 +145,7 @@ export const createTreeStore = (id?: string, initialTree?: TreeState) => {
                 if (!node || !node.children[childIndex]?.move) return state;
                 const san = node.children[childIndex].san;
                 if (!san) return state;
-                playSound(san.includes("x"), san.includes("+"));
+                playMoveSound(san);
                 return {
                     ...state,
                     position: [...state.position, childIndex],
@@ -564,7 +564,7 @@ function makeMove({
     if (san === "--") return; // invalid move
     pos.play(move);
     if (sound) {
-        playSound(san.includes("x"), san.includes("+"));
+        playMoveSound(san, { gameOver: pos.isEnd() });
     }
     if (changeHeaders && pos.isEnd()) {
         if (pos.isCheckmate()) {

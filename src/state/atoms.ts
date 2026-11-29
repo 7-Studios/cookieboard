@@ -38,6 +38,8 @@ import { genID, type Tab, tabSchema } from "@/utils/tabs";
 import { getEnginesDir } from "../utils/directories";
 import type { Session } from "../utils/session";
 import { createAsyncZodStorage, createZodStorage } from "./utils";
+import { defaultPieceSet } from "@/utils/packs/pieces";
+import { defaultSoundCollection } from "@/utils/packs/sounds";
 
 const zodArray = <Input, Output>(itemSchema: z.ZodType<Output, z.ZodTypeDef, Input>) => {
     const catchValue = {} as never;
@@ -231,7 +233,7 @@ export const showCoordinatesAtom = atomWithStorage<"no" | "edge" | "all">(
 );
 export const soundCollectionAtom = atomWithStorage<string>(
     "sound-collection",
-    "standard",
+    defaultSoundCollection(),
     undefined,
     {
         getOnInit: true,
@@ -242,7 +244,7 @@ export const soundVolumeAtom = atomWithStorage<number>("sound-volume", 0.8, unde
     getOnInit: true,
 });
 
-export const pieceSetAtom = atomWithStorage<string>("piece-set", "staunty");
+export const pieceSetAtom = atomWithStorage<string>("piece-set", defaultPieceSet());
 export const boardImageAtom = atomWithStorage<string>("board-image", "gray.svg");
 export const is3dAtom = atomWithStorage<boolean>("is-3d", false);
 export const primaryColorAtom = atomWithStorage<MantineColor>(

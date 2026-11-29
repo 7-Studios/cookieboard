@@ -40,6 +40,8 @@ import "mantine-datatable/styles.css";
 
 import "@/styles/global.css";
 import { cookieCssVariablesResolver, createCookieTheme } from "@/styles/theme";
+import { PieceSetStyle } from "@/components/common/PieceSetStyle";
+import { isPackPieceSet } from "@/utils/packs/pieces";
 
 import { commands } from "./bindings";
 import { handleDeepLink, openCommandLineFile } from "./utils/launch";
@@ -231,10 +233,14 @@ export default function App() {
 
   return (
     <DndProvider backend={HTML5Backend}>
-      <link
-        rel="stylesheet"
-        href={`/pieces${is3d ? "-3d" : ""}/${getPieceSet(pieceSet, is3d)}.css`}
-      />
+      {is3d || !isPackPieceSet(pieceSet) ? (
+        <link
+          rel="stylesheet"
+          href={`/pieces${is3d ? "-3d" : ""}/${getPieceSet(pieceSet, is3d)}.css`}
+        />
+      ) : (
+        <PieceSetStyle pieceSet={pieceSet} is3d={is3d} />
+      )}
 
       <MantineProvider
         cssVariablesResolver={cookieCssVariablesResolver}
