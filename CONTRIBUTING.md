@@ -25,7 +25,7 @@ The following steps will get you setup to contribute changes to this repo:
 - Fork the repo
 - Clone your forked repository: `git clone git@github.com:{your_username}/en-croissant.git`
 - Enter the en-croissant directory: `cd en-croissant`
-- Create a new branch off the `master` branch: `git checkout -b your-feature-name`
+- Create a new branch off the `main` branch: `git checkout -b your-feature-name`
 - Install dependencies `pnpm i`
 - Open the code in your preferred IDE and contribute your changes
 
