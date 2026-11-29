@@ -75,7 +75,8 @@ function MoveCell(props: MoveCellProps) {
           </span>
         )}
         {moveNotationType === "symbols" ? addPieceSymbol(props.move) : props.move}
-        {showComments ? props.annotations.join("") : ""}
+        {/* With a Game Review classification the icon replaces the NAG symbols. */}
+        {showComments && !props.classification ? props.annotations.join("") : ""}
       </Box>
       {props.rightAccessory && (
         <Box component="span" className={classes.rightAccessory}>
