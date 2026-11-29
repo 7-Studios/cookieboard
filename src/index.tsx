@@ -4,6 +4,8 @@ import i18n from "i18next";
 import { createRoot } from "react-dom/client";
 import { initReactI18next } from "react-i18next";
 import App from "./App";
+import { appDataDir } from "@tauri-apps/api/path";
+import { migrateLegacyPaths } from "./utils/legacyPaths";
 
 import be_BY from "./translation/be-BY.json";
 import de_DE from "./translation/de-DE.json";
@@ -58,6 +60,19 @@ dayjs.extend(customParseFormat);
 
 setAutoFreeze(false);
 
-const container = document.getElementById("app");
-const root = createRoot(container!);
-root.render(<App />);
+async function start() {
+  try {
+    // Settings copied from En Croissant may point into its old data folder.
+    if (await migrateLegacyPaths(localStorage, appDataDir)) {
+      window.location.reload();
+      return;
+    }
+  } catch (e) {
+    console.warn("Could not update legacy paths:", e);
+  }
+  const container = document.getElementById("app");
+  const root = createRoot(container!);
+  root.render(<App />);
+}
+
+start();

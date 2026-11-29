@@ -124,6 +124,10 @@ pub fn file_from_args(args: &[String], cwd: &str) -> Option<String> {
 }
 
 fn main() {
+    // Before the builder: the main webview (and its localStorage) is created
+    // before the setup hook runs.
+    migration::migrate_legacy_webview_storage();
+
     let specta_builder = tauri_specta::Builder::new()
         .commands(tauri_specta::collect_commands!(
             close_splashscreen,
