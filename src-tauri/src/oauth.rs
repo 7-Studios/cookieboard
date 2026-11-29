@@ -18,7 +18,7 @@ type LichessClient =
     BasicClient<EndpointSet, EndpointNotSet, EndpointNotSet, EndpointNotSet, EndpointSet>;
 
 fn create_client(redirect_url: RedirectUrl) -> LichessClient {
-    let client_id = ClientId::new("org.encroissant.app".to_string());
+    let client_id = ClientId::new("com.sevencookies.cookieboard".to_string());
     let auth_url = AuthUrl::new("https://lichess.org/oauth".to_string());
     let token_url = TokenUrl::new("https://lichess.org/api/token".to_string());
 
