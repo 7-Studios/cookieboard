@@ -11,30 +11,16 @@
   aspect-ratio: auto;
 }
 
-[data-mantine-color-scheme="dark"]
-  .chessboard
+/*
+ * Last move: one opaque color on both squares (classification color or yellow, set
+ * as --cb-last-move by Board.tsx), so light and dark squares look the same.
+ */
+.chessboard
   > :global(.cg-wrap)
   > :global(cg-container)
   > :global(cg-board)
   > :global(square.last-move) {
-  background-color: color-mix(
-    in srgb,
-    var(--light-color, var(--mantine-primary-color-5)) 40%,
-    transparent
-  );
-}
-
-[data-mantine-color-scheme="light"]
-  .chessboard
-  > :global(.cg-wrap)
-  > :global(cg-container)
-  > :global(cg-board)
-  > :global(square.last-move) {
-  background-color: color-mix(
-    in srgb,
-    var(--dark-color, var(--mantine-primary-color-3)) 40%,
-    transparent
-  );
+  background-color: var(--cb-last-move, #f3e77b);
 }
 
 .chessboard
