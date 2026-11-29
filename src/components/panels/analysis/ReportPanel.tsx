@@ -1,7 +1,7 @@
 import { Paper, ScrollArea, Stack, Text } from "@mantine/core";
 import { IconZoomCheck } from "@tabler/icons-react";
 import { useAtom, useAtomValue } from "jotai";
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
 import { commands } from "@/bindings";
@@ -11,7 +11,6 @@ import { TreeStateContext } from "@/components/common/TreeStateContext";
 import { activeTabAtom, currentReportModalOpenAtom } from "@/state/atoms";
 import { getGameStats, getMainLine } from "@/utils/chess";
 import { gameHash } from "@/utils/reports/format";
-import { listReports, loadReport } from "@/utils/reports/storage";
 import ReportModal from "./ReportModal";
 import { AccuracyTiles, ReportSummary } from "./report/ReportSummary";
 import { SavedReports } from "./report/SavedReports";
@@ -42,25 +41,6 @@ function ReportPanel() {
       cancelled = true;
     };
   }, [root.fen, mainLine]);
-
-  // Reopen the game's latest saved report, unless the user closed it for this game.
-  const autoOpened = useRef<string | null>(null);
-  useEffect(() => {
-    if (!currentHash || activeReport || autoOpened.current === currentHash) return;
-    autoOpened.current = currentHash;
-    let cancelled = false;
-    listReports(currentHash)
-      .then(async (reports) => {
-        const latest = reports[0];
-        if (!latest || cancelled) return;
-        const report = await loadReport(latest.gameHash, latest.id);
-        if (!cancelled) setActiveReport(report);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [currentHash, activeReport, setActiveReport]);
 
   const handleCancel = useCallback(() => {
     commands.cancelAnalysis(`report_${activeTab}`);
