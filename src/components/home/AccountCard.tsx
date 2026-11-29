@@ -32,7 +32,8 @@ import { downloadChessCom } from "@/utils/chess.com/api";
 import { getDatabases, query_games } from "@/utils/db";
 import { capitalize } from "@/utils/format";
 import { downloadLichess } from "@/utils/lichess/api";
-import { applyAccountRetention } from "@/utils/accounts/sync";
+import { useAvatar } from "@/utils/accounts/avatars";
+import { applyAccountRetention, syncAccountAvatars } from "@/utils/accounts/sync";
 import { KEEP_RECENT } from "@/utils/accounts/retention";
 import { notifications } from "@mantine/notifications";
 import { unwrap } from "@/utils/unwrap";
@@ -179,6 +180,8 @@ export function AccountCard({
     return null;
   }
 
+  const avatar = useAvatar(title, type === "chesscom");
+
   return (
     <Card withBorder radius="md" padding="lg">
       <Card.Section withBorder inheritPadding py="xs">
@@ -188,6 +191,15 @@ export function AccountCard({
               <LichessLogo />
             ) : (
               <img width={30} height={30} src="/chesscom.png" alt="chess.com" />
+            )}
+            {avatar && (
+              <img
+                width={30}
+                height={30}
+                src={avatar}
+                alt=""
+                style={{ borderRadius: 6, objectFit: "cover" }}
+              />
             )}
             <Text fw={600} size="sm">
               {title}
@@ -233,6 +245,9 @@ export function AccountCard({
                     await commands.deleteEmptyGames(dbPath);
                     // Keep the most recent games and the favorites (see utils/accounts).
                     const result = await applyAccountRetention(dbPath);
+                    if (type === "chesscom") {
+                      syncAccountAvatars(dbPath, title).catch((e) => console.error(e));
+                    }
                     if (result.removed > 0) {
                       notifications.show({
                         title: t("Home.Accounts.SyncDone"),

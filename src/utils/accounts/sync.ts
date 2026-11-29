@@ -5,6 +5,9 @@ import { getMainLine, parsePGN } from "@/utils/chess";
 import { query_games } from "@/utils/db";
 import { gameHash, reportDirectory } from "@/utils/reports/format";
 import { unwrap } from "@/utils/unwrap";
+import { getDatabases } from "@/utils/db";
+import { accountOwner } from "@/utils/gameDisplay";
+import { syncAvatars } from "./avatars";
 import { loadFavorites } from "./favorites";
 import { gameKey, KEEP_RECENT, planRetention } from "./retention";
 
@@ -85,4 +88,31 @@ export async function applyAccountRetention(databaseFile: string): Promise<Reten
         `Sync retention for ${databaseFile}: kept ${plan.keep.length}, removed ${plan.remove.length} games and ${reportsRemoved} report folders`,
     );
     return { kept: plan.keep.length, removed: plan.remove.length, reportsRemoved };
+}
+
+const playersOf = (games: NormalizedGame[]) => games.flatMap((g) => [g.white, g.black]);
+
+/**
+ * chess.com avatars after a sync: the owner's is refetched, new opponents' are
+ * fetched, and avatars of players found in no account database game are removed.
+ */
+export async function syncAccountAvatars(databaseFile: string, owner: string) {
+    const accountFiles = (await getDatabases())
+        .filter((d) => d.type === "success" && accountOwner(d.file))
+        .map((d) => (d as { file: string }).file);
+    if (!accountFiles.includes(databaseFile)) accountFiles.push(databaseFile);
+    const all: string[] = [];
+    let mine: string[] = [];
+    for (const file of accountFiles) {
+        const players = playersOf(await allGames(file));
+        all.push(...players);
+        if (file === databaseFile) mine = players;
+    }
+    const owners = accountFiles.map((f) => accountOwner(f)).filter((o): o is string => !!o);
+    return syncAvatars({
+        owner,
+        playersInThisAccount: mine,
+        playersInAllAccounts: all,
+        owners: [...owners, owner],
+    });
 }
