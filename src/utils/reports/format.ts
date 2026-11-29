@@ -80,7 +80,10 @@ export function engineSlug(name: string): string {
 
 /** Filesystem-safe ISO timestamp: 2026-11-29T05-40-12Z. */
 export function fileTimestamp(date: Date): string {
-    return date.toISOString().replace(/\.\d{3}Z$/, "Z").replace(/:/g, "-");
+    return date
+        .toISOString()
+        .replace(/\.\d{3}Z$/, "Z")
+        .replace(/:/g, "-");
 }
 
 export function reportFileName(report: Pick<GameReport, "id">): string {

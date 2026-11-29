@@ -3,7 +3,7 @@ import { IconZoomCheck } from "@tabler/icons-react";
 import cx from "clsx";
 import equal from "fast-deep-equal";
 import { useAtom, useAtomValue } from "jotai";
-import React, { memo, useCallback, useContext, useMemo } from "react";
+import React, { memo, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
 import { commands } from "@/bindings";
@@ -14,7 +14,10 @@ import { activeTabAtom, currentReportModalOpenAtom } from "@/state/atoms";
 import { ANNOTATION_INFO, isBasicAnnotation } from "@/utils/annotation";
 import { getGameStats, getMainLine } from "@/utils/chess";
 import classes from "./AnalysisPanel.module.css";
+import { gameHash } from "@/utils/reports/format";
 import ReportModal from "./ReportModal";
+import { ReportSummary } from "./report/ReportSummary";
+import { SavedReports } from "./report/SavedReports";
 
 function ReportPanel() {
   const { t } = useTranslation();
@@ -29,6 +32,19 @@ function ReportPanel() {
   const setInProgress = useStore(store, (s) => s.setReportInProgress);
 
   const stats = useMemo(() => getGameStats(root), [root]);
+  const activeReport = useStore(store, (s) => s.report.active ?? null);
+  const setActiveReport = useStore(store, (s) => s.setActiveReport);
+  const mainLine = useMemo(() => getMainLine(root), [root]);
+  const [currentHash, setCurrentHash] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    gameHash(root.fen, mainLine).then((h) => {
+      if (!cancelled) setCurrentHash(h);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [root.fen, mainLine]);
 
   const handleCancel = useCallback(() => {
     commands.cancelAnalysis(`report_${activeTab}`);
@@ -47,7 +63,7 @@ function ReportPanel() {
       <ReportModal
         tab={activeTab!}
         initialFen={root.fen}
-        moves={getMainLine(root)}
+        moves={mainLine}
         reportingMode={reportingMode}
         closeReportingMode={closeReportingMode}
         setInProgress={setInProgress}
@@ -70,7 +86,11 @@ function ReportPanel() {
           setInProgress={setInProgress}
         />
 
-        {stats.whiteAccuracy > 0 && stats.blackAccuracy > 0 && (
+        {activeReport && (
+          <ReportSummary report={activeReport} onClose={() => setActiveReport(null)} />
+        )}
+
+        {!activeReport && stats.whiteAccuracy > 0 && stats.blackAccuracy > 0 && (
           <Group grow>
             <AccuracyCard
               color={t("Common.WHITE")}
@@ -89,7 +109,16 @@ function ReportPanel() {
           <EvalChart isAnalysing={inProgress} startAnalysis={openReportingMode} />
         </Paper>
 
-        <GameStats {...stats} />
+        {!activeReport && <GameStats {...stats} />}
+
+        <SavedReports
+          gameHash={currentHash}
+          activeId={activeReport?.id ?? null}
+          onOpen={setActiveReport}
+          onDeleted={(id) => {
+            if (activeReport?.id === id) setActiveReport(null);
+          }}
+        />
       </Stack>
     </ScrollArea>
   );

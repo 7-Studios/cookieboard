@@ -33,6 +33,7 @@ export default defineConfig({
         preservePatterns: [
             "Files.FileType.*",
             "SideBar.*",
+            "Classification.*",
             "Settings.Keybinds.Actions.*",
             "TimeControl.*",
             "Annotate.*",

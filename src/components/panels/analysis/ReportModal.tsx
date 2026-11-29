@@ -1,19 +1,25 @@
 import { Button, Checkbox, Group, Modal, NumberInput, Select, Stack } from "@mantine/core";
 import { useForm } from "@mantine/form";
+import { notifications } from "@mantine/notifications";
 import { useAtom, useAtomValue } from "jotai";
 import { atomWithStorage } from "jotai/utils";
 import { memo, useContext, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { mutate } from "swr";
 import { useStore } from "zustand";
 import { commands, type GoMode } from "@/bindings";
 import { TreeStateContext } from "@/components/common/TreeStateContext";
 import { enginesAtom, referenceDbAtom } from "@/state/atoms";
 import type { LocalEngine } from "@/utils/engines";
+import { computeBookPlies } from "@/utils/reports/book";
+import { buildReport, gameHash } from "@/utils/reports/format";
+import { reportsKey, saveReport } from "@/utils/reports/storage";
 
 const reportSettingsAtom = atomWithStorage("report-settings", {
   novelty: true,
   reversed: true,
   variations: true,
+  applyToTree: true,
   goMode: { t: "Time", c: 500 } as Exclude<GoMode, { t: "Infinite" }>,
   engine: "",
 });
@@ -43,6 +49,8 @@ function ReportModal({
   );
   const store = useContext(TreeStateContext)!;
   const addAnalysis = useStore(store, (s) => s.addAnalysis);
+  const setActiveReport = useStore(store, (s) => s.setActiveReport);
+  const headers = useStore(store, (s) => s.headers);
 
   const [reportSettings, setReportSettings] = useAtom(reportSettingsAtom);
 
@@ -66,7 +74,7 @@ function ReportModal({
           ? localEngines[0].id
           : reportSettings.engine;
 
-    form.setValues({ ...reportSettings, engine });
+    form.setValues({ ...reportSettings, applyToTree: reportSettings.applyToTree ?? true, engine });
   }, [localEngines, reportSettings]);
 
   function analyze() {
@@ -93,10 +101,43 @@ function ReportModal({
         },
         engineSettings,
       )
-      .then((analysis) => {
-        if (analysis.status === "ok") {
+      .then(async (analysis) => {
+        if (analysis.status !== "ok") return;
+        if (form.values.applyToTree) {
           addAnalysis(analysis.data, {
             showVariations: form.values.variations,
+          });
+        }
+        if (!engine) return;
+        try {
+          const report = buildReport({
+            gameHash: await gameHash(initialFen, moves),
+            initialFen,
+            moves,
+            analysis: analysis.data,
+            engine: {
+              id: engine.id,
+              name: engine.name,
+              version: engine.version || null,
+              path: engine.path,
+            },
+            goMode: form.values.goMode,
+            options: {
+              reversed: form.values.reversed,
+              annotateNovelties: form.values.novelty,
+              multiPv: 2,
+            },
+            bookPlies: await computeBookPlies(initialFen, moves, analysis.data),
+            players: { white: headers.white || null, black: headers.black || null },
+          });
+          setActiveReport(report);
+          await saveReport(report);
+          await mutate(reportsKey(report.gameHash));
+        } catch (e) {
+          notifications.show({
+            title: t("Report.SaveFailed"),
+            message: e instanceof Error ? e.message : String(e),
+            color: "red",
           });
         }
       })
@@ -179,6 +220,13 @@ function ReportModal({
           />
 
           <Checkbox
+            label={t("Report.ApplyToTree")}
+            description={t("Report.ApplyToTree.Desc")}
+            {...form.getInputProps("applyToTree", { type: "checkbox" })}
+          />
+
+          <Checkbox
+            disabled={!form.values.applyToTree}
             label={t("Board.Analysis.ShowVariations")}
             description={t("Board.Analysis.ShowVariations.Desc")}
             {...form.getInputProps("variations", { type: "checkbox" })}
