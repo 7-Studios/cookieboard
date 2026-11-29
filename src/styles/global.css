@@ -149,3 +149,16 @@ cg-container svg.cg-shapes-below g g:not([cgHash*="true"]) {
 .cg-wrap[data-cb-cursor="grabbing"] cg-board piece {
   cursor: grabbing;
 }
+/*
+ * chess.com-style drag: the piece keeps the square size and the cursor stays
+ * visible. A native browser drag (selected text or images on the board) would
+ * replace both with an enlarged translucent copy and the system drag cursor.
+ */
+.cg-wrap,
+.cg-wrap * {
+  -webkit-user-drag: none;
+  user-select: none;
+}
+.cg-wrap piece.dragging {
+  scale: none;
+}
