@@ -60,8 +60,7 @@ function AnalysisRow({
       pos.play(move);
       const fen = makeFen(pos.toSetup());
       const lastMove = chessgroundMove(move);
-      const isCheck = pos.isCheck();
-      moveInfo.push({ fen, san, move, lastMove, isCheck });
+      moveInfo.push({ fen, san, move, lastMove });
     }
   }
 
@@ -99,7 +98,7 @@ function AnalysisRow({
               alignItems: "center",
             }}
           >
-            {moveInfo.map(({ san, fen, move, lastMove, isCheck }, index) => (
+            {moveInfo.map(({ san, fen, move, lastMove }, index) => (
               <BoardPopover
                 position={{
                   left: ref.current?.getClientRects()[0]?.left ?? 0,
@@ -115,7 +114,6 @@ function AnalysisRow({
                 fen={fen}
                 orientation={orientation}
                 lastMove={lastMove}
-                isCheck={isCheck}
               />
             ))}
           </Flex>
@@ -167,7 +165,6 @@ function BoardPopover({
   san,
   move,
   lastMove,
-  isCheck,
   index,
   moves,
   halfMoves,
@@ -179,7 +176,6 @@ function BoardPopover({
   san: string;
   move: Move;
   lastMove: Key[];
-  isCheck: boolean;
   index: number;
   moves: string[];
   halfMoves: number;
@@ -235,7 +231,7 @@ function BoardPopover({
               orientation={orientation}
               lastMove={moveHighlight ? lastMove : undefined}
               turnColor={is_white ? "black" : "white"}
-              check={moveHighlight && isCheck}
+              check={false}
               drawable={{
                 enabled: true,
                 visible: true,
