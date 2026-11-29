@@ -1,0 +1,42 @@
+.card {
+  display: flex;
+  align-items: stretch;
+  gap: var(--cb-space-3);
+  padding: 8px;
+  border-radius: var(--cb-radius-sm);
+  border: 1px solid var(--cb-divider);
+  background-color: var(--cb-surface);
+  transition: background-color 120ms ease;
+}
+
+.card:hover {
+  background-color: var(--cb-hover);
+}
+
+.body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.main {
+  display: flex;
+  align-items: center;
+  gap: var(--cb-space-3);
+}
+
+.players {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.date {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
