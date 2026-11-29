@@ -9,7 +9,7 @@ import { TreeStateContext } from "@/components/common/TreeStateContext";
 import { ClassificationIcon } from "@/components/icons/classification/ClassificationIcon";
 import { CLASSIFICATION_COLORS } from "@/components/icons/classification/glyphs";
 import { averageCentipawnLoss } from "@/utils/classification/acpl";
-import { estimateGameRating } from "@/utils/classification/gameRating";
+import { averageLoss, estimateGameRating } from "@/utils/classification/gameRating";
 import { type Classification, CLASSIFICATIONS } from "@/utils/classification/types";
 import { formatGoMode, type GameReport } from "@/utils/reports/format";
 import classes from "./report.module.css";
@@ -168,14 +168,6 @@ export function GameRatingRow({ white, black }: { white: number | null; black: n
   );
 }
 
-/** The side's result from the PGN result tag ("1-0", "0-1", "1/2-1/2"). */
-function resultOf(result: string | null | undefined, color: "white" | "black") {
-  if (result === "1/2-1/2") return "draw" as const;
-  if (result === "1-0") return color === "white" ? ("win" as const) : ("loss" as const);
-  if (result === "0-1") return color === "black" ? ("win" as const) : ("loss" as const);
-  return null;
-}
-
 /** chess.com-style report summary: accuracies and a count per classification. */
 export function ReportSummary({ report, onClose }: { report: GameReport; onClose: () => void }) {
   const { t } = useTranslation();
@@ -184,18 +176,21 @@ export function ReportSummary({ report, onClose }: { report: GameReport; onClose
   const acpl = useMemo(() => reportAcpl(report), [report]);
   const headers = useStore(store, (s) => s.headers);
   const ratings = useMemo(() => {
-    const rating = (color: "white" | "black", elo: number | null | undefined) =>
-      estimateGameRating({
-        accuracy: report.summary[color].accuracy,
-        moves: report.classified.filter((m) => m.color === color && m.accuracy !== null).length,
+    const rating = (color: "white" | "black", elo: number | null | undefined) => {
+      const moves = report.classified.filter((m) => m.color === color);
+      const meanLoss = averageLoss(moves.map((m) => m.loss));
+      if (meanLoss === null) return null;
+      return estimateGameRating({
+        meanLoss,
+        moves: moves.filter((m) => m.loss !== null).length,
         rating: elo,
-        result: resultOf(headers.result, color),
       });
+    };
     return {
       white: rating("white", headers.white_elo),
       black: rating("black", headers.black_elo),
     };
-  }, [report, headers.white_elo, headers.black_elo, headers.result]);
+  }, [report, headers.white_elo, headers.black_elo]);
 
   const jumpTo = (classification: Classification, color: "white" | "black") => {
     const move = report.classified.find(
