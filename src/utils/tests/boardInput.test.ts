@@ -1,6 +1,6 @@
 import type { Api } from "@lichess-org/chessground/api";
 import { describe, expect, test, vi } from "vitest";
-import { boardCursor, isIllegalDrop } from "@/chessground/Chessground";
+import { boardCursor, dropOutcome, isIllegalDrop } from "@/chessground/Chessground";
 
 // Hoisted above the imports by vitest.
 vi.mock("@/utils/sound", () => ({ playSoundEvent: vi.fn() }));
@@ -66,6 +66,31 @@ describe("board cursor", () => {
 });
 
 describe("illegal drop", () => {
+    test("the other side's pieces can be dragged but go back (no dests)", () => {
+        const api = fakeApi({
+            pieces: { e2: wp, e7: bp },
+            dests: { e2: ["e3", "e4"] },
+            drag: { orig: "e7" },
+            movableColor: "both",
+            keyAt: "e5",
+        });
+        expect(isIllegalDrop(api, pos)).toBe(true);
+        expect(dropOutcome(api, pos)).toEqual({ kind: "back", onBoard: true });
+        expect(
+            boardCursor(fakeApi({ pieces: { e7: bp }, keyAt: "e7", movableColor: "both" }), pos),
+        ).toBe("grab");
+    });
+
+    test("drop outcomes", () => {
+        const base2 = { pieces: { e2: wp }, dests: { e2: ["e4"] }, drag: { orig: "e2" } };
+        expect(dropOutcome(fakeApi({ ...base2, keyAt: "e4" }), pos)?.kind).toBe("move");
+        expect(dropOutcome(fakeApi({ ...base2, keyAt: undefined }), pos)).toEqual({
+            kind: "back",
+            onBoard: false,
+        });
+        expect(dropOutcome(fakeApi({ ...base2, keyAt: "e4", drag: null }), pos)).toBeNull();
+    });
+
     const base = { pieces: { e2: wp }, dests: { e2: ["e3", "e4"] }, drag: { orig: "e2" } };
 
     test("dropping on a square the piece cannot reach", () => {
@@ -79,9 +104,12 @@ describe("illegal drop", () => {
     });
 
     test("premoves, free mode, unstarted drags and other states are left to chessground", () => {
-        expect(isIllegalDrop(fakeApi({ ...base, keyAt: "e5", turnColor: "black" }), pos)).toBe(
-            false,
-        );
+        expect(
+            isIllegalDrop(
+                fakeApi({ ...base, keyAt: "e5", turnColor: "black", premove: true }),
+                pos,
+            ),
+        ).toBe(false);
         expect(isIllegalDrop(fakeApi({ ...base, keyAt: "e5", free: true }), pos)).toBe(false);
         expect(
             isIllegalDrop(

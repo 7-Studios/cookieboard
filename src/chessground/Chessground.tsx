@@ -78,17 +78,42 @@ export function boardCursor(
   return movable || premovable ? "grab" : "";
 }
 
-/** True when a drag of one's own piece is dropped on a square it cannot legally reach. */
-export function isIllegalDrop(api: Api, e: Pick<PointerEvent, "clientX" | "clientY">): boolean {
+/**
+ * What a drop will do: "move" (legal), "premove" (left to chessground), "back" (no
+ * move: the piece returns to its square) or null when no drag is in progress.
+ * The other side's pieces can be dragged (movable color "both") but have no dests,
+ * so they always go back.
+ */
+export function dropOutcome(
+  api: Api,
+  e: Pick<PointerEvent, "clientX" | "clientY">,
+): { kind: "move" | "premove" | "back"; onBoard: boolean } | null {
   const s = api.state;
   const cur = s.draggable.current;
-  if (!cur?.started || s.viewOnly || s.movable.free || cur.newPiece) return false;
+  if (!cur?.started || s.viewOnly || s.movable.free || cur.newPiece) return null;
   const piece = s.pieces.get(cur.orig);
-  if (!piece || piece.color !== s.turnColor) return false; // premoves are handled by chessground
-  if (s.movable.color !== "both" && s.movable.color !== piece.color) return false;
+  if (!piece) return null;
   const dest = api.getKeyAtDomPos([e.clientX, e.clientY]);
-  if (!dest || dest === cur.orig) return false;
-  return !s.movable.dests?.get(cur.orig)?.includes(dest);
+  const onBoard = !!dest && dest !== cur.orig;
+  const premove =
+    s.premovable.enabled && s.movable.color === piece.color && piece.color !== s.turnColor;
+  if (premove) return { kind: "premove", onBoard };
+  if (dest && s.movable.dests?.get(cur.orig)?.includes(dest)) return { kind: "move", onBoard };
+  return { kind: "back", onBoard };
+}
+
+/** True when a dragged piece is dropped on another square it cannot legally reach. */
+export function isIllegalDrop(api: Api, e: Pick<PointerEvent, "clientX" | "clientY">): boolean {
+  const outcome = dropOutcome(api, e);
+  return outcome?.kind === "back" && outcome.onBoard;
+}
+
+/** Animates the dragged piece back to its square (chessground just jumps it there). */
+function snapBack(api: Api) {
+  const piece = api.state.draggable.current?.element;
+  if (!(piece instanceof HTMLElement)) return;
+  piece.classList.add("cb-snapback");
+  setTimeout(() => piece.classList.remove("cb-snapback"), 260);
 }
 export interface ChessgroundRef {
   playPremove: () => boolean;
@@ -149,7 +174,11 @@ export function Chessground({ ref, ...props }: ChessgroundProps) {
     el.addEventListener("pointerdown", update);
     const drop = (e: PointerEvent) => {
       // Runs before chessground's mouseup handler, while the drag is still in its state.
-      if (isIllegalDrop(api, e)) playSoundEvent("illegal", { exact: true, force: true });
+      const outcome = dropOutcome(api, e);
+      if (outcome?.kind === "back") {
+        if (outcome.onBoard) playSoundEvent("illegal", { exact: true, force: true });
+        snapBack(api);
+      }
       // chessground ends the drag on mouseup, which fires after pointerup.
       setTimeout(() => update(e), 0);
     };
