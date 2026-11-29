@@ -88,7 +88,9 @@ interface MoveFacts {
 export function classifyMove(f: MoveFacts, cfg: ClassificationConfig): Classification {
     // The only legal move is the engine move (chess.com's ten categories have no "forced").
     if (f.legalMoves === 1) return "best";
-    if (f.isBook) return "book";
+    // Book only while the move stays sound: a theory move that throws away more than
+    // a Good move would is classified on its own (chess.com: 4...Nc6 Inaccuracy).
+    if (f.isBook && f.loss < cfg.good) return "book";
 
     if (
         f.isSacrifice &&
@@ -138,8 +140,8 @@ function harmonic(xs: number[]): number {
 }
 
 /**
- * Lichess game accuracy: mean of a volatility-weighted mean and a harmonic mean
- * of the per-move accuracies of one side.
+ * Game accuracy: the Lichess formula (mean of a volatility-weighted mean and a
+ * harmonic mean of the per-move accuracies) averaged with the plain mean.
  */
 export function gameAccuracy(
     moves: ClassifiedMove[],
@@ -180,7 +182,12 @@ export function gameAccuracy(
             accs.push(m.accuracy);
         });
         if (accs.length > 0) {
-            result[color] = (weighted / weightSum + harmonic(accs)) / 2;
+            const lichess = (weighted / weightSum + harmonic(accs)) / 2;
+            const mean = accs.reduce((a, b) => a + b, 0) / accs.length;
+            // Lichess' formula alone punishes a single blunder hard in short games;
+            // averaging it with the plain mean matched chess.com's accuracy (72.4 /
+            // 58.9 vs 72.9 / 58.5 on luk7otemido x yoyo9761321).
+            result[color] = (lichess + mean) / 2;
         }
     }
     return result;
