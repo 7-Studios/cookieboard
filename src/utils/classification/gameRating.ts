@@ -11,6 +11,10 @@
  *    usually plays, capped at ±MAX_SWING and shrunk in short games.
  * 3. Without a rating, the accuracy is read back through the same table.
  * 4. The result is clamped to [MIN_RATING, MAX_RATING] and rounded to 10.
+ *
+ * Calibrated on a game chess.com rated: luk7otemido (588, 96.3%) got 1300 and
+ * aichessalt (503, 86.6%) got 800, i.e. roughly 28-37 rating points per accuracy
+ * point and swings well beyond 400 in one game.
  */
 
 export const MIN_RATING = 100;
@@ -30,9 +34,9 @@ export const EXPECTED_ACCURACY: readonly (readonly [number, number])[] = [
 ];
 
 /** Rating points per accuracy point away from the expected accuracy. */
-export const POINTS_PER_ACCURACY = 60;
+export const POINTS_PER_ACCURACY = 33;
 /** Largest move away from the PGN rating that one game can justify. */
-export const MAX_SWING = 400;
+export const MAX_SWING = 800;
 /** Games shorter than this (moves by the player) move the estimate less. */
 const FULL_GAME_MOVES = 25;
 /** Below this many moves there is too little to estimate from. */
