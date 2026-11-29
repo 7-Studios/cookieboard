@@ -371,7 +371,9 @@ function Board({
         : match(movable)
             .with("white", () => "white" as const)
             .with("black", () => "black" as const)
-            .with("turn", () => turn)
+            // Both colors can be picked up and dragged (chess.com-style); only the side to
+            // move has dests, so the other side's pieces snap back when dropped.
+            .with("turn", () => "both" as const)
             .with("both", () => "both" as const)
             .with("none", () => undefined)
             .exhaustive();

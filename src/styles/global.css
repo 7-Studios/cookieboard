@@ -170,3 +170,7 @@ cg-container svg.cg-shapes-below circle {
 .cg-wrap piece.dragging {
   scale: none;
 }
+/* A rejected drop glides back to its square (class set by Chessground.tsx). */
+.cg-wrap piece.cb-snapback {
+  transition: transform 0.2s ease-out;
+}
