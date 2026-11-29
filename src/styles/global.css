@@ -150,12 +150,31 @@ cg-container svg.cg-shapes-below circle {
   cursor: default;
 }
 /* .cg-wrap in the selectors keeps them stronger than the manipulable default above. */
+/*
+ * chess.com-style hands: white with a black outline (Windows' own grab cursor is
+ * plain white). 32 px, @2x for HiDPI, hotspot in the palm; system cursor as fallback.
+ */
 .cg-wrap[data-cb-cursor="grab"] cg-board {
-  cursor: grab;
+  cursor:
+    url("../assets/cursors/grab.png") 15 15,
+    grab;
+  cursor:
+    -webkit-image-set(url("../assets/cursors/grab.png") 1x, url("../assets/cursors/grab@2x.png") 2x)
+      15 15,
+    grab;
 }
 .cg-wrap[data-cb-cursor="grabbing"] cg-board,
 .cg-wrap[data-cb-cursor="grabbing"] cg-board piece {
-  cursor: grabbing;
+  cursor:
+    url("../assets/cursors/grabbing.png") 15 15,
+    grabbing;
+  cursor:
+    -webkit-image-set(
+        url("../assets/cursors/grabbing.png") 1x,
+        url("../assets/cursors/grabbing@2x.png") 2x
+      )
+      15 15,
+    grabbing;
 }
 /*
  * chess.com-style drag: the piece keeps the square size and the cursor stays
@@ -172,5 +191,5 @@ cg-container svg.cg-shapes-below circle {
 }
 /* A rejected drop glides back to its square (class set by Chessground.tsx). */
 .cg-wrap piece.cb-snapback {
-  transition: transform 0.2s ease-out;
+  transition: transform 0.13s ease-out;
 }
