@@ -219,7 +219,7 @@ function GameTable() {
             {
               accessor: "white",
               title: t("Databases.Columns.Players"),
-              width: 220,
+              width: 210,
               render: (game) => (
                 <div className={classes.players}>
                   <PlayerLine name={game.white} rating={game.white_elo} color="white" />
@@ -236,7 +236,7 @@ function GameTable() {
             {
               accessor: "event",
               title: t("Databases.Columns.Opening"),
-              width: 230,
+              width: 180,
               ellipsis: true,
               render: (game) => <OpeningCell game={game} />,
             },
@@ -247,7 +247,7 @@ function GameTable() {
               width: 80,
               render: ({ ply_count }) => moveCount(ply_count) ?? "–",
             },
-            { accessor: "date", title: t("Databases.Columns.Date"), sortable: true, width: 110 },
+            { accessor: "date", title: t("Databases.Columns.Date"), sortable: true, width: 96 },
           ]}
           rowClassName={(_, i) => (i === selectedGame ? classes.selected : "")}
           noRecordsText={
