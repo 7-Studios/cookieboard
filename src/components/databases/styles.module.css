@@ -5,3 +5,12 @@
 [data-mantine-color-scheme="dark"] .selected {
   background-color: var(--mantine-color-dark-5);
 }
+
+/* Game rows: both players stacked, like chess.com's game history. */
+.players {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 2px 0;
+}
