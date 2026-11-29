@@ -71,6 +71,7 @@ import FideInfo from "../databases/FideInfo";
 import { updateCardPerformance } from "../files/opening";
 import { arrowColors } from "../panels/analysis/BestMoves";
 import AnnotationHint from "./AnnotationHint";
+import { BadgeAnimation } from "./BadgeAnimation";
 import { BoardBar } from "./BoardBar";
 import Clock from "./Clock";
 import EvalBar from "./EvalBar";
@@ -356,11 +357,18 @@ function Board({
   shapes = stylizeShapes(shapes, orientation);
 
   // CookieBoard: classification mark in the top-right corner of the destination square.
+  // Hidden while the badge animation plays (its last frame is this badge).
+  const [badgeAnimating, setBadgeAnimating] = useState(false);
   // Badge: the report classification, else the official icon for the move's NAG.
   const badgeClassification =
     currentClassification ?? nagClassification(currentNode.annotations[0]);
   const classificationSquare = badgeClassification ? getMoveDestination(currentNode) : undefined;
-  if (!awaitingMove && badgeClassification && classificationSquare !== undefined) {
+  if (
+    !awaitingMove &&
+    badgeClassification &&
+    !badgeAnimating &&
+    classificationSquare !== undefined
+  ) {
     shapes = shapes.concat({
       orig: makeSquare(classificationSquare)!,
       customSvg: { html: classificationBoardSvg(badgeClassification), center: "orig" },
@@ -653,6 +661,13 @@ function Board({
                     setShapes(shapes);
                   },
                 }}
+              />
+              <BadgeAnimation
+                classification={awaitingMove ? null : badgeClassification}
+                square={classificationSquare}
+                orientation={orientation}
+                nodeKey={`${currentNode.halfMoves}|${currentNode.fen}`}
+                onPlayingChange={setBadgeAnimating}
               />
             </Box>
           </Group>
