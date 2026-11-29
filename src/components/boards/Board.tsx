@@ -59,7 +59,11 @@ import {
   styledArrow,
   stylizeShapes,
 } from "@/chessground/arrows";
-import { classificationBoardSvg } from "@/components/icons/classification/glyphs";
+import {
+  classificationBoardSvg,
+  classificationSquareColor,
+  LAST_MOVE_COLOR,
+} from "@/components/icons/classification/glyphs";
 import { findClassifiedMove } from "@/utils/classification/lookup";
 import ShowMaterial from "../common/ShowMaterial";
 import { TreeStateContext } from "../common/TreeStateContext";
@@ -382,7 +386,6 @@ function Board({
   const theme = useMantineTheme();
   const color = ANNOTATION_INFO[currentNode.annotations[0]]?.color || "gray";
   const lightColor = theme.colors[color][6];
-  const darkColor = theme.colors[color][8];
 
   const [enableBoardScroll] = useAtom(enableBoardScrollAtom);
   const [snapArrows] = useAtom(snapArrowsAtom);
@@ -508,14 +511,14 @@ function Board({
               {evalOpen && <EvalBar score={currentNode.score || null} orientation={orientation} />}
             </Box>
             <Box
-              style={
-                isBasicAnnotation(visualAnnotation)
-                  ? {
-                      "--light-color": lightColor,
-                      "--dark-color": darkColor,
-                    }
-                  : undefined
-              }
+              style={{
+                // One uniform color on both last-move squares (see Chessboard.module.css).
+                "--cb-last-move": currentClassification
+                  ? classificationSquareColor(currentClassification)
+                  : isBasicAnnotation(visualAnnotation)
+                    ? lightColor
+                    : LAST_MOVE_COLOR,
+              }}
               className={`${classes.chessboard} ${is3d ? "is3d" : ""}`}
               ref={boardRef}
               onClick={() => {
