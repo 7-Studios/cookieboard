@@ -19,26 +19,21 @@ export const CLASSIFICATION_COLORS: Record<Classification, string> = {
     blunder: "#CA3431",
 };
 
-/** Default last-move highlight (no classification): uniform yellow, like chess.com. */
-export const LAST_MOVE_COLOR = "#F3E77B";
-
-/** Opaque mix of two #RRGGBB colors (`t` = share of `a`). */
-function mixHex(a: string, b: string, t: number): string {
-    const ch = (hex: string, i: number) => Number.parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
-    const out = [0, 1, 2].map((i) => Math.round(ch(a, i) * t + ch(b, i) * (1 - t)));
-    return `#${out
-        .map((v) => v.toString(16).padStart(2, "0"))
-        .join("")
-        .toUpperCase()}`;
-}
+/**
+ * Last move without a report classification (also while the engine analyses):
+ * chess.com's translucent yellow, the same as the selected square.
+ */
+export const LAST_MOVE_COLOR = "rgba(255, 255, 51, 0.5)";
 
 /**
- * Last-move square color for a classified move: the icon color lightened (70% color,
- * 30% white) and opaque, so the origin and destination squares look the same whether
- * they are light or dark.
+ * Last-move square color for a classified move: the icon color as a translucent
+ * overlay (like chess.com), so a light square gets a lighter tone and a dark square
+ * a darker one of the same color.
  */
 export function classificationSquareColor(classification: Classification): string {
-    return mixHex(CLASSIFICATION_COLORS[classification], "#FFFFFF", 0.7);
+    const hex = CLASSIFICATION_COLORS[classification];
+    const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
+    return `rgba(${r}, ${g}, ${b}, 0.55)`;
 }
 
 const escapeAttr = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
