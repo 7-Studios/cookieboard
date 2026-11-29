@@ -24,6 +24,7 @@ import {
 } from "@/state/atoms";
 import type { Tab } from "@/utils/tabs";
 import { createTab } from "@/utils/tabs";
+import { DatabaseViewer } from "@/components/home/DatabaseViewer";
 import { unwrap } from "@/utils/unwrap";
 import CreateRepertoireModal from "./CreateRepertoireModal";
 import ImportModal from "./ImportModal";
@@ -300,6 +301,8 @@ export default function NewTabHome({ id }: { id: string }) {
             </ScrollArea.Autosize>
           )}
         </Card>
+
+        <DatabaseViewer />
       </Stack>
     </>
   );
