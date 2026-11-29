@@ -67,3 +67,24 @@ export function normalizeClassification(c: string | null | undefined): Classific
 export function emptyCounts(): ClassificationCounts {
     return Object.fromEntries(CLASSIFICATIONS.map((c) => [c, 0])) as ClassificationCounts;
 }
+
+/**
+ * Official icon for a PGN/engine NAG when there is no report classification
+ * ("!?" has no chess.com equivalent and stays as text).
+ */
+export function nagClassification(nag: string | null | undefined): Classification | null {
+    switch (nag) {
+        case "!!":
+            return "brilliant";
+        case "!":
+            return "great";
+        case "?!":
+            return "inaccuracy";
+        case "?":
+            return "mistake";
+        case "??":
+            return "blunder";
+        default:
+            return null;
+    }
+}

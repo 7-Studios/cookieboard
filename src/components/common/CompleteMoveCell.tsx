@@ -24,6 +24,7 @@ import { type TreeNode, treeIterator } from "@/utils/treeReducer";
 import MoveCell from "./MoveCell";
 import { TreeStateContext } from "./TreeStateContext";
 import { findClassifiedMove } from "@/utils/classification/lookup";
+import { nagClassification } from "@/utils/classification/types";
 
 const transpositionCache = new WeakMap<TreeNode, Map<string, number[][]>>();
 
@@ -165,10 +166,12 @@ function CompleteMoveCell({
     (a, b) => equal(a, b),
   );
   const goToMove = useStore(store, (s) => s.goToMove);
-  const classification = useStore(
+  const reportClassification = useStore(
     store,
     (s) => findClassifiedMove(s.report.active, halfMoves, fen)?.classification ?? null,
   );
+  // Without a report, a move's NAG (from a PGN or the engine) shows the official icon.
+  const classification = reportClassification ?? nagClassification(annotations?.[0]);
 
   const moveNumber = Math.ceil(halfMoves / 2);
   const isWhite = halfMoves % 2 === 1;

@@ -64,6 +64,7 @@ import {
   LAST_MOVE_COLOR,
 } from "@/components/icons/classification/glyphs";
 import { findClassifiedMove } from "@/utils/classification/lookup";
+import { nagClassification } from "@/utils/classification/types";
 import ShowMaterial from "../common/ShowMaterial";
 import { TreeStateContext } from "../common/TreeStateContext";
 import FideInfo from "../databases/FideInfo";
@@ -355,11 +356,14 @@ function Board({
   shapes = stylizeShapes(shapes, orientation);
 
   // CookieBoard: classification mark in the top-right corner of the destination square.
-  const classificationSquare = currentClassification ? getMoveDestination(currentNode) : undefined;
-  if (!awaitingMove && currentClassification && classificationSquare !== undefined) {
+  // Badge: the report classification, else the official icon for the move's NAG.
+  const badgeClassification =
+    currentClassification ?? nagClassification(currentNode.annotations[0]);
+  const classificationSquare = badgeClassification ? getMoveDestination(currentNode) : undefined;
+  if (!awaitingMove && badgeClassification && classificationSquare !== undefined) {
     shapes = shapes.concat({
       orig: makeSquare(classificationSquare)!,
-      customSvg: { html: classificationBoardSvg(currentClassification), center: "orig" },
+      customSvg: { html: classificationBoardSvg(badgeClassification), center: "orig" },
     });
   }
 
@@ -474,7 +478,7 @@ function Board({
             gap="sm"
           >
             {showComments &&
-              !currentClassification &&
+              !badgeClassification &&
               currentNode.annotations.length > 0 &&
               currentNode.move &&
               square !== undefined && (
