@@ -143,10 +143,10 @@ export const ENGINE_ARROW_COLORS = [
 
 /** Native brushes restyled so the arrow being drawn already looks like the final one. */
 export const DRAWING_BRUSHES = {
-    green: { key: "g", color: ARROW_COLORS.orange, opacity: 0.8, lineWidth: 14 },
-    red: { key: "r", color: ARROW_COLORS.red, opacity: 0.8, lineWidth: 14 },
-    blue: { key: "b", color: ARROW_COLORS.blue, opacity: 0.8, lineWidth: 14 },
-    yellow: { key: "y", color: ARROW_COLORS.green, opacity: 0.8, lineWidth: 14 },
+    green: { key: "g", color: ARROW_COLORS.orange, opacity: 0.8, lineWidth: 10 },
+    red: { key: "r", color: ARROW_COLORS.red, opacity: 0.8, lineWidth: 10 },
+    blue: { key: "b", color: ARROW_COLORS.blue, opacity: 0.8, lineWidth: 10 },
+    yellow: { key: "y", color: ARROW_COLORS.green, opacity: 0.8, lineWidth: 10 },
 };
 
 export function brushColor(brush: string | undefined): string {
