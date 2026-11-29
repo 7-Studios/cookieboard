@@ -2,54 +2,140 @@ import { ActionIcon, Group, Paper, Stack, Text, Tooltip } from "@mantine/core";
 import { IconX } from "@tabler/icons-react";
 import cx from "clsx";
 import dayjs from "dayjs";
-import { useContext } from "react";
+import { useContext, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
 import { TreeStateContext } from "@/components/common/TreeStateContext";
 import { ClassificationIcon } from "@/components/icons/classification/ClassificationIcon";
 import { CLASSIFICATION_COLORS } from "@/components/icons/classification/glyphs";
+import { averageCentipawnLoss } from "@/utils/classification/acpl";
 import { type Classification, CLASSIFICATIONS } from "@/utils/classification/types";
 import { formatGoMode, type GameReport } from "@/utils/reports/format";
 import classes from "./report.module.css";
 
+/** ACPL of both sides from a saved report's engine scores. */
+export function reportAcpl(report: GameReport) {
+  return averageCentipawnLoss(
+    report.analysis.map((a) => a.best[0]?.score.value),
+    report.classified.map((m) => m.color),
+  );
+}
+
+/**
+ * chess.com Game Review-style accuracy: player name, the accuracy in a box of the
+ * player's color (light for White, dark for Black) and the ACPL underneath.
+ */
 export function AccuracyTiles({
   white,
   black,
   whiteName,
   blackName,
+  whiteAcpl,
+  blackAcpl,
 }: {
   white: number;
   black: number;
   whiteName: string;
   blackName: string;
+  whiteAcpl?: number;
+  blackAcpl?: number;
 }) {
   const { t } = useTranslation();
   return (
     <div className={classes.accuracyRow}>
       {(
         [
-          ["white", white, whiteName],
-          ["black", black, blackName],
+          ["white", white, whiteName, whiteAcpl],
+          ["black", black, blackName, blackAcpl],
         ] as const
-      ).map(([color, value, name]) => (
+      ).map(([color, value, name, acpl]) => (
         <div key={color} className={classes.accuracyTile}>
-          <Text size="xs" c="dimmed" className={classes.playerName}>
-            {name}
-          </Text>
-          <span
+          <div className={classes.playerLine}>
+            <span
+              className={cx(
+                classes.sideDot,
+                color === "white" ? classes.sideWhite : classes.sideBlack,
+              )}
+            />
+            <Text size="sm" fw={600} className={classes.playerName}>
+              {name}
+            </Text>
+          </div>
+          <div
             className={cx(
-              classes.accuracyValue,
-              color === "white" ? classes.whiteValue : classes.blackValue,
+              classes.accuracyBox,
+              color === "white" ? classes.accuracyBoxWhite : classes.accuracyBoxBlack,
             )}
           >
             {value.toFixed(1)}
-          </span>
-          <Text size="xs" c="dimmed">
+          </div>
+          <Text size="xs" c="dimmed" fw={600} tt="uppercase" className={classes.accuracyLabel}>
             {t("Board.Analysis.Accuracy")}
           </Text>
+          {acpl !== undefined && (
+            <Text size="xs" c="dimmed">
+              {acpl.toFixed(1)} ACPL
+            </Text>
+          )}
         </div>
       ))}
     </div>
+  );
+}
+
+/** Count per Game Review category: white count · icon and label · black count. */
+export function ClassificationTable({
+  white,
+  black,
+  onJump,
+}: {
+  white: Record<Classification, number>;
+  black: Record<Classification, number>;
+  onJump?: (classification: Classification, color: "white" | "black") => void;
+}) {
+  const { t } = useTranslation();
+  const count = (c: Classification, color: "white" | "black", n: number) =>
+    n > 0 && onJump ? (
+      <button
+        type="button"
+        className={classes.countButton}
+        style={{ color: CLASSIFICATION_COLORS[c] }}
+        onClick={() => onJump(c, color)}
+      >
+        {n}
+      </button>
+    ) : (
+      <span
+        className={n > 0 ? undefined : classes.zero}
+        style={{ color: n > 0 ? CLASSIFICATION_COLORS[c] : undefined }}
+      >
+        {n}
+      </span>
+    );
+
+  return (
+    <table className={classes.countsTable}>
+      <tbody>
+        {CLASSIFICATIONS.map((c) => {
+          const w = white[c];
+          const b = black[c];
+          return (
+            <tr key={c} className={cx(w + b === 0 && classes.emptyRow)}>
+              <td className={classes.countCell}>{count(c, "white", w)}</td>
+              <td>
+                <span className={classes.labelCell}>
+                  <ClassificationIcon classification={c} size={24} />
+                  <span style={{ color: CLASSIFICATION_COLORS[c] }}>
+                    {t(`Classification.${c}`)}
+                  </span>
+                </span>
+              </td>
+              <td className={classes.countCell}>{count(c, "black", b)}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
   );
 }
 
@@ -58,6 +144,7 @@ export function ReportSummary({ report, onClose }: { report: GameReport; onClose
   const { t } = useTranslation();
   const store = useContext(TreeStateContext)!;
   const goToMove = useStore(store, (s) => s.goToMove);
+  const acpl = useMemo(() => reportAcpl(report), [report]);
 
   const jumpTo = (classification: Classification, color: "white" | "black") => {
     const move = report.classified.find(
@@ -68,7 +155,7 @@ export function ReportSummary({ report, onClose }: { report: GameReport; onClose
 
   return (
     <Paper withBorder p="md">
-      <Stack gap="sm">
+      <Stack gap="md">
         <Group justify="space-between" wrap="nowrap">
           <div>
             <Text fw={700}>{t("Report.Summary")}</Text>
@@ -89,56 +176,15 @@ export function ReportSummary({ report, onClose }: { report: GameReport; onClose
           black={report.summary.black.accuracy}
           whiteName={report.players.white || t("Common.WHITE")}
           blackName={report.players.black || t("Common.BLACK")}
+          whiteAcpl={acpl.white}
+          blackAcpl={acpl.black}
         />
 
-        <table className={classes.countsTable}>
-          <thead>
-            <tr>
-              <th />
-              <th className={classes.countCell}>{t("Common.WHITE")}</th>
-              <th className={classes.countCell}>{t("Common.BLACK")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {CLASSIFICATIONS.map((c) => {
-              const w = report.summary.white.counts[c];
-              const b = report.summary.black.counts[c];
-              return (
-                <tr key={c}>
-                  <td>
-                    <span className={classes.labelCell}>
-                      <ClassificationIcon classification={c} size={20} />
-                      <span style={{ color: w + b > 0 ? CLASSIFICATION_COLORS[c] : undefined }}>
-                        {t(`Classification.${c}`)}
-                      </span>
-                    </span>
-                  </td>
-                  {(
-                    [
-                      ["white", w],
-                      ["black", b],
-                    ] as const
-                  ).map(([color, n]) => (
-                    <td key={color} className={classes.countCell}>
-                      {n > 0 ? (
-                        <button
-                          type="button"
-                          className={classes.countButton}
-                          style={{ color: CLASSIFICATION_COLORS[c] }}
-                          onClick={() => jumpTo(c, color)}
-                        >
-                          {n}
-                        </button>
-                      ) : (
-                        <span className={classes.zero}>0</span>
-                      )}
-                    </td>
-                  ))}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <ClassificationTable
+          white={report.summary.white.counts}
+          black={report.summary.black.counts}
+          onJump={jumpTo}
+        />
       </Stack>
     </Paper>
   );
