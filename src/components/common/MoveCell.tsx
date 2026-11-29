@@ -5,7 +5,18 @@ import type { ReactNode, RefObject } from "react";
 import { currentShowCommentsAtom, moveNotationTypeAtom } from "@/state/atoms";
 import { ANNOTATION_INFO, type Annotation, addPieceSymbol } from "@/utils/annotation";
 import { ClassificationIcon } from "@/components/icons/classification/ClassificationIcon";
+import { CLASSIFICATION_COLORS } from "@/components/icons/classification/glyphs";
 import type { Classification } from "@/utils/classification/types";
+
+/** Categories that show their icon (and color the move) in the move list. */
+const MOVE_LIST_ICONS = new Set<Classification>([
+  "brilliant",
+  "great",
+  "best",
+  "mistake",
+  "miss",
+  "blunder",
+]);
 import classes from "./MoveCell.module.css";
 
 interface MoveCellProps {
@@ -51,6 +62,10 @@ function MoveCell(props: MoveCellProps) {
     hoverDark = rgba(darkBg, 0.25);
   }
 
+  // Like chess.com's move list: only these categories get an icon and a colored move.
+  const shownClassification =
+    props.classification && MOVE_LIST_ICONS.has(props.classification) ? props.classification : null;
+
   return (
     <Box
       ref={props.ref}
@@ -67,11 +82,17 @@ function MoveCell(props: MoveCellProps) {
       onClick={props.onClick}
       onContextMenu={props.onContextMenu}
     >
-      <Box component="span" className={classes.moveText}>
+      <Box
+        component="span"
+        className={classes.moveText}
+        style={
+          shownClassification ? { color: CLASSIFICATION_COLORS[shownClassification] } : undefined
+        }
+      >
         {props.isStart && <IconFlag style={{ marginRight: 5 }} size="0.875rem" />}
-        {props.classification && (
+        {shownClassification && (
           <span className={classes.classification}>
-            <ClassificationIcon classification={props.classification} size={15} />
+            <ClassificationIcon classification={shownClassification} size={15} />
           </span>
         )}
         {moveNotationType === "symbols" ? addPieceSymbol(props.move) : props.move}
