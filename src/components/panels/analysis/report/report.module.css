@@ -180,15 +180,6 @@
   box-shadow: var(--cb-shadow-sm);
 }
 
-/* "± 120" under the Game Rating. */
-.ratingSd {
-  display: block;
-  margin-top: 3px;
-  font-size: 0.72rem;
-  font-weight: 600;
-  opacity: 0.7;
-}
-
 .ratingLabel {
   flex: 1;
   text-align: center;
