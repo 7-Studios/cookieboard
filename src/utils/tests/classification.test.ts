@@ -181,6 +181,34 @@ describe("classifyGame", () => {
         });
         expect(result.moves[0].classification).toBe("best");
     });
+
+    test("a checkmate is best even when the engine named another mate", () => {
+        // Back-rank mate: Ra8# and Re8# both mate; the engine names Re8#.
+        const fen = "6k1/5ppp/8/8/8/8/5PPP/R3R1K1 w - - 0 1";
+        const result = classifyGame({
+            initialFen: fen,
+            moves: ["a1a8"],
+            analysis: [
+                pos([
+                    [mate(1), "e1e8", "Re8#"],
+                    [mate(1), "a1a8", "Ra8#"],
+                ]),
+            ],
+        });
+        expect(result.moves[0].san).toBe("Ra8#");
+        expect(result.moves[0].loss).toBe(0);
+        expect(result.moves[0].classification).toBe("best");
+    });
+
+    test("keeping a forced mate is best, even if slower than the engine's", () => {
+        const fen = "6k1/5ppp/8/8/8/8/5PPP/R3R1K1 w - - 0 1";
+        const result = classifyGame({
+            initialFen: fen,
+            moves: ["a1a7"],
+            analysis: [pos([[mate(1), "e1e8", "Re8#"]]), pos([[mate(3), "e1e8", "Re8+"]])],
+        });
+        expect(result.moves[0].classification).toBe("best");
+    });
 });
 
 describe("gameAccuracy", () => {
