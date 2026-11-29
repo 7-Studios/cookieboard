@@ -33,7 +33,8 @@ export interface TreeStoreState extends TreeState {
     goToPrevious: () => void;
     goToStart: () => void;
     goToEnd: () => void;
-    goToMove: (move: number[]) => void;
+    /** `sound`: play the destination move's sound (user clicks on a move). */
+    goToMove: (move: number[], opts?: { sound?: boolean }) => void;
     goToBranchStart: () => void;
     goToBranchEnd: () => void;
     nextBranch: () => void;
@@ -94,6 +95,9 @@ export interface TreeStoreState extends TreeState {
 }
 
 export type TreeStore = ReturnType<typeof createTreeStore>;
+
+const equalPaths = (a: number[], b: number[]) =>
+    a.length === b.length && a.every((v, i) => v === b[i]);
 
 export const createTreeStore = (id?: string, initialTree?: TreeState) => {
     const stateCreator: StateCreator<TreeStoreState> = (set, get) => ({
@@ -262,11 +266,20 @@ export const createTreeStore = (id?: string, initialTree?: TreeState) => {
                 ...state,
                 position: state.headers.start || [],
             })),
-        goToMove: (move) =>
-            set((state) => ({
-                ...state,
-                position: move,
-            })),
+        goToMove: (move, opts) =>
+            set((state) => {
+                // Clicking a move plays that move's sound (only the destination's, so
+                // a jump never plays a burst). Brilliant moves play their own cue.
+                if (opts?.sound && move.length > 0 && !equalPaths(move, state.position)) {
+                    const node = getNodeAtPath(state.root, move);
+                    const brilliant =
+                        node &&
+                        findClassifiedMove(state.report.active, node.halfMoves, node.fen)
+                            ?.classification === "brilliant";
+                    if (node?.san && !brilliant) playMoveSound(node.san);
+                }
+                return { ...state, position: move };
+            }),
         goToBranchStart: () => {
             set(
                 produce((state) => {

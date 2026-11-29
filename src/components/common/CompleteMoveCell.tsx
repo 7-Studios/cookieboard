@@ -188,7 +188,7 @@ function CompleteMoveCell({
       isStart={isStart}
       isCurrentVariation={isCurrentVariation}
       classification={classification}
-      onClick={() => goToMove(movePath)}
+      onClick={() => goToMove(movePath, { sound: true })}
       onContextMenu={(e: React.MouseEvent) => {
         setMenuMounted(true);
         setOpen((v) => !v);
