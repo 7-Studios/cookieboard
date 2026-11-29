@@ -36,18 +36,6 @@ To inspect the real app, launch the exe with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUME
 
 In the browser (`start-vite`) the app needs a mocked `window.__TAURI_INTERNALS__` to render; that is expected.
 
-## Game Rating calibration
-
-The Game Rating (`src/utils/classification/gameRatingModel.ts`) is a likelihood model fitted on Lichess games. To refit, keep the data outside the repo (e.g. `../cookieboard-calibration`):
-
-```bash
-node scripts/game-rating/sample.mjs ../cookieboard-calibration/sample.jsonl 2026-10   # streams the Lichess month, stops when the rating bands are full
-node scripts/game-rating/analyze.mjs ../cookieboard-calibration/sample.jsonl ../cookieboard-calibration/analysis.jsonl <stockfish.exe> 13 11
-node scripts/game-rating/fit.mjs ../cookieboard-calibration/analysis.jsonl src/utils/classification/gameRatingParams.ts
-```
-
-The informative-move rules in `fit.mjs` and `gameRatingModel.ts` must stay the same. Rating pools are converted with `ratingScales.ts` (ChessGoals table).
-
 ## Layout map
 
 - `src/routes/__root.tsx` — app shell (AppShell, left nav width, custom title bar on Windows/Linux, menus)
