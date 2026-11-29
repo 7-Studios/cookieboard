@@ -81,6 +81,8 @@ function GameTable() {
       ).data.filter(isFavorite),
   );
   const games = showFavorites ? (favoriteGames ?? []) : pageGames;
+  // Fresh row objects each render (25 rows): the table then redraws the stars.
+  const tableRecords = games.map((g) => ({ ...g }));
   const count = showFavorites ? games.length : data?.count;
   const collection = useGameCollection(
     file,
@@ -171,7 +173,8 @@ function GameTable() {
           {...collection.selectionProps}
           withTableBorder
           highlightOnHover
-          records={games}
+          // New row objects when favorites change, so the table re-renders the stars.
+          records={tableRecords}
           fetching={isLoading}
           onRowDoubleClick={({ record }) => {
             void createTab({

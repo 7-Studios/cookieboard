@@ -1,5 +1,6 @@
 import { exists, readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
-import useSWR from "swr";
+import { useMemo } from "react";
+import useSWR, { mutate as globalMutate } from "swr";
 import type { NormalizedGame } from "@/bindings";
 import { gameKey } from "./retention";
 
@@ -39,21 +40,28 @@ export const favoritesSwrKey = (databaseFile: string) => ["favorites", databaseF
 
 type GameLike = Pick<NormalizedGame, "site" | "date" | "time" | "white" | "black">;
 
-/** Favorites of one database, with a toggle that saves right away. */
+/**
+ * Favorites of one database, shared by every view through SWR. The cache holds a
+ * sorted array: SWR compares data by hash and every Set hashes alike, so a Set
+ * never re-rendered the other views. Toggling updates the cache first (instant
+ * star everywhere) and then saves.
+ */
 export function useFavorites(databaseFile: string | null | undefined) {
-    const { data, mutate } = useSWR(databaseFile ? favoritesSwrKey(databaseFile) : null, () =>
-        loadFavorites(databaseFile!),
-    );
-    const favorites = data ?? new Set<string>();
+    const key = databaseFile ? favoritesSwrKey(databaseFile) : null;
+    const { data } = useSWR(key, async () => [...(await loadFavorites(databaseFile!))].sort());
+    const favorites = useMemo(() => new Set(data ?? []), [data]);
     const isFavorite = (g: GameLike) => favorites.has(gameKey(g));
     const toggle = async (g: GameLike) => {
-        if (!databaseFile) return;
-        const next = new Set(await loadFavorites(databaseFile));
-        const key = gameKey(g);
-        if (next.has(key)) next.delete(key);
-        else next.add(key);
-        await saveFavorites(databaseFile, next);
-        await mutate(next, { revalidate: false });
+        if (!databaseFile || !key) return;
+        const gk = gameKey(g);
+        const flip = (keys: Iterable<string>) => {
+            const next = new Set(keys);
+            if (next.has(gk)) next.delete(gk);
+            else next.add(gk);
+            return [...next].sort();
+        };
+        await globalMutate(key, flip(favorites), { revalidate: false });
+        await saveFavorites(databaseFile, new Set(flip(await loadFavorites(databaseFile))));
     };
     return { favorites, isFavorite, toggle, loaded: data !== undefined };
 }
