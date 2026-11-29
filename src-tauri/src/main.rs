@@ -112,7 +112,11 @@ pub fn file_from_args(args: &[String], cwd: &str) -> Option<String> {
     } else {
         first
     };
-    if args.next().is_some() || file.to_ascii_lowercase().starts_with("encroissant:") {
+    let lower = file.to_ascii_lowercase();
+    if args.next().is_some()
+        || lower.starts_with("cookieboard:")
+        || lower.starts_with("encroissant:")
+    {
         return None;
     }
     Some(
@@ -218,7 +222,7 @@ fn main() {
     let log_targets = [
         TargetKind::Stdout,
         TargetKind::LogDir {
-            file_name: Some(String::from("en-croissant.log")),
+            file_name: Some(String::from("cookieboard.log")),
         },
     ];
 
@@ -277,7 +281,7 @@ fn main() {
             let aixchess_extension_path = if aixchess_extension_path.is_file() {
                 aixchess_extension_path
             } else {
-                resource_dir.join("../../libexec/en-croissant/aixchess.duckdb_extension")
+                resource_dir.join("../../libexec/cookieboard/aixchess.duckdb_extension")
             };
             let state = app.state::<AppState>();
             *state
