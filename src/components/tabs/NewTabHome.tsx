@@ -293,7 +293,7 @@ export default function NewTabHome({ id }: { id: string }) {
           ) : (
             <ScrollArea.Autosize mah={300}>
               <Stack gap={2}>
-                {recentFiles.map((file) => (
+                {recentFiles.slice(0, 5).map((file) => (
                   <RecentFileRow key={file.path} file={file} onOpen={openRecentFile} />
                 ))}
               </Stack>

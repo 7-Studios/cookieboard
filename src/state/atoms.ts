@@ -271,7 +271,8 @@ export type RecentFile = {
     lastOpened: number;
 };
 
-const MAX_RECENT_FILES = 10;
+/** Home shows at most this many recent files; opening another drops the oldest. */
+const MAX_RECENT_FILES = 5;
 
 export const recentFilesAtom = atomWithStorage<RecentFile[]>("recent-files", []);
 
