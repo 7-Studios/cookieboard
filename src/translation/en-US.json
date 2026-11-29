@@ -582,7 +582,7 @@
     "Report.AverageLoss": "Avg. loss {{cp}} cp",
     "Report.Close": "Close report",
     "Report.GameRating": "Game Rating",
-    "Report.GameRatingHint": "An estimate of the rating these moves played at, from the accuracy (and the player's rating in the PGN, when there is one). Not an official rating.",
+    "Report.GameRatingHint": "An estimate of the rating these moves played at, from the average loss per move compared with what is typical at the player's rating in the PGN. Not an official rating.",
     "Report.GenerateHint": "Generate a report to see the Game Review: accuracy and a classification for every move.",
     "Report.Compare": "Compare",
     "Report.CompareHint": "Select two reports to compare them side by side.",

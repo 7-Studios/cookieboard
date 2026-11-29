@@ -33,6 +33,7 @@ import { FAVORITE_YELLOW, useFavorites } from "@/utils/accounts/favorites";
 import { gameKey } from "@/utils/accounts/retention";
 import { getDatabases, query_games, type SuccessDatabaseInfo } from "@/utils/db";
 import { accountOwner } from "@/utils/gameDisplay";
+import { useGameReportStats } from "@/utils/reports/latest";
 import { createTab } from "@/utils/tabs";
 import classes from "./DatabaseViewer.module.css";
 
@@ -42,6 +43,26 @@ const viewerSortAtom = atomWithStorage<"recent" | "favorites">("home-db-viewer-s
 const PAGE = 20;
 /** Databases up to this size are loaded whole, so "favorites first" can sort them. */
 const LOAD_ALL_MAX = 5000;
+
+/**
+ * Accuracy of each player from the game's newest Stockfish report, one chip per
+ * player line in a fixed-width column (empty without a report, so rows line up).
+ */
+function AccuracyColumn({ game }: { game: NormalizedGame }) {
+  const stats = useGameReportStats(game);
+  return (
+    <div className={classes.accuracy}>
+      {(["white", "black"] as const).map((color) => (
+        <span
+          key={color}
+          className={`${classes.accuracyChip} ${stats ? (color === "white" ? classes.chipWhite : classes.chipBlack) : ""}`}
+        >
+          {stats ? stats[color].accuracy.toFixed(1) : null}
+        </span>
+      ))}
+    </div>
+  );
+}
 
 function GameHistoryCard({
   game,
@@ -67,6 +88,7 @@ function GameHistoryCard({
         <PlayerLine name={game.white} rating={game.white_elo} color="white" chessCom={chessCom} />
         <PlayerLine name={game.black} rating={game.black_elo} color="black" chessCom={chessCom} />
       </div>
+      <AccuracyColumn game={game} />
       <ResultCell game={game} owner={owner} />
       <GameDate date={game.date} />
       <ActionIcon
