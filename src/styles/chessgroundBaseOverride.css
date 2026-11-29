@@ -224,8 +224,21 @@ piece.fading {
  * CookieBoard: upstream hid this plane; the right-click square highlights from
  * src/chessground/arrows.ts are its only users and must sit under the pieces.
  */
-.cg-custom-below {
+.cg-wrap .cg-custom-below {
   display: block;
+  overflow: visible;
+  position: absolute;
+  top: 0px;
+  left: 0px;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  /* over the board background, under the pieces (z-index 2) */
+  z-index: 1;
+}
+
+.cg-wrap .cg-custom-below svg {
+  overflow: visible;
 }
 
 /* 3D Mode Overrides - from lila's _board-3d.scss */
