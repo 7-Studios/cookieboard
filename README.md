@@ -1,28 +1,21 @@
 <br />
 <div align="center">
-  <a href="https://github.com/franciscoBSalgueiro/en-croissant">
-    <img width="115" height="115" src="https://github.com/franciscoBSalgueiro/en-croissant/blob/master/src-tauri/icons/icon.png" alt="Logo">
-  </a>
+  <img width="115" height="115" src="src-tauri/icons/icon.png" alt="CookieBoard logo">
 
-<h3 align="center">En Croissant</h3>
+<h3 align="center">CookieBoard</h3>
 
   <p align="center">
-    The Ultimate Chess Toolkit
-    <br />
-    <a href="https://www.encroissant.org"><strong>encroissant.org</strong></a>
-    <br />
-    <br />
-    <a href="https://discord.gg/tdYzfDbSSW">Discord Server</a>
-    ·
-    <a href="https://www.encroissant.org/download">Download</a>
-    .
-    <a href="https://www.encroissant.org/docs">Explore the docs</a>
+    A personal chess desktop app with chess.com-style UX, dressed in the Cookie design system.
   </p>
 </div>
 
-En-Croissant is an open-source, cross-platform chess GUI that aims to be powerful, customizable and easy to use.
+CookieBoard is a private fork of [En Croissant](https://github.com/franciscoBSalgueiro/en-croissant)
+by Francisco Salgueiro and contributors, an open-source, cross-platform chess GUI. All of the chess
+engine, database and analysis work comes from En Croissant; CookieBoard changes the look, the
+navigation and a few analysis tools. Support the original project at
+[encroissant.org](https://encroissant.org/support).
 
-## Features
+## Features (from En Croissant)
 
 - Store and analyze your games from [lichess.org](https://lichess.org) and [chess.com](https://chess.com)
 - Multi-engine analysis. Supports all UCI engines
@@ -30,32 +23,26 @@ En-Croissant is an open-source, cross-platform chess GUI that aims to be powerfu
 - Simple engine and database installation and management
 - Absolute or partial position search in the database
 
-<img src="https://github.com/franciscoBSalgueiro/encroisssant-site/blob/master/public/showcase.webp" />
-
 ## Building from source
 
-Refer to the [Tauri documentation](https://tauri.app/start/prerequisites/) for the requirements on your platform.
-
-En-Croissant uses pnpm as the package manager for dependencies. Refer to the [pnpm install instructions](https://pnpm.io/installation) for how to install it on your platform.
+Refer to the [Tauri documentation](https://tauri.app/start/prerequisites/) for the requirements on
+your platform. CookieBoard uses pnpm (version in `package.json` `packageManager`).
 
 ```bash
-git clone https://github.com/franciscoBSalgueiro/en-croissant
-cd en-croissant
+git clone https://github.com/7CookiesStudio/CookieBoard
+cd CookieBoard
 pnpm install
 pnpm build
 ```
 
-The built app can be found at `src-tauri/target/release`
+The built app is `src-tauri/target/release/cookieboard.exe` (Windows). `pnpm tauri build` also
+creates the installers. See `CLAUDE.md` for the project notes.
 
-## Donate
-
-If you wish to support the development of this GUI, you can do so [here](https://encroissant.org/support). All donations are greatly appreciated!
-
-## Contributing
-
-For contributing to this project please refer to the [Contributing guide](./CONTRIBUTING.md).
+On first launch CookieBoard copies the data of an existing En Croissant install
+(`org.encroissant.app`) into its own folder (`com.sevencookies.cookieboard`); the original is
+never changed.
 
 ## License
 
-This software is licensed under GPL-3.0 License.
-Some bundled chess piece sets are distributed under separate licenses.
+GPL-3.0, like En Croissant. See [LICENSE](./LICENSE). Original copyright Francisco Salgueiro and
+the En Croissant contributors.
