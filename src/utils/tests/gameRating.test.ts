@@ -17,27 +17,31 @@ describe("game rating estimate", () => {
         }
     });
 
-    test("about 78% is typical around 600", () => {
-        expect(expectedAccuracy(600)).toBeCloseTo(77.25, 1);
-        expect(ratingFromAccuracy(77.25)).toBeCloseTo(600, 0);
+    test("typical accuracy is about 73% around 600", () => {
+        expect(expectedAccuracy(600)).toBeCloseTo(73, 1);
+        expect(ratingFromAccuracy(73)).toBeCloseTo(600, 0);
     });
 
-    test("matches chess.com on luk7otemido x aichessalt (1300 / 800)", () => {
-        const white = estimateGameRating({ accuracy: 96.3, moves: 50, rating: 588 })!;
-        const black = estimateGameRating({ accuracy: 86.6, moves: 49, rating: 503 })!;
-        expect(white).toBeGreaterThanOrEqual(1200);
-        expect(white).toBeLessThanOrEqual(1300);
-        expect(black).toBeGreaterThanOrEqual(800);
-        expect(black).toBeLessThanOrEqual(870);
+    // chess.com references: [PGN rating, our accuracy, moves, chess.com game rating].
+    const REFERENCES = [
+        ["luk7otemido vs aichessalt", 588, 96.9, 50, 1300],
+        ["aichessalt vs luk7otemido", 503, 90.6, 49, 800],
+        ["luk7otemido vs yoyo9761321", 889, 72.9, 10, 1000],
+        ["yoyo9761321 vs luk7otemido", 712, 58.5, 9, 300],
+    ] as const;
+
+    test.each(REFERENCES)("%s: within 200 of chess.com", (_, rating, accuracy, moves, chessCom) => {
+        const estimate = estimateGameRating({ accuracy, moves, rating })!;
+        expect(Math.abs(estimate - chessCom)).toBeLessThanOrEqual(200);
     });
 
-    test("an ordinary game stays near the real ratings", () => {
-        // sanchai1233 (550) 75.6% and luk7otemido (608) 81.6% over 50 moves each.
-        const white = estimateGameRating({ accuracy: 75.6, moves: 50, rating: 550 })!;
-        const black = estimateGameRating({ accuracy: 81.6, moves: 50, rating: 608 })!;
-        expect(Math.abs(white - 550)).toBeLessThanOrEqual(100);
-        expect(black).toBeGreaterThan(608);
-        expect(black).toBeLessThanOrEqual(800);
+    test("RMS error over the chess.com references stays small", () => {
+        const errors = REFERENCES.map(
+            ([, rating, accuracy, moves, chessCom]) =>
+                estimateGameRating({ accuracy, moves, rating })! - chessCom,
+        );
+        const rms = Math.sqrt(errors.reduce((a, e) => a + e * e, 0) / errors.length);
+        expect(rms).toBeLessThan(150);
     });
 
     test("one game moves the estimate at most MAX_SWING from the PGN rating", () => {
@@ -45,16 +49,15 @@ describe("game rating estimate", () => {
         expect(estimateGameRating({ accuracy: 0, moves: 40, rating: 1000 })).toBe(1000 - MAX_SWING);
     });
 
-    test("short games move it less", () => {
-        const long = estimateGameRating({ accuracy: 90, moves: 40, rating: 800 })!;
-        const short = estimateGameRating({ accuracy: 90, moves: 10, rating: 800 })!;
-        expect(short).toBeLessThan(long);
-        expect(short).toBeGreaterThan(800);
+    test("short games are not damped (chess.com moved a 9-move game by -412)", () => {
+        const long = estimateGameRating({ accuracy: 60, moves: 40, rating: 700 })!;
+        const short = estimateGameRating({ accuracy: 60, moves: 9, rating: 700 })!;
+        expect(short).toBe(long);
     });
 
     test("without a rating the accuracy is read through the table", () => {
-        expect(estimateGameRating({ accuracy: 82, moves: 30 })).toBe(1200);
-        expect(estimateGameRating({ accuracy: 50, moves: 30 })).toBe(MIN_RATING);
+        expect(estimateGameRating({ accuracy: 77, moves: 30 })).toBe(1200);
+        expect(estimateGameRating({ accuracy: 40, moves: 30 })).toBe(MIN_RATING);
         expect(estimateGameRating({ accuracy: 100, moves: 30 })).toBe(MAX_RATING);
     });
 
