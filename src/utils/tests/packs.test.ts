@@ -107,10 +107,29 @@ describe("sound fallback", () => {
         });
         expect(defaultSoundCollection(packs)).toBe("pack:neo");
         expect(defaultSoundCollection([])).toBe("standard");
+        // neo wins as soon as it has a move sound; other packs must be complete.
         expect(
             defaultSoundCollection(
-                groupBundledSounds({ "/assets/packs/sounds/neo/move.mp3": "m" }),
+                groupBundledSounds({ "/assets/packs/sounds/neo/move-self.mp3": "m" }),
+            ),
+        ).toBe("pack:neo");
+        expect(
+            defaultSoundCollection(
+                groupBundledSounds({ "/assets/packs/sounds/arcade/move.mp3": "m" }),
             ),
         ).toBe("standard");
+        expect(
+            defaultSoundCollection(
+                groupBundledSounds({ "/assets/packs/sounds/neo/capture.mp3": "c" }),
+            ),
+        ).toBe("standard");
+    });
+
+    test("chess.com file names are understood", () => {
+        const files = ["move-self.mp3", "move-check.mp3", "tenseconds.mp3", "capture.mp3"];
+        expect(resolveSoundFile(files, ["move"])).toBe("move-self.mp3");
+        expect(resolveSoundFile(files, ["check", "move"])).toBe("move-check.mp3");
+        expect(resolveSoundFile(files, ["low-time"])).toBe("tenseconds.mp3");
+        expect(coveredEvents(files)).toEqual(["move", "capture", "check", "low-time"]);
     });
 });

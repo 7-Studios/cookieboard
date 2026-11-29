@@ -37,6 +37,13 @@ const LEGACY_NAMES: Partial<Record<SoundEvent, string>> = {
     castle: "Castles",
 };
 
+/** chess.com file names, so its sound files work without renaming. */
+const CHESSCOM_NAMES: Partial<Record<SoundEvent, string>> = {
+    move: "move-self",
+    check: "move-check",
+    "low-time": "tenseconds",
+};
+
 /** Events to try, in order, for a primary event. Everything ends at "move". */
 export function fallbackChain(events: SoundEvent[]): SoundEvent[] {
     const chain: SoundEvent[] = [];
@@ -70,7 +77,9 @@ export function moveSoundEvents(
 export function resolveSoundFile(fileNames: string[], chain: SoundEvent[]): string | null {
     const byLower = new Map(fileNames.map((f) => [f.toLowerCase(), f]));
     for (const event of chain) {
-        const bases = [event, LEGACY_NAMES[event]].filter(Boolean) as string[];
+        const bases = [event, LEGACY_NAMES[event], CHESSCOM_NAMES[event]].filter(
+            Boolean,
+        ) as string[];
         for (const base of bases) {
             for (const ext of SOUND_EXTENSIONS) {
                 const hit = byLower.get(`${base}.${ext}`.toLowerCase());
@@ -140,12 +149,20 @@ export function isCompleteSoundPack(fileNames: string[]): boolean {
     );
 }
 
-/** Default: the first complete bundled pack (neo/chesscom first), else "standard". */
+const PREFERRED_SOUND_PACKS = ["neo", "chesscom"];
+
+/**
+ * Default: a bundled neo/chesscom pack as soon as it has a move sound (the
+ * events it lacks use the standard collection's sound), else the first complete
+ * bundled pack, else "standard".
+ */
 export function defaultSoundCollection(packs: BundledSoundPack[] = BUNDLED_SOUND_PACKS): string {
-    const preferred = [...packs].sort((a, b) => {
-        const rank = (n: string) => (["neo", "chesscom"].includes(n.toLowerCase()) ? 0 : 1);
-        return rank(a.name) - rank(b.name);
-    });
-    const pack = preferred.find((p) => isCompleteSoundPack(Object.keys(p.files)));
+    const preferred = packs.find(
+        (p) =>
+            PREFERRED_SOUND_PACKS.includes(p.name.toLowerCase()) &&
+            coveredEvents(Object.keys(p.files)).includes("move"),
+    );
+    if (preferred) return preferred.id;
+    const pack = packs.find((p) => isCompleteSoundPack(Object.keys(p.files)));
     return pack ? pack.id : FALLBACK_SOUND_COLLECTION;
 }

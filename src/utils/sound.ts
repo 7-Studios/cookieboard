@@ -66,7 +66,29 @@ async function legacyUrl(collection: string, file: string): Promise<string> {
     return convertFileSrc(await resolveResource(`sound/${collection}/${file}`));
 }
 
-/** URL of the sound for the first event of `chain` that the collection provides. */
+/** URL of the sound for the first event of `chain` that this one collection provides. */
+async function urlInCollection(collection: string, chain: SoundEvent[]): Promise<string | null> {
+    if (collection.startsWith("pack:")) {
+        const pack = BUNDLED_SOUND_PACKS.find((p) => p.id === collection);
+        const file = pack ? resolveSoundFile(Object.keys(pack.files), chain) : null;
+        return pack && file ? pack.files[file] : null;
+    }
+    if (collection.startsWith("user:")) {
+        const pack = (await getUserSoundPacks()).find((p) => p.id === collection);
+        const file = pack ? resolveSoundFile(pack.files, chain) : null;
+        return pack && file ? await userPackFileUrl("sounds", pack.name, file) : null;
+    }
+    const legacy = LEGACY_SOUND_COLLECTIONS[collection];
+    const file = legacy ? resolveSoundFile(legacy.files, chain) : null;
+    return legacy && file ? await legacyUrl(collection, file) : null;
+}
+
+/**
+ * URL of the sound for the first event of `chain` that is available. Event by
+ * event, the collection's own sound wins; when it lacks one (a pack with only
+ * some files), the standard collection's sound for that same event is used
+ * before moving on to the next, more generic event.
+ */
 export async function resolveSoundUrl(
     collection: string,
     chain: SoundEvent[],
@@ -76,23 +98,12 @@ export async function resolveSoundUrl(
     if (cached) return cached;
 
     let url: string | null = null;
-    if (collection.startsWith("pack:")) {
-        const pack = BUNDLED_SOUND_PACKS.find((p) => p.id === collection);
-        const file = pack ? resolveSoundFile(Object.keys(pack.files), chain) : null;
-        url = pack && file ? pack.files[file] : null;
-    } else if (collection.startsWith("user:")) {
-        const pack = (await getUserSoundPacks()).find((p) => p.id === collection);
-        const file = pack ? resolveSoundFile(pack.files, chain) : null;
-        url = pack && file ? await userPackFileUrl("sounds", pack.name, file) : null;
-    } else {
-        const legacy = LEGACY_SOUND_COLLECTIONS[collection];
-        const file = legacy ? resolveSoundFile(legacy.files, chain) : null;
-        url = legacy && file ? await legacyUrl(collection, file) : null;
-    }
-
-    if (!url && collection !== FALLBACK_SOUND_COLLECTION) {
-        // Unknown or empty pack: fall back to the standard collection.
-        url = await resolveSoundUrl(FALLBACK_SOUND_COLLECTION, chain);
+    for (const event of chain) {
+        url = await urlInCollection(collection, [event]);
+        if (!url && collection !== FALLBACK_SOUND_COLLECTION) {
+            url = await urlInCollection(FALLBACK_SOUND_COLLECTION, [event]);
+        }
+        if (url) break;
     }
     if (url) urlCache.set(cacheKey, url);
     return url;

@@ -31,10 +31,16 @@ works the same way).
 | `low-time.mp3` | your clock drops under 10 seconds |
 
 Legacy names `Move.mp3`, `Capture.mp3`, `Check.mp3` and `Castles.mp3` are
-also accepted.
+also accepted, and so are chess.com's file names: `move-self` (move),
+`move-check` (check) and `tenseconds` (low time); `move-opponent`, `capture`,
+`castle`, `promote`, `premove`, `illegal`, `notify`, `game-start` and
+`game-end` already match.
 
-- When this pack has at least `move`, `capture`, `check`, `castle` and
-  `promote`, it becomes the **default sound collection** for new installs.
+Currently in this folder: `move-self.mp3` (Luka's file, personal use).
+
+- As soon as this pack has a move sound it is the **default sound collection**
+  for new installs. Events it does not have yet use the Standard collection's
+  sound for that event (e.g. capture), then fall back as below.
 - Missing sounds fall back in this order: the event itself, the next event of
   the move (game end → check → promote → capture → castle), then `move`.
 
