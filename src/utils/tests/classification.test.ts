@@ -82,9 +82,11 @@ describe("classifyMove thresholds", () => {
         expect(classifyMove({ ...facts, isBest: true }, cfg)).toBe("best");
     });
 
-    test("the only legal move is best, book wins over everything", () => {
+    test("the only legal move is best; book only while the move stays sound", () => {
         expect(classifyMove({ ...facts, legalMoves: 1, loss: 30 }, cfg)).toBe("best");
-        expect(classifyMove({ ...facts, isBook: true, loss: 30 }, cfg)).toBe("book");
+        expect(classifyMove({ ...facts, isBook: true, loss: 2.8 }, cfg)).toBe("book");
+        // chess.com: 4...Nc6 (theory, but -9.4) is an Inaccuracy, not Book.
+        expect(classifyMove({ ...facts, isBook: true, loss: 9.4 }, cfg)).toBe("inaccuracy");
     });
 
     test("brilliant needs a sound sacrifice in a non-trivial position", () => {
