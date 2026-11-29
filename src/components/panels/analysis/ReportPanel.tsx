@@ -1,9 +1,7 @@
-import { Grid, Group, Paper, ScrollArea, Stack, Text } from "@mantine/core";
+import { Paper, ScrollArea, Stack, Text } from "@mantine/core";
 import { IconZoomCheck } from "@tabler/icons-react";
-import cx from "clsx";
-import equal from "fast-deep-equal";
 import { useAtom, useAtomValue } from "jotai";
-import React, { memo, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
 import { commands } from "@/bindings";
@@ -11,12 +9,11 @@ import EvalChart from "@/components/common/EvalChart";
 import ProgressButton from "@/components/common/ProgressButton";
 import { TreeStateContext } from "@/components/common/TreeStateContext";
 import { activeTabAtom, currentReportModalOpenAtom } from "@/state/atoms";
-import { ANNOTATION_INFO, isBasicAnnotation } from "@/utils/annotation";
 import { getGameStats, getMainLine } from "@/utils/chess";
-import classes from "./AnalysisPanel.module.css";
 import { gameHash } from "@/utils/reports/format";
+import { listReports, loadReport } from "@/utils/reports/storage";
 import ReportModal from "./ReportModal";
-import { ReportSummary } from "./report/ReportSummary";
+import { AccuracyTiles, ReportSummary } from "./report/ReportSummary";
 import { SavedReports } from "./report/SavedReports";
 
 function ReportPanel() {
@@ -45,6 +42,25 @@ function ReportPanel() {
       cancelled = true;
     };
   }, [root.fen, mainLine]);
+
+  // Reopen the game's latest saved report, unless the user closed it for this game.
+  const autoOpened = useRef<string | null>(null);
+  useEffect(() => {
+    if (!currentHash || activeReport || autoOpened.current === currentHash) return;
+    autoOpened.current = currentHash;
+    let cancelled = false;
+    listReports(currentHash)
+      .then(async (reports) => {
+        const latest = reports[0];
+        if (!latest || cancelled) return;
+        const report = await loadReport(latest.gameHash, latest.id);
+        if (!cancelled) setActiveReport(report);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [currentHash, activeReport, setActiveReport]);
 
   const handleCancel = useCallback(() => {
     commands.cancelAnalysis(`report_${activeTab}`);
@@ -91,25 +107,27 @@ function ReportPanel() {
         )}
 
         {!activeReport && stats.whiteAccuracy > 0 && stats.blackAccuracy > 0 && (
-          <Group grow>
-            <AccuracyCard
-              color={t("Common.WHITE")}
-              accuracy={stats.whiteAccuracy}
-              cpl={stats.whiteCPL}
+          <Paper withBorder p="md">
+            <AccuracyTiles
+              white={stats.whiteAccuracy}
+              black={stats.blackAccuracy}
+              whiteName={t("Common.WHITE")}
+              blackName={t("Common.BLACK")}
+              whiteAcpl={stats.whiteCPL}
+              blackAcpl={stats.blackCPL}
             />
-            <AccuracyCard
-              color={t("Common.BLACK")}
-              accuracy={stats.blackAccuracy}
-              cpl={stats.blackCPL}
-            />
-          </Group>
+          </Paper>
+        )}
+
+        {!activeReport && (
+          <Text size="sm" c="dimmed" ta="center">
+            {t("Report.GenerateHint")}
+          </Text>
         )}
 
         <Paper withBorder p="md">
           <EvalChart isAnalysing={inProgress} startAnalysis={openReportingMode} />
         </Paper>
-
-        {!activeReport && <GameStats {...stats} />}
 
         <SavedReports
           gameHash={currentHash}
@@ -124,98 +142,4 @@ function ReportPanel() {
   );
 }
 
-type Stats = ReturnType<typeof getGameStats>;
-
-const GameStats = memo(
-  function GameStats({ whiteAnnotations, blackAnnotations }: Stats) {
-    const { t } = useTranslation();
-
-    const store = useContext(TreeStateContext)!;
-    const goToAnnotation = useStore(store, (s) => s.goToAnnotation);
-
-    return (
-      <Paper withBorder>
-        <Grid columns={12} align="center" p="md">
-          {Object.keys(ANNOTATION_INFO)
-            .filter((a) => isBasicAnnotation(a))
-            .map((annotation) => {
-              const s = annotation as "??" | "?" | "?!" | "!!" | "!" | "!?";
-              const { name, color, translationKey } = ANNOTATION_INFO[s];
-              const w = whiteAnnotations[s];
-              const b = blackAnnotations[s];
-              return (
-                <React.Fragment key={annotation}>
-                  <Grid.Col
-                    className={cx(w > 0 && classes.label)}
-                    span={3}
-                    style={{ textAlign: "center" }}
-                    c={w > 0 ? color : undefined}
-                    onClick={() => {
-                      if (w > 0) {
-                        goToAnnotation(s, "white");
-                      }
-                    }}
-                  >
-                    {w}
-                  </Grid.Col>
-                  <Grid.Col
-                    span={2}
-                    style={{ textAlign: "center", fontWeight: "bold" }}
-                    c={w + b > 0 ? color : undefined}
-                  >
-                    {annotation}
-                  </Grid.Col>
-                  <Grid.Col span={4} c={w + b > 0 ? color : undefined}>
-                    {translationKey ? t(`Annotate.${translationKey}`) : name}
-                  </Grid.Col>
-                  <Grid.Col
-                    className={cx(b > 0 && classes.label)}
-                    span={3}
-                    style={{ textAlign: "center" }}
-                    c={b > 0 ? color : undefined}
-                    onClick={() => {
-                      if (b > 0) {
-                        goToAnnotation(s, "black");
-                      }
-                    }}
-                  >
-                    {b}
-                  </Grid.Col>
-                </React.Fragment>
-              );
-            })}
-        </Grid>
-      </Paper>
-    );
-  },
-  (prev, next) => {
-    return (
-      equal(prev.whiteAnnotations, next.whiteAnnotations) &&
-      equal(prev.blackAnnotations, next.blackAnnotations)
-    );
-  },
-);
-
-function AccuracyCard({ color, cpl, accuracy }: { color: string; cpl: number; accuracy: number }) {
-  const { t } = useTranslation();
-
-  return (
-    <Paper withBorder p="xs">
-      <Group justify="space-between">
-        <Stack gap={0} align="start">
-          <Text c="dimmed">{color}</Text>
-          <Text fz="sm">{cpl.toFixed(1)} ACPL</Text>
-        </Stack>
-        <Stack gap={0} align="center">
-          <Text fz="xl" lh="normal">
-            {accuracy.toFixed(1)}%
-          </Text>
-          <Text fz="sm" c="dimmed" lh="normal">
-            {t("Board.Analysis.Accuracy")}
-          </Text>
-        </Stack>
-      </Group>
-    </Paper>
-  );
-}
 export default ReportPanel;
