@@ -7,7 +7,7 @@ Goal: a chess desktop app with chess.com-style UX (left navigation, clear game t
 - Talk to Luka in Portuguese (pt-BR). Code, commits and PRs in English.
 - Remotes: `origin` = 7CookiesStudio/CookieBoard (private), `upstream` = en-croissant. Never push to upstream.
 - Telemetry (PostHog) is removed; do not add analytics.
-- The bundle identifier (`org.encroissant.app`) and the updater endpoint in `src-tauri/tauri.conf.json` still point at upstream. Change them deliberately before shipping a build (the updater would otherwise offer upstream releases).
+- Bundle identifier is `com.sevencookies.cookieboard`. On first launch `src-tauri/src/migration.rs` copies data from the old `org.encroissant.app` folder if the new one is empty. The auto-updater is removed on purpose (upstream releases would replace the fork). WebView localStorage (settings) is not migrated.
 
 ## Stack
 
