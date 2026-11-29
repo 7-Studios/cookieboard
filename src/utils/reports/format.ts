@@ -185,7 +185,30 @@ export function parseReport(text: string): GameReport {
     ) {
         throw new Error("Invalid report file");
     }
-    return normalizeReport(data as GameReport);
+    return reclassify(normalizeReport(data as GameReport));
+}
+
+/**
+ * Classifies again from the stored engine analysis, so fixes to the rules (e.g.
+ * any checkmate is Best) also apply to reports saved earlier.
+ */
+function reclassify(report: GameReport): GameReport {
+    try {
+        const result = classifyGame({
+            initialFen: report.initialFen,
+            moves: report.moves,
+            analysis: report.analysis,
+            bookPlies: report.bookPlies,
+        });
+        if (result.moves.length !== report.classified.length) return report;
+        return {
+            ...report,
+            classified: result.moves,
+            summary: { white: result.white, black: result.black },
+        };
+    } catch {
+        return report;
+    }
 }
 
 /** Maps categories from older reports ("forced") onto the current ten. */
