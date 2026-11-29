@@ -1,3 +1,68 @@
+/* CookieBoard — Cookie design system tokens (CookieRunner base, dark only). */
+@font-face {
+  font-family: "Outfit";
+  src: url("../assets/fonts/Outfit-Variable.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark;
+
+  /* Color */
+  --cb-bg: #0c0d11;
+  --cb-bg-elevated: #101116;
+  --cb-surface: #15161b;
+  --cb-surface-high: #1d1e24;
+  --cb-hover: #24252b;
+  --cb-divider: #29282a;
+  --cb-caramel: #dca574;
+  --cb-caramel-deep: #a96e3f;
+  --cb-caramel-light: #f1c99d;
+  --cb-caramel-soft: rgba(220, 165, 116, 0.14);
+  --cb-caramel-border: rgba(220, 165, 116, 0.28);
+  --cb-text: #f7f2ec;
+  --cb-text-secondary: #bdb5ab;
+  --cb-text-muted: #77736e;
+  --cb-success: #7fc79a;
+  --cb-warning: #e5ad63;
+  --cb-error: #e5484d;
+
+  /* Typography */
+  --cb-font: "Outfit", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+
+  /* Radius */
+  --cb-radius-xs: 10px;
+  --cb-radius-sm: 14px;
+  --cb-radius-md: 20px;
+  --cb-radius-lg: 28px;
+  --cb-radius-full: 999px;
+
+  /* Spacing */
+  --cb-space-1: 4px;
+  --cb-space-2: 8px;
+  --cb-space-3: 12px;
+  --cb-space-4: 16px;
+  --cb-space-5: 24px;
+  --cb-space-6: 32px;
+
+  /* Shadow */
+  --cb-shadow-sm: 0 4px 10px rgba(5, 3, 2, 0.28);
+  --cb-shadow-card: 0 12px 20px rgba(5, 3, 2, 0.34);
+
+  /* Layout */
+  --cb-sidebar-width: 200px;
+  --cb-sidebar-collapsed-width: 64px;
+}
+
+body {
+  background-color: var(--cb-bg);
+  color: var(--cb-text);
+  font-family: var(--cb-font);
+  -webkit-font-smoothing: antialiased;
+}
+
 [data-mantine-color-scheme="dark"] cg-board square.selected {
   background: color-mix(in srgb, var(--mantine-primary-color-5) 50%, transparent);
 }

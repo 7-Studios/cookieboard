@@ -5,7 +5,6 @@ import {
   ScrollArea,
   Select,
   Stack,
-  Switch,
   Table,
   Tabs,
   Text,
@@ -72,7 +71,6 @@ import RepertoireMinGamesSetting from "./RepertoireMinGamesSetting";
 import classes from "./SettingsPage.module.css";
 import SettingsSwitch from "./SettingsSwitch";
 import SoundSelect from "./SoundSelect";
-import ThemeButton from "./ThemeButton";
 import VolumeSlider from "./VolumeSlider";
 
 type SettingCategory =
@@ -401,14 +399,6 @@ export default function Page() {
         render: () => <SettingsSwitch atom={forcedEnPassantAtom} />,
       },
       // Appearance settings
-      {
-        id: "theme",
-        category: "appearance",
-        title: t("Settings.Appearance.Theme"),
-        description: t("Settings.Appearance.Theme.Desc"),
-        keywords: ["theme", "dark", "light", "color"],
-        render: () => <ThemeButton />,
-      },
       {
         id: "language",
         category: "appearance",
@@ -971,7 +961,6 @@ export default function Page() {
                   </Text>
                   {renderCategorySettings("repertoire")}
                 </Tabs.Panel>
-
               </Card>
             </ScrollArea>
             <Text size="xs" c="dimmed" ta="right">

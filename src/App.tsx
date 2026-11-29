@@ -1,14 +1,4 @@
-import {
-  ActionIcon,
-  Autocomplete,
-  createTheme,
-  Input,
-  localStorageColorSchemeManager,
-  MantineProvider,
-  Textarea,
-  TextInput,
-  v8CssVariablesResolver,
-} from "@mantine/core";
+import { MantineProvider } from "@mantine/core";
 import { Notifications } from "@mantine/notifications";
 import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { getMatches } from "@tauri-apps/plugin-cli";
@@ -49,13 +39,10 @@ import "mantine-contextmenu/styles.css";
 import "mantine-datatable/styles.css";
 
 import "@/styles/global.css";
+import { cookieCssVariablesResolver, createCookieTheme } from "@/styles/theme";
 
 import { commands } from "./bindings";
 import { handleDeepLink, openCommandLineFile } from "./utils/launch";
-
-const colorSchemeManager = localStorageColorSchemeManager({
-  key: "mantine-color-scheme",
-});
 
 import { ask } from "@tauri-apps/plugin-dialog";
 import { relaunch } from "@tauri-apps/plugin-process";
@@ -241,41 +228,7 @@ export default function App() {
     };
   }, [setDatabaseConversionState]);
 
-  const theme = createTheme({
-    defaultRadius: "sm",
-    primaryColor,
-    colors: {
-      dark: [
-        "#C1C2C5",
-        "#A6A7AB",
-        "#909296",
-        "#5c5f66",
-        "#373A40",
-        "#2C2E33",
-        "#25262b",
-        "#1A1B1E",
-        "#141517",
-        "#101113",
-      ],
-    },
-    components: {
-      ActionIcon: ActionIcon.extend({
-        defaultProps: {
-          variant: "transparent",
-          color: "gray",
-        },
-      }),
-      TextInput: TextInput.extend({ defaultProps: { spellCheck } }),
-      Autocomplete: Autocomplete.extend({ defaultProps: { spellCheck } }),
-      Textarea: Textarea.extend({ defaultProps: { spellCheck } }),
-      Input: Input.extend({
-        defaultProps: {
-          // @ts-expect-error - Solve mantine input type check
-          spellCheck,
-        },
-      }),
-    },
-  });
+  const theme = createCookieTheme({ primaryColor, spellCheck });
 
   const valid3dPieceSets = [
     "Basic",
@@ -306,9 +259,9 @@ export default function App() {
       />
 
       <MantineProvider
-        cssVariablesResolver={v8CssVariablesResolver}
-        colorSchemeManager={colorSchemeManager}
+        cssVariablesResolver={cookieCssVariablesResolver}
         defaultColorScheme="dark"
+        forceColorScheme="dark"
         theme={theme}
       >
         <ContextMenuProvider>
