@@ -1,7 +1,8 @@
 import { useTranslation } from "react-i18next";
 import type { Classification } from "@/utils/classification/types";
-import { classificationSvgContent } from "./glyphs";
+import { classificationIconUrl } from "@/utils/packs/classification";
 
+/** Round Game Review icon from the active classification icon pack. */
 export function ClassificationIcon({
   classification,
   size = 16,
@@ -14,16 +15,14 @@ export function ClassificationIcon({
   const { t } = useTranslation();
   const label = t(`Classification.${classification}`);
   return (
-    <svg
+    <img
+      src={classificationIconUrl(classification)}
       width={size}
       height={size}
-      viewBox="0 0 24 24"
-      role="img"
-      aria-label={label}
+      alt={label}
+      title={title ? label : undefined}
+      draggable={false}
       style={{ flexShrink: 0, display: "block" }}
-    >
-      {title && <title>{label}</title>}
-      <g dangerouslySetInnerHTML={{ __html: classificationSvgContent(classification) }} />
-    </svg>
+    />
   );
 }
