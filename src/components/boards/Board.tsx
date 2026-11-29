@@ -442,7 +442,9 @@ function Board({
             height: "100%",
             gap: "0.5rem",
             flexWrap: "nowrap",
-            overflow: "hidden",
+            // Visible: the classification badge and its animation stick out of the
+            // board on the h-file and the 8th rank, like chess.com.
+            overflow: "visible",
             margin: "0 auto",
             maxWidth:
               containerHeight > 0
@@ -629,7 +631,7 @@ function Board({
                   },
                 }}
                 turnColor={turn}
-                check={moveHighlight && pos?.isCheck()}
+                check={false}
                 lastMove={moveHighlight && !editingMode ? lastMove : undefined}
                 premovable={{
                   enabled: enablePremoves && !editingMode && !viewOnly,
