@@ -218,7 +218,8 @@ export function classifyGame(input: ClassifyInput): GameClassification {
         if (winAfter === null && pos.isEnd()) {
             // The engine does not analyse finished positions.
             winAfter = pos.isCheckmate() ? 100 : 50;
-            scoreAfter = pos.isCheckmate() ? { type: "mate", value: 0 } : { type: "cp", value: 0 };
+            // Checkmate has no engine score (winAfter carries the result).
+            scoreAfter = pos.isCheckmate() ? null : { type: "cp", value: 0 };
         }
 
         const winBefore = before[0] ? winPercent(before[0].score.value, color) : null;

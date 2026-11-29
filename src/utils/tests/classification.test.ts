@@ -195,3 +195,22 @@ describe("gameAccuracy", () => {
         expect(acc.black).toBeCloseTo(100);
     });
 });
+
+describe("phaseAccuracy", () => {
+    test("splits moves by phase and color", async () => {
+        const { phaseAccuracy } = await import("@/utils/classification/phases");
+        const moves = [
+            { ply: 1, color: "white" as const, accuracy: 100 },
+            { ply: 2, color: "black" as const, accuracy: 80 },
+            { ply: 3, color: "white" as const, accuracy: 60 },
+            { ply: 4, color: "black" as const, accuracy: null },
+            { ply: 5, color: "white" as const, accuracy: 50 },
+        ];
+        // middlegame starts at move index 2 (ply 3), endgame at index 4 (ply 5)
+        const acc = phaseAccuracy(moves, 2, 4);
+        expect(acc.opening).toEqual({ white: 100, black: 80 });
+        expect(acc.middlegame).toEqual({ white: 60, black: null });
+        expect(acc.endgame).toEqual({ white: 50, black: null });
+        expect(phaseAccuracy(moves, null, null).opening.white).toBe(70);
+    });
+});

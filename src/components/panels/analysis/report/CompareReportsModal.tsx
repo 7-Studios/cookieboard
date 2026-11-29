@@ -1,9 +1,11 @@
-import { Badge, Group, Loader, Modal, ScrollArea, Stack, Table, Text } from "@mantine/core";
+import { Badge, Group, Loader, Modal, Paper, ScrollArea, Stack, Table, Text } from "@mantine/core";
 import cx from "clsx";
 import dayjs from "dayjs";
 import { useTranslation } from "react-i18next";
 import useSWR from "swr";
+import EvalGraph from "@/components/common/evalGraph/EvalGraph";
 import { ClassificationIcon } from "@/components/icons/classification/ClassificationIcon";
+import { winPercent } from "@/utils/classification/classify";
 import type { Classification, ClassifiedMove } from "@/utils/classification/types";
 import { formatGoMode, type GameReport, type ReportListEntry } from "@/utils/reports/format";
 import { loadReport } from "@/utils/reports/storage";
@@ -27,6 +29,17 @@ function ClassCell({ move }: { move: ClassifiedMove | undefined }) {
       )}
     </span>
   );
+}
+
+/** White's win% after each ply (index 0 = initial position). */
+function whiteCurve(report: GameReport): (number | null)[] {
+  const start = report.analysis[0]?.best[0]?.score.value;
+  return [
+    start ? winPercent(start, "white") : 50,
+    ...report.classified.map((m) =>
+      m.winAfter === null ? null : m.color === "white" ? m.winAfter : 100 - m.winAfter,
+    ),
+  ];
 }
 
 function ReportHeader({ report }: { report: GameReport }) {
@@ -67,6 +80,36 @@ export function CompareReportsView({ left, right }: { left: GameReport; right: G
         <ReportHeader report={left} />
         <ReportHeader report={right} />
       </Group>
+      <Paper withBorder p="sm" radius="sm">
+        <Text size="xs" fw={700} c="dimmed" tt="uppercase" mb={6}>
+          {t("Report.EvalCompare")}
+        </Text>
+        <EvalGraph
+          height={120}
+          legend
+          series={[
+            { id: "left", label: left.engine.name, color: "#DCA574", values: whiteCurve(left) },
+            { id: "right", label: right.engine.name, color: "#82AFCB", values: whiteCurve(right) },
+          ]}
+          renderTooltip={(i) => {
+            if (i === 0) return <Text size="sm">{t("Board.Analysis.Start")}</Text>;
+            const l = left.classified[i - 1];
+            const r = right.classified[i - 1];
+            const m = l ?? r;
+            return (
+              <Stack gap={2}>
+                <Text size="sm" fw={700}>
+                  {Math.ceil(m.halfMoves / 2)}
+                  {m.color === "white" ? ". " : "... "}
+                  {m.san}
+                </Text>
+                <ClassCell move={l} />
+                <ClassCell move={r} />
+              </Stack>
+            );
+          }}
+        />
+      </Paper>
       <Group gap="xs">
         <Badge variant="light">{t("Report.Divergences", { count: divergences })}</Badge>
       </Group>
