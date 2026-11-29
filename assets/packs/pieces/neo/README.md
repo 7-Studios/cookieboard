@@ -24,7 +24,8 @@ One file per piece, `.svg` (preferred) or `.png`, names are case-insensitive:
 | `wP.svg` pawn   | `bP.svg` pawn   |
 
 - When all 12 files are present, **neo becomes the default piece set** for new
-  installs (users who already picked a set keep their choice).
+  installs (users who already picked a set keep their choice). Without it the
+  default is **Merida** (GPLv2+), the free set closest to the Neo look.
 - A pack with missing files is listed but cannot be selected.
 - Images should be square; PNGs look best at 256×256 or larger.
 

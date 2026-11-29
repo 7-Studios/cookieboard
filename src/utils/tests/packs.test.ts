@@ -57,8 +57,8 @@ describe("piece pack parser", () => {
             ["pack:neo", true],
         ]);
         expect(defaultPieceSet(packs)).toBe("pack:neo");
-        expect(defaultPieceSet(packs.filter((p) => p.name !== "neo"))).toBe("staunty");
-        expect(defaultPieceSet([])).toBe("staunty");
+        expect(defaultPieceSet(packs.filter((p) => p.name !== "neo"))).toBe("merida");
+        expect(defaultPieceSet([])).toBe("merida");
     });
 });
 

@@ -114,7 +114,12 @@ export const BUNDLED_PIECE_PACKS: BundledPiecePack[] = groupBundledPieces(
     }) as Record<string, string>,
 );
 
-export const FALLBACK_PIECE_SET = "staunty";
+/**
+ * Default when no complete "neo" pack is bundled: Merida (Armando Hernandez
+ * Marroquin, GPLv2+), the freely licensed set closest to chess.com's Neo look
+ * (solid, shaded, rounded). Staunty/Maestro look closer but are CC BY-NC-SA.
+ */
+export const FALLBACK_PIECE_SET = "merida";
 
 /** Default set: the bundled "neo" pack when all 12 files are present. */
 export function defaultPieceSet(packs: BundledPiecePack[] = BUNDLED_PIECE_PACKS): string {
