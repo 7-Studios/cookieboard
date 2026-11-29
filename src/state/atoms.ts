@@ -40,6 +40,11 @@ import type { Session } from "../utils/session";
 import { createAsyncZodStorage, createZodStorage } from "./utils";
 import { defaultPieceSet } from "@/utils/packs/pieces";
 import { defaultSoundCollection } from "@/utils/packs/sounds";
+import { migratePackIds } from "@/utils/packs/migrate";
+
+// Before any atom reads localStorage: renamed packs (neo sounds -> Default, neo
+// pieces -> Neo). Running it later let the sound atom start with the old id.
+if (typeof localStorage !== "undefined") migratePackIds(localStorage);
 
 const zodArray = <Input, Output>(itemSchema: z.ZodType<Output, z.ZodTypeDef, Input>) => {
     const catchValue = {} as never;
