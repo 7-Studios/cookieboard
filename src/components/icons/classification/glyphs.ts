@@ -50,7 +50,7 @@ export function classificationBoardSvg(classification: Classification): string {
     const y = BOARD_BADGE_CENTER.y - BOARD_BADGE_SIZE / 2;
     return (
         `<defs><filter id="cb-badge-shadow" x="-30%" y="-30%" width="160%" height="170%">` +
-        `<feDropShadow dx="0" dy="1.2" stdDeviation="1.2" flood-color="#000" flood-opacity="0.35"/>` +
+        `<feDropShadow dx="0" dy="1" stdDeviation="1.6" flood-color="#000" flood-opacity="0.2"/>` +
         `</filter></defs>` +
         `<g class="cb-classification-mark" filter="url(#cb-badge-shadow)">` +
         `<image href="${escapeAttr(url)}" x="${x}" y="${y}" width="${BOARD_BADGE_SIZE}" height="${BOARD_BADGE_SIZE}"/></g>`
