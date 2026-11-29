@@ -164,7 +164,8 @@ export function buildReport(params: {
 }
 
 export function serializeReport(report: GameReport): string {
-    return JSON.stringify(report, null, 2);
+    // Compact: indentation more than doubled the size. Older indented files still parse.
+    return JSON.stringify(report);
 }
 
 export function parseReport(text: string): GameReport {

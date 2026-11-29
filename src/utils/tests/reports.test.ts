@@ -64,10 +64,12 @@ describe("report format", () => {
         expect(report.summary.white.counts.best).toBe(1);
     });
 
-    test("round-trips through JSON", () => {
+    test("round-trips through compact JSON and still reads indented files", () => {
         const report = sampleReport();
+        expect(serializeReport(report)).not.toContain("\n");
         const parsed = parseReport(serializeReport(report));
         expect(parsed).toEqual(report);
+        expect(parseReport(JSON.stringify(report, null, 2))).toEqual(report);
         expect(toListEntry(parsed)).toMatchObject({
             id: report.id,
             engineName: "Stockfish 17.1",
