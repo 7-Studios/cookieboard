@@ -140,7 +140,10 @@ function harmonic(xs: number[]): number {
  * Lichess game accuracy: mean of a volatility-weighted mean and a harmonic mean
  * of the per-move accuracies of one side.
  */
-export function gameAccuracy(moves: ClassifiedMove[], initialWhiteWin: number): {
+export function gameAccuracy(
+    moves: ClassifiedMove[],
+    initialWhiteWin: number,
+): {
     white: number;
     black: number;
 } {
@@ -215,9 +218,7 @@ export function classifyGame(input: ClassifyInput): GameClassification {
         if (winAfter === null && pos.isEnd()) {
             // The engine does not analyse finished positions.
             winAfter = pos.isCheckmate() ? 100 : 50;
-            scoreAfter = pos.isCheckmate()
-                ? { type: "mate", value: 0 }
-                : { type: "cp", value: 0 };
+            scoreAfter = pos.isCheckmate() ? { type: "mate", value: 0 } : { type: "cp", value: 0 };
         }
 
         const winBefore = before[0] ? winPercent(before[0].score.value, color) : null;

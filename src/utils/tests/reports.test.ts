@@ -77,9 +77,13 @@ describe("report format", () => {
 
     test("rejects other versions and broken files", () => {
         const report = sampleReport();
-        expect(() => parseReport(JSON.stringify({ ...report, version: 99 }))).toThrow();
-        expect(() => parseReport(JSON.stringify({ version: REPORT_FORMAT_VERSION }))).toThrow();
-        expect(() => parseReport("not json")).toThrow();
+        expect(() => parseReport(JSON.stringify({ ...report, version: 99 }))).toThrow(
+            "Unsupported report format version",
+        );
+        expect(() => parseReport(JSON.stringify({ version: REPORT_FORMAT_VERSION }))).toThrow(
+            "Invalid report file",
+        );
+        expect(() => parseReport("not json")).toThrow(SyntaxError);
     });
 
     test("helpers", () => {
@@ -88,8 +92,11 @@ describe("report format", () => {
         expect(fileTimestamp(new Date("2026-01-02T03:04:05.678Z"))).toBe("2026-01-02T03-04-05Z");
         expect(formatGoMode({ t: "Time", c: 1500 })).toBe("1.5s/move");
         expect(formatGoMode({ t: "Depth", c: 20 })).toBe("depth 20");
-        expect(mainLinePgn([{ san: "e5", halfMoves: 2 }, { san: "Nf3", halfMoves: 3 }])).toBe(
-            "1... e5 2. Nf3",
-        );
+        expect(
+            mainLinePgn([
+                { san: "e5", halfMoves: 2 },
+                { san: "Nf3", halfMoves: 3 },
+            ]),
+        ).toBe("1... e5 2. Nf3");
     });
 });

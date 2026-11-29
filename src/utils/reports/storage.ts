@@ -1,4 +1,12 @@
-import { BaseDirectory, exists, mkdir, readDir, readTextFile, remove, writeTextFile } from "@tauri-apps/plugin-fs";
+import {
+    BaseDirectory,
+    exists,
+    mkdir,
+    readDir,
+    readTextFile,
+    remove,
+    writeTextFile,
+} from "@tauri-apps/plugin-fs";
 import {
     type GameReport,
     parseReport,
@@ -10,6 +18,9 @@ import {
 } from "./format";
 
 const options = { baseDir: BaseDirectory.AppData };
+
+/** SWR key for the saved-report list of one game. */
+export const reportsKey = (gameHashValue: string) => ["saved-reports", gameHashValue] as const;
 
 /** Saves to `<app data>/reports/<game hash>/<timestamp>-<engine>.json`. */
 export async function saveReport(report: GameReport): Promise<void> {
@@ -36,7 +47,9 @@ export async function listReports(gameHash: string): Promise<ReportListEntry[]> 
     for (const entry of entries) {
         if (!entry.isFile || !entry.name.endsWith(".json")) continue;
         try {
-            reports.push(toListEntry(parseReport(await readTextFile(`${dir}/${entry.name}`, options))));
+            reports.push(
+                toListEntry(parseReport(await readTextFile(`${dir}/${entry.name}`, options))),
+            );
         } catch {
             // Ignore files that are not reports or use another format version.
         }

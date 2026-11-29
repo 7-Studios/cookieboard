@@ -7,7 +7,9 @@ const indexCache = new WeakMap<GameReport, Map<string, ClassifiedMove>>();
 function getIndex(report: GameReport): Map<string, ClassifiedMove> {
     let index = indexCache.get(report);
     if (!index) {
-        index = new Map(report.classified.map((m) => [classificationKey(m.halfMoves, m.fenAfter), m]));
+        index = new Map(
+            report.classified.map((m) => [classificationKey(m.halfMoves, m.fenAfter), m]),
+        );
         indexCache.set(report, index);
     }
     return index;

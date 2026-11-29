@@ -22,7 +22,11 @@ function pos(
     isSacrifice = false,
 ): PositionAnalysis {
     return {
-        best: lines.map(([value, uci, san]) => ({ score: { value }, uciMoves: [uci], sanMoves: [san] })),
+        best: lines.map(([value, uci, san]) => ({
+            score: { value },
+            uciMoves: [uci],
+            sanMoves: [san],
+        })),
         novelty: false,
         is_sacrifice: isSacrifice,
     };
@@ -120,12 +124,30 @@ describe("classifyGame", () => {
         // 1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6?? 4. Qxf7#
         const moves = ["e2e4", "e7e5", "d1h5", "b8c6", "f1c4", "g8f6", "h5f7"];
         const analysis: PositionAnalysis[] = [
-            pos([[cp(30), "e2e4", "e4"], [cp(25), "d2d4", "d4"]]),
-            pos([[cp(30), "e7e5", "e5"], [cp(35), "c7c5", "c5"]]),
-            pos([[cp(30), "g1f3", "Nf3"], [cp(20), "d2d4", "d4"]]),
-            pos([[cp(0), "b8c6", "Nc6"], [cp(10), "g8f6", "Nf6"]]),
-            pos([[cp(0), "f1c4", "Bc4"], [cp(-10), "f1b5", "Bb5"]]),
-            pos([[cp(0), "g7g6", "g6"], [cp(40), "d8e7", "Qe7"]]),
+            pos([
+                [cp(30), "e2e4", "e4"],
+                [cp(25), "d2d4", "d4"],
+            ]),
+            pos([
+                [cp(30), "e7e5", "e5"],
+                [cp(35), "c7c5", "c5"],
+            ]),
+            pos([
+                [cp(30), "g1f3", "Nf3"],
+                [cp(20), "d2d4", "d4"],
+            ]),
+            pos([
+                [cp(0), "b8c6", "Nc6"],
+                [cp(10), "g8f6", "Nf6"],
+            ]),
+            pos([
+                [cp(0), "f1c4", "Bc4"],
+                [cp(-10), "f1b5", "Bb5"],
+            ]),
+            pos([
+                [cp(0), "g7g6", "g6"],
+                [cp(40), "d8e7", "Qe7"],
+            ]),
             pos([[mate(1), "h5f7", "Qxf7#"]]),
         ];
         const result = classifyGame({ initialFen: START, moves, analysis, bookPlies: 2 });

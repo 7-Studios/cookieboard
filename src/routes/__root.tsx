@@ -325,15 +325,7 @@ function RootLayout() {
         ],
       },
     ],
-    [
-      t,
-      createNewTab,
-      keyMap,
-      openNewFile,
-      toggleFullscreen,
-      toggleSidebar,
-      toggleTabBar,
-    ],
+    [t, createNewTab, keyMap, openNewFile, toggleFullscreen, toggleSidebar, toggleTabBar],
   );
 
   const { data: menu } = useSWRImmutable(["menu", menuActions], () => createMenu(menuActions));
