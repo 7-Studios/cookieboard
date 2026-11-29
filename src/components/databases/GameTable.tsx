@@ -219,6 +219,7 @@ function GameTable() {
             {
               accessor: "white",
               title: t("Databases.Columns.Players"),
+              width: 220,
               render: (game) => (
                 <div className={classes.players}>
                   <PlayerLine name={game.white} rating={game.white_elo} color="white" />
@@ -235,6 +236,8 @@ function GameTable() {
             {
               accessor: "event",
               title: t("Databases.Columns.Opening"),
+              width: 230,
+              ellipsis: true,
               render: (game) => <OpeningCell game={game} />,
             },
             {
