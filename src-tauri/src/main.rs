@@ -12,6 +12,7 @@ mod vision;
 
 mod fs;
 mod lexer;
+mod migration;
 mod oauth;
 mod opening;
 mod pgn;
@@ -258,6 +259,10 @@ fn main() {
         .setup(move |app| {
             log::info!("Setting up application");
 
+            if let Ok(app_data_dir) = app.path().app_data_dir() {
+                migration::migrate_legacy_app_data(&app_data_dir);
+            }
+
             let resource_dir = app
                 .path()
                 .resource_dir()
@@ -305,9 +310,7 @@ fn main() {
             #[cfg(desktop)]
             app.handle().plugin(tauri_plugin_cli::init())?;
 
-            #[cfg(desktop)]
-            app.handle()
-                .plugin(tauri_plugin_updater::Builder::new().build())?;
+            // CookieBoard: no auto-updater (upstream releases would replace the fork).
 
             log::info!("Finished rust initialization");
 
