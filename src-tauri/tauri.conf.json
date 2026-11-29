@@ -47,7 +47,7 @@
     "frontendDist": "../dist",
     "devUrl": "http://localhost:1420"
   },
-  "productName": "en-croissant",
+  "productName": "CookieBoard",
   "mainBinaryName": "en-croissant",
   "identifier": "org.encroissant.app",
   "plugins": {
@@ -78,7 +78,7 @@
     "withGlobalTauri": false,
     "windows": [
       {
-        "title": "En Croissant",
+        "title": "CookieBoard",
         "visible": false,
         "decorations": true
       }
