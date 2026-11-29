@@ -309,7 +309,7 @@ function Board({
     }
   }
 
-  // CookieBoard: engine arrows in chess.com style (orange for the first engine).
+  // CookieBoard: engine arrows in chess.com style (light blue for the first engine).
   shapes = shapes.map((s) => {
     const slot = arrowColors.findIndex((c) => c.strong === s.brush || c.pale === s.brush);
     if (slot === -1 || !s.dest) return s;

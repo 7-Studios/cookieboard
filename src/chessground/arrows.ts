@@ -14,6 +14,8 @@ export const ARROW_COLORS = {
     red: "#F24C3D",
     blue: "#48C1F9",
     purple: "#B07BD8",
+    /** Engine suggestions (chess.com's light blue). */
+    sky: "#5DB4E3",
 } as const;
 
 /** Right-click brushes → colors (no modifier = orange, shift/ctrl = red, alt = blue, both = green). */
@@ -133,11 +135,11 @@ export function squareHighlightSvg(color: string): string {
     return `<rect x="0" y="0" width="100" height="100" fill="${color}" opacity="0.8"/>`;
 }
 
-/** Engine arrow colors by engine slot (first engine = chess.com orange). */
+/** Engine arrow colors by engine slot (first engine = chess.com's light blue; user arrows stay orange). */
 export const ENGINE_ARROW_COLORS = [
-    ARROW_COLORS.orange,
-    ARROW_COLORS.blue,
+    ARROW_COLORS.sky,
     ARROW_COLORS.green,
+    ARROW_COLORS.purple,
     ARROW_COLORS.red,
 ] as const;
 
