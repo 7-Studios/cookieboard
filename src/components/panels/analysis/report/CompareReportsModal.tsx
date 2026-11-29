@@ -4,11 +4,14 @@ import dayjs from "dayjs";
 import { useTranslation } from "react-i18next";
 import useSWR from "swr";
 import { ClassificationIcon } from "@/components/icons/classification/ClassificationIcon";
-import type { ClassifiedMove } from "@/utils/classification/types";
+import type { Classification, ClassifiedMove } from "@/utils/classification/types";
 import { formatGoMode, type GameReport, type ReportListEntry } from "@/utils/reports/format";
 import { loadReport } from "@/utils/reports/storage";
 import { AccuracyTiles } from "./ReportSummary";
 import classes from "./report.module.css";
+
+// Engine noise can show a small drop even for the engine's own move; hide it there.
+const NO_LOSS = new Set<Classification>(["brilliant", "great", "best", "book", "forced"]);
 
 function ClassCell({ move }: { move: ClassifiedMove | undefined }) {
   const { t } = useTranslation();
@@ -17,7 +20,7 @@ function ClassCell({ move }: { move: ClassifiedMove | undefined }) {
     <span className={classes.compareCell}>
       <ClassificationIcon classification={move.classification} size={18} />
       <Text size="sm">{t(`Classification.${move.classification}`)}</Text>
-      {move.loss !== null && move.loss >= 0.05 && (
+      {move.loss !== null && move.loss >= 0.05 && !NO_LOSS.has(move.classification) && (
         <Text size="xs" c="dimmed">
           −{move.loss.toFixed(1)}%
         </Text>
