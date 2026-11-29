@@ -1,0 +1,68 @@
+# CookieBoard
+
+Private fork of [En Croissant](https://github.com/franciscoBSalgueiro/en-croissant) (GPL-3.0) for Luka's personal use.
+
+Goal: a chess desktop app with chess.com-style UX (left navigation, clear game tabs, friendly analysis) dressed in the **Cookie design system** shared with CookieRunner, CookieHouse, CookieFinance and CineCookie.
+
+- Talk to Luka in Portuguese (pt-BR). Code, commits and PRs in English.
+- Remotes: `origin` = 7CookiesStudio/CookieBoard (private), `upstream` = en-croissant. Never push to upstream.
+- Telemetry (PostHog) is removed; do not add analytics.
+- The bundle identifier (`org.encroissant.app`) and the updater endpoint in `src-tauri/tauri.conf.json` still point at upstream. Change them deliberately before shipping a build (the updater would otherwise offer upstream releases).
+
+## Stack
+
+Tauri 2 (Rust, `src-tauri/`) + React 19 + Mantine 9 + TanStack Router + Jotai. Board: chessground (`src/chessground`). Engines run through Rust (UCI).
+
+## Commands
+
+Requires pnpm 12 (`packageManager` field). Without a global install, prefix with `npx -y pnpm@12.15.0`.
+
+```bash
+pnpm install
+pnpm dev            # tauri dev (needs Rust toolchain + Xcode CLT)
+pnpm start-vite     # frontend only on http://localhost:1420 (Tauri APIs unavailable)
+pnpm lint           # tsc --noEmit + oxlint
+pnpm format         # oxfmt (CI runs oxfmt --check)
+pnpm test           # vitest
+pnpm build          # tauri build --no-bundle
+```
+
+In the browser (`start-vite`) the app needs a mocked `window.__TAURI_INTERNALS__` to render; that is expected.
+
+## Layout map
+
+- `src/routes/__root.tsx` — app shell (AppShell, left nav width, custom title bar on Windows/Linux, menus)
+- `src/components/Sidebar.tsx` — chess.com-style left navigation (collapsible, `sidebarCollapsedAtom`)
+- `src/components/TopBar.tsx` — custom title bar (Windows/Linux only; macOS uses the native one)
+- `src/components/tabs/` — game tabs (pills) and the new-tab home
+- `src/styles/theme.ts` — Mantine theme (`createCookieTheme`, `cookieCssVariablesResolver`)
+- `src/styles/global.css` — `--cb-*` tokens, Outfit `@font-face`
+- `src/assets/fonts/Outfit-Variable.ttf` — bundled font (OFL 1.1), no CDN
+
+## Design system (Cookie, CookieRunner base)
+
+Dark only: Mantine `forceColorScheme="dark"`; there is no light theme. Single caramel accent, Outfit font, rounded cards, pill actions, soft shadows. Prefer `--cb-*` variables in CSS modules and Mantine props in TSX; do not hardcode new hex values.
+
+| Token (`--cb-*`) | Value | Use |
+|---|---|---|
+| `bg` | `#0C0D11` | app background (Mantine body, dark-9) |
+| `bg-elevated` | `#101116` | sidebar (dark-8) |
+| `surface` | `#15161B` | cards, panels (dark-7) |
+| `surface-high` | `#1D1E24` | inputs, default buttons, active nav item (dark-6) |
+| `hover` | `#24252B` | hover (dark-5) |
+| `divider` | `#29282A` | borders (dark-4) |
+| `caramel` | `#DCA574` | primary (`caramel.5`), active markers |
+| `caramel-deep` / `caramel-light` | `#A96E3F` / `#F1C99D` | pressed / highlight |
+| `text` / `text-secondary` / `text-muted` | `#F7F2EC` / `#BDB5AB` / `#77736E` | dark-0 / dark-2 (dimmed) / dark-3 (placeholder) |
+| `success` / `warning` / `error` | `#7FC79A` / `#E5AD63` / `#E5484D` | states |
+
+Caramel palette (`caramel` in Mantine, index 0→9): `#FBF3EA #F5E3CF #F1C99D #EBBA89 #E3AE7E #DCA574 #C68D5B #A96E3F #8A5630 #6B4023`. `primaryShade` dark = 5. Text on filled caramel is dark (`autoContrast`).
+
+- Radius: xs 10, sm 14, md 20, lg 28, xl 999 (pill). Default radius `xs`.
+- Spacing: xs 8, sm 12, md 16, lg 24, xl 32 (`--cb-space-1..6` = 4/8/12/16/24/32).
+- Shadow card: `0 12px 20px rgba(5, 3, 2, 0.34)`.
+- Typography: Outfit 400/500/600/700; headings 700.
+- Components: Button pill (`radius="xl"`, label 600); Card radius 20 + 1px divider border on `surface`; inputs radius 14; SegmentedControl/Badge pill; Modal radius 28; game tabs are pills (selected: `surface-high` + caramel border).
+- Navigation: left sidebar 200px (64px collapsed). Active item = `surface-high` background, caramel icon and a 4px caramel marker on the left edge.
+
+Full family notes: `../CookieBoard-design-notes.md`. Source tokens: `../cookierunner/app/src/main/java/me/lukavns/cookierunner/ui/theme/Theme.kt`, `../cookiehouse/src/core/theme/tokens.ts` (read only, never modify sibling projects).
