@@ -192,7 +192,7 @@ export function ReportSummary({ report, onClose }: { report: GameReport; onClose
     const move = report.classified.find(
       (m) => m.classification === classification && m.color === color,
     );
-    if (move) goToMove(Array(move.ply).fill(0));
+    if (move) goToMove(Array(move.ply).fill(0), { sound: true });
   };
 
   return (

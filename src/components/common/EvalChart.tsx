@@ -134,7 +134,10 @@ function EvalChart(props: EvalChartProps) {
   let currentIndex = 0;
   while (currentIndex < position.length && position[currentIndex] === 0) currentIndex++;
 
-  const onSelect = useCallback((i: number) => goToMove(points[i]?.path ?? []), [goToMove, points]);
+  const onSelect = useCallback(
+    (i: number) => goToMove(points[i]?.path ?? [], { sound: true }),
+    [goToMove, points],
+  );
 
   const renderTooltip = useCallback(
     (i: number) => {
