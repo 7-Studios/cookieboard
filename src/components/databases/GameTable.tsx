@@ -1,14 +1,16 @@
-import { Center, Text } from "@mantine/core";
+import { ActionIcon, Button, Center, Group, Text, Tooltip } from "@mantine/core";
+import { IconStar, IconStarFilled } from "@tabler/icons-react";
 import { useDebouncedValue, useHotkeys } from "@mantine/hooks";
 import { useNavigate } from "@tanstack/react-router";
 import { useAtom, useSetAtom } from "jotai";
 import { DataTable } from "mantine-datatable";
-import { useContext } from "react";
+import { useContext, useState } from "react";
 import { useTranslation } from "react-i18next";
 import useSWR from "swr";
 import { useStore } from "zustand";
 import type { GameSort, NormalizedGame } from "@/bindings";
 import { activeTabAtom, tabsAtom } from "@/state/atoms";
+import { useFavorites } from "@/utils/accounts/favorites";
 import { getDatabases, query_games } from "@/utils/db";
 import { createTab } from "@/utils/tabs";
 import { DatabaseViewStateContext } from "./DatabaseViewStateContext";
@@ -17,6 +19,9 @@ import GridLayout from "./GridLayout";
 import { GameFilters } from "./GameFilters";
 import classes from "./styles.module.css";
 import { useGameCollection } from "./useGameCollection";
+
+/** The favorites filter loads every game, so it is only offered for small databases. */
+const FAVORITES_FILTER_MAX = 5000;
 
 function GameTable() {
   const { t } = useTranslation();
@@ -42,8 +47,25 @@ function GameTable() {
     query_games(file, debouncedQuery),
   );
 
-  const games = data?.data ?? [];
-  const count = data?.count;
+  const pageGames = data?.data ?? [];
+
+  // Favorites: a star per game and a filter (loads up to FAVORITES_FILTER_MAX games).
+  const { isFavorite, toggle, favorites } = useFavorites(file);
+  const [onlyFavorites, setOnlyFavorites] = useState(false);
+  const canFilterFavorites = (totalCount ?? Number.POSITIVE_INFINITY) <= FAVORITES_FILTER_MAX;
+  const showFavorites = onlyFavorites && canFilterFavorites;
+  const { data: favoriteGames } = useSWR(
+    showFavorites ? ["favorite-games", file, debouncedQuery, [...favorites].join("\n")] : null,
+    async () =>
+      (
+        await query_games(file, {
+          ...debouncedQuery,
+          options: { ...debouncedQuery.options!, page: 1, pageSize: FAVORITES_FILTER_MAX },
+        })
+      ).data.filter(isFavorite),
+  );
+  const games = showFavorites ? (favoriteGames ?? []) : pageGames;
+  const count = showFavorites ? games.length : data?.count;
   const collection = useGameCollection(
     file,
     query,
@@ -88,7 +110,34 @@ function GameTable() {
       compactSearch
       search={
         <GameFilters
-          actions={collection.toolbar}
+          actions={
+            <Group gap="xs" wrap="nowrap">
+              {collection.toolbar}
+              <Tooltip
+                label={
+                  canFilterFavorites
+                    ? t("Databases.Favorites.Filter")
+                    : t("Databases.Favorites.TooBig")
+                }
+              >
+                <Button
+                  size="compact-sm"
+                  variant={showFavorites ? "light" : "default"}
+                  color={showFavorites ? "yellow" : undefined}
+                  disabled={!canFilterFavorites}
+                  leftSection={
+                    showFavorites ? <IconStarFilled size="0.9rem" /> : <IconStar size="0.9rem" />
+                  }
+                  onClick={() => {
+                    setSelectedGame(undefined);
+                    setOnlyFavorites((v) => !v);
+                  }}
+                >
+                  {t("Databases.Favorites.Title")}
+                </Button>
+              </Tooltip>
+            </Group>
+          }
           query={query}
           setQuery={setQuery}
           file={file}
@@ -123,6 +172,27 @@ function GameTable() {
             void navigate({ to: "/" });
           }}
           columns={[
+            {
+              accessor: "favorite",
+              title: "",
+              width: 40,
+              render: (game) => {
+                const fav = isFavorite(game);
+                return (
+                  <ActionIcon
+                    variant="subtle"
+                    color={fav ? "yellow" : "gray"}
+                    aria-label={t(fav ? "Databases.Favorites.Remove" : "Databases.Favorites.Add")}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void toggle(game);
+                    }}
+                  >
+                    {fav ? <IconStarFilled size="1rem" /> : <IconStar size="1rem" />}
+                  </ActionIcon>
+                );
+              },
+            },
             {
               accessor: "white",
               noWrap: true,
@@ -167,8 +237,10 @@ function GameTable() {
               : "No games found"
           }
           totalRecords={count!}
-          recordsPerPage={query.options?.pageSize ?? 25}
-          page={query.options?.page ?? 1}
+          recordsPerPage={
+            showFavorites ? Math.max(1, games.length) : (query.options?.pageSize ?? 25)
+          }
+          page={showFavorites ? 1 : (query.options?.page ?? 1)}
           onPageChange={(page) =>
             setQuery({
               ...query,
