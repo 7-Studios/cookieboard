@@ -230,7 +230,7 @@ export default function BoardsPage() {
                 <div
                   ref={provided.innerRef}
                   {...provided.droppableProps}
-                  style={{ display: "flex" }}
+                  className={classes.tabsRow}
                 >
                   {tabs.map((tab, i) => (
                     <Draggable key={tab.value} draggableId={tab.value} index={i}>
@@ -256,7 +256,7 @@ export default function BoardsPage() {
                   {provided.placeholder}
                   <ActionIcon
                     variant="default"
-                    radius={0}
+                    radius="xl"
                     onClick={() =>
                       createTab({
                         tab: {
