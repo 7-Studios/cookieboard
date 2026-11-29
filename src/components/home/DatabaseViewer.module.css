@@ -1,8 +1,14 @@
+/*
+ * One row, centered on the thumbnail: [board] [pace] [players] [score + result]
+ * [date] [star]. The opening line sits absolutely under the players so it never
+ * pushes the row off center.
+ */
 .card {
+  position: relative;
   display: flex;
-  align-items: stretch;
+  align-items: center;
   gap: var(--cb-space-3);
-  padding: 8px;
+  padding: 10px 12px;
   border-radius: var(--cb-radius-sm);
   border: 1px solid var(--cb-divider);
   background-color: var(--cb-surface);
@@ -13,21 +19,6 @@
   background-color: var(--cb-hover);
 }
 
-.body {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 6px;
-}
-
-.main {
-  display: flex;
-  align-items: center;
-  gap: var(--cb-space-3);
-}
-
 .players {
   flex: 1;
   min-width: 0;
@@ -36,7 +27,10 @@
   gap: 4px;
 }
 
-.date {
-  flex-shrink: 0;
-  font-variant-numeric: tabular-nums;
+/* Under the players column: thumbnail 96 + pace 3.2rem + two gaps of 12px. */
+.meta {
+  position: absolute;
+  left: calc(12px + 96px + 12px + 3.2rem + 12px);
+  right: 12px;
+  bottom: 8px;
 }
