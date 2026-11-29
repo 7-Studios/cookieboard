@@ -1,5 +1,6 @@
 /*
- * One row, centered on the thumbnail: [board] [pace] [players] [score + result]
+ * One row, centered on the thumbnail: [board] [pace] [players] [accuracy]
+ * [score + result]
  * [date] [star]. The opening line sits absolutely under the players so it never
  * pushes the row off center.
  */
@@ -33,4 +34,35 @@
   left: calc(12px + 96px + 12px + 3.2rem + 12px);
   right: 12px;
   bottom: 8px;
+}
+
+/* Report accuracy, one chip per player line (22px rows + 4px gap, like .player). */
+.accuracy {
+  flex: 0 0 3rem;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.accuracyChip {
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.chipWhite {
+  background-color: var(--cb-text);
+  color: var(--cb-bg);
+}
+
+.chipBlack {
+  background-color: var(--cb-bg);
+  color: var(--cb-text);
+  border-color: var(--cb-divider);
 }

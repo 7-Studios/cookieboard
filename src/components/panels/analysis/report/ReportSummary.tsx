@@ -9,9 +9,9 @@ import { TreeStateContext } from "@/components/common/TreeStateContext";
 import { ClassificationIcon } from "@/components/icons/classification/ClassificationIcon";
 import { CLASSIFICATION_COLORS } from "@/components/icons/classification/glyphs";
 import { averageCentipawnLoss } from "@/utils/classification/acpl";
-import { averageLoss, estimateGameRating } from "@/utils/classification/gameRating";
 import { type Classification, CLASSIFICATIONS } from "@/utils/classification/types";
 import { formatGoMode, type GameReport } from "@/utils/reports/format";
+import { reportGameRatings } from "@/utils/reports/latest";
 import classes from "./report.module.css";
 
 /** ACPL of both sides from a saved report's engine scores. */
@@ -175,22 +175,10 @@ export function ReportSummary({ report, onClose }: { report: GameReport; onClose
   const goToMove = useStore(store, (s) => s.goToMove);
   const acpl = useMemo(() => reportAcpl(report), [report]);
   const headers = useStore(store, (s) => s.headers);
-  const ratings = useMemo(() => {
-    const rating = (color: "white" | "black", elo: number | null | undefined) => {
-      const moves = report.classified.filter((m) => m.color === color);
-      const meanLoss = averageLoss(moves.map((m) => m.loss));
-      if (meanLoss === null) return null;
-      return estimateGameRating({
-        meanLoss,
-        moves: moves.filter((m) => m.loss !== null).length,
-        rating: elo,
-      });
-    };
-    return {
-      white: rating("white", headers.white_elo),
-      black: rating("black", headers.black_elo),
-    };
-  }, [report, headers.white_elo, headers.black_elo]);
+  const ratings = useMemo(
+    () => reportGameRatings(report, { white: headers.white_elo, black: headers.black_elo }),
+    [report, headers.white_elo, headers.black_elo],
+  );
 
   const jumpTo = (classification: Classification, color: "white" | "black") => {
     const move = report.classified.find(
