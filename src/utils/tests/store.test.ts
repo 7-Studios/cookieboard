@@ -589,3 +589,17 @@ test("should handle promoteVariation", () => {
         },
     });
 });
+
+test("setShapes toggles the shape just drawn, even with older shapes in the list", () => {
+    const old = { orig: "a2" as const, dest: "a4" as const, brush: "green" };
+    const arrow = { orig: "c4" as const, dest: "f4" as const, brush: "green" };
+    store.getState().setShapes([arrow]);
+    expect(store.getState().root.shapes).toEqual([arrow]);
+    // chessground may still hold a shape drawn on another position first in its list
+    store.getState().setShapes([old, arrow]);
+    expect(store.getState().root.shapes).toEqual([]);
+    store.getState().setShapes([old, arrow]);
+    expect(store.getState().root.shapes).toEqual([arrow]);
+    store.getState().setShapes([]);
+    expect(store.getState().root.shapes).toEqual([]);
+});

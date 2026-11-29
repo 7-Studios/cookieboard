@@ -693,7 +693,8 @@ function setShapes(state: TreeState, shapes: DrawShape[]) {
     const node = getNodeAtPath(state.root, state.position);
     if (!node) return state;
 
-    const [shape] = shapes;
+    // chessground appends the shape just drawn at the end of its list.
+    const shape = shapes[shapes.length - 1];
     if (shape) {
         const index = node.shapes.findIndex((s) => s.orig === shape.orig && s.dest === shape.dest);
 
