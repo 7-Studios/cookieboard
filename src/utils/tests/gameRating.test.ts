@@ -1,49 +1,58 @@
 import { describe, expect, test } from "vitest";
 import {
-    ACCURACY_TO_RATING,
     estimateGameRating,
+    EXPECTED_ACCURACY,
+    expectedAccuracy,
     MAX_RATING,
+    MAX_SWING,
     MIN_RATING,
     ratingFromAccuracy,
 } from "@/utils/classification/gameRating";
 
 describe("game rating estimate", () => {
-    test("the anchor table is increasing", () => {
-        for (let i = 1; i < ACCURACY_TO_RATING.length; i++) {
-            expect(ACCURACY_TO_RATING[i][0]).toBeGreaterThan(ACCURACY_TO_RATING[i - 1][0]);
-            expect(ACCURACY_TO_RATING[i][1]).toBeGreaterThan(ACCURACY_TO_RATING[i - 1][1]);
+    test("the expected-accuracy table is increasing", () => {
+        for (let i = 1; i < EXPECTED_ACCURACY.length; i++) {
+            expect(EXPECTED_ACCURACY[i][0]).toBeGreaterThan(EXPECTED_ACCURACY[i - 1][0]);
+            expect(EXPECTED_ACCURACY[i][1]).toBeGreaterThan(EXPECTED_ACCURACY[i - 1][1]);
         }
     });
 
-    test("accuracy maps monotonically onto the anchors", () => {
-        expect(ratingFromAccuracy(70)).toBe(1200);
-        expect(ratingFromAccuracy(85)).toBe(2000);
-        expect(ratingFromAccuracy(75)).toBe(1450);
-        let last = -1;
-        for (let a = 0; a <= 100; a += 0.5) {
-            const r = ratingFromAccuracy(a);
-            expect(r).toBeGreaterThan(last);
-            last = r;
-        }
+    test("about 78% is typical around 600", () => {
+        expect(expectedAccuracy(600)).toBeCloseTo(77.25, 1);
+        expect(ratingFromAccuracy(77.25)).toBeCloseTo(600, 0);
     });
 
-    test("clamped to the rating range and rounded to 10", () => {
-        expect(estimateGameRating({ accuracy: -5, moves: 30 })).toBe(MIN_RATING);
-        expect(estimateGameRating({ accuracy: 120, moves: 30 })).toBe(MAX_RATING);
-        expect(estimateGameRating({ accuracy: 75.6, moves: 30 })! % 10).toBe(0);
+    test("Luka's game: close to the real ratings, not 1200 / 1440", () => {
+        // sanchai1233 (550) 75.6% and luk7otemido (608) 81.6% over 50 moves each.
+        const white = estimateGameRating({ accuracy: 75.6, moves: 50, rating: 550 })!;
+        const black = estimateGameRating({ accuracy: 81.6, moves: 50, rating: 608 })!;
+        expect(white).toBeGreaterThanOrEqual(450);
+        expect(white).toBeLessThanOrEqual(550);
+        expect(black).toBeGreaterThan(608);
+        expect(black).toBeLessThanOrEqual(900);
     });
 
-    test("the PGN rating pulls the estimate toward it, more in short games", () => {
-        const alone = estimateGameRating({ accuracy: 80, moves: 40 })!;
-        expect(alone).toBe(1700);
-        const anchored = estimateGameRating({ accuracy: 80, moves: 40, rating: 600 })!;
-        expect(anchored).toBe(1370); // 1700 * 0.7 + 600 * 0.3
-        const short = estimateGameRating({ accuracy: 80, moves: 10, rating: 600 })!;
-        expect(short).toBeLessThan(anchored);
-        expect(short).toBeGreaterThan(600);
+    test("one game moves the estimate at most MAX_SWING from the PGN rating", () => {
+        expect(estimateGameRating({ accuracy: 100, moves: 40, rating: 1000 })).toBe(
+            1000 + MAX_SWING,
+        );
+        expect(estimateGameRating({ accuracy: 0, moves: 40, rating: 1000 })).toBe(1000 - MAX_SWING);
+    });
+
+    test("short games move it less", () => {
+        const long = estimateGameRating({ accuracy: 90, moves: 40, rating: 800 })!;
+        const short = estimateGameRating({ accuracy: 90, moves: 10, rating: 800 })!;
+        expect(short).toBeLessThan(long);
+        expect(short).toBeGreaterThan(800);
+    });
+
+    test("without a rating the accuracy is read through the table", () => {
+        expect(estimateGameRating({ accuracy: 82, moves: 30 })).toBe(1200);
+        expect(estimateGameRating({ accuracy: 50, moves: 30 })).toBe(MIN_RATING);
+        expect(estimateGameRating({ accuracy: 100, moves: 30 })).toBe(MAX_RATING);
     });
 
     test("too few moves gives no estimate", () => {
-        expect(estimateGameRating({ accuracy: 90, moves: 4 })).toBeNull();
+        expect(estimateGameRating({ accuracy: 90, moves: 4, rating: 1500 })).toBeNull();
     });
 });
