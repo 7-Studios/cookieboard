@@ -1,5 +1,5 @@
 import { appDataDir, documentDir, homeDir, resolve } from "@tauri-apps/api/path";
-import { exists, mkdir } from "@tauri-apps/plugin-fs";
+import { exists, mkdir, readDir } from "@tauri-apps/plugin-fs";
 
 function getStoredDirectory(key: string): string | null {
     const stored = localStorage.getItem(key);
@@ -35,11 +35,30 @@ export async function getDocumentDir(): Promise<string> {
         return ensureDirectory(customDir);
     }
 
+    let base: string;
     try {
-        return ensureDirectory(await resolve(await documentDir(), "EnCroissant"));
+        base = await documentDir();
     } catch {
-        return ensureDirectory(await resolve(await homeDir(), "EnCroissant"));
+        base = await homeDir();
     }
+    return ensureDirectory(await pickDocumentDir(base));
+}
+
+/**
+ * `<documents>/CookieBoard`, unless only the folder En Croissant used
+ * (`<documents>/EnCroissant`) exists and holds files: then keep using it.
+ */
+async function pickDocumentDir(base: string): Promise<string> {
+    const dir = await resolve(base, "CookieBoard");
+    const legacy = await resolve(base, "EnCroissant");
+    try {
+        if (!(await exists(dir)) && (await exists(legacy)) && (await readDir(legacy)).length > 0) {
+            return legacy;
+        }
+    } catch {
+        // fall through to the new folder
+    }
+    return dir;
 }
 
 export async function getEnginesDir(): Promise<string> {
