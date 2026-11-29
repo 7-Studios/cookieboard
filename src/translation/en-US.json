@@ -545,6 +545,8 @@
     "Puzzle.ViewSolution": "View Solution",
     "Report.ApplyToTree": "Apply to the game tree",
     "Report.ApplyToTree.Desc": "Add annotations (and optional variations) to the moves, as before",
+    "Report.AcplHint": "ACPL: average centipawn loss per move (how much evaluation, in hundredths of a pawn, your moves gave away on average). Lower is better.",
+    "Report.AverageLoss": "Avg. loss {{cp}} cp",
     "Report.Close": "Close report",
     "Report.GenerateHint": "Generate a report to see the Game Review: accuracy and a classification for every move.",
     "Report.Compare": "Compare",

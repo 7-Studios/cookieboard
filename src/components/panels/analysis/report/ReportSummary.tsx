@@ -73,9 +73,11 @@ export function AccuracyTiles({
             {t("Board.Analysis.Accuracy")}
           </Text>
           {acpl !== undefined && (
-            <Text size="xs" c="dimmed">
-              {acpl.toFixed(1)} ACPL
-            </Text>
+            <Tooltip label={t("Report.AcplHint")} withArrow multiline w={220}>
+              <Text size="xs" c="dimmed" className={classes.acpl}>
+                {t("Report.AverageLoss", { cp: Math.round(acpl) })}
+              </Text>
+            </Tooltip>
           )}
         </div>
       ))}
@@ -105,12 +107,7 @@ export function ClassificationTable({
         {n}
       </button>
     ) : (
-      <span
-        className={n > 0 ? undefined : classes.zero}
-        style={{ color: n > 0 ? CLASSIFICATION_COLORS[c] : undefined }}
-      >
-        {n}
-      </span>
+      <span style={{ color: CLASSIFICATION_COLORS[c] }}>{n}</span>
     );
 
   return (
@@ -120,7 +117,7 @@ export function ClassificationTable({
           const w = white[c];
           const b = black[c];
           return (
-            <tr key={c} className={cx(w + b === 0 && classes.emptyRow)}>
+            <tr key={c}>
               <td className={classes.countCell}>{count(c, "white", w)}</td>
               <td>
                 <span className={classes.labelCell}>
