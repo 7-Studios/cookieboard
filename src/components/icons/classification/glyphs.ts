@@ -1,4 +1,5 @@
 import type { Classification } from "@/utils/classification/types";
+import { CLASSIFICATION_SQUARE, LAST_MOVE_DEFAULT } from "@/styles/boardColors";
 import { classificationIconUrl } from "@/utils/packs/classification";
 
 /**
@@ -19,21 +20,12 @@ export const CLASSIFICATION_COLORS: Record<Classification, string> = {
     blunder: "#CA3431",
 };
 
-/**
- * Last move without a report classification (also while the engine analyses):
- * chess.com's translucent yellow, the same as the selected square.
- */
-export const LAST_MOVE_COLOR = "rgba(255, 255, 51, 0.5)";
+/** Last move without a report classification (see src/styles/boardColors.ts). */
+export const LAST_MOVE_COLOR = LAST_MOVE_DEFAULT;
 
-/**
- * Last-move square color for a classified move: the icon color as a translucent
- * overlay (like chess.com), so a light square gets a lighter tone and a dark square
- * a darker one of the same color.
- */
+/** Translucent last-move overlay for a classified move (src/styles/boardColors.ts). */
 export function classificationSquareColor(classification: Classification): string {
-    const hex = CLASSIFICATION_COLORS[classification];
-    const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
-    return `rgba(${r}, ${g}, ${b}, 0.55)`;
+    return CLASSIFICATION_SQUARE[classification];
 }
 
 const escapeAttr = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;");

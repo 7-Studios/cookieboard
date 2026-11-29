@@ -54,6 +54,7 @@ import { getTabFile, getTabGameNumber } from "@/utils/tabs";
 import {
   DRAWING_BRUSHES,
   ENGINE_ARROW_COLORS,
+  ENGINE_ARROW_OPACITY,
   styledArrow,
   stylizeShapes,
 } from "@/chessground/arrows";
@@ -314,7 +315,14 @@ function Board({
     const slot = arrowColors.findIndex((c) => c.strong === s.brush || c.pale === s.brush);
     if (slot === -1 || !s.dest) return s;
     const weight = s.brush === arrowColors[slot].strong ? "primary" : "secondary";
-    return styledArrow(s.orig, s.dest, orientation, ENGINE_ARROW_COLORS[slot], weight);
+    return styledArrow(
+      s.orig,
+      s.dest,
+      orientation,
+      ENGINE_ARROW_COLORS[slot],
+      weight,
+      weight === "primary" ? ENGINE_ARROW_OPACITY : undefined,
+    );
   });
 
   // Variation arrows: show all children moves when there are alternatives
