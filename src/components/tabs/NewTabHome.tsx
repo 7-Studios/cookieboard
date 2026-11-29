@@ -81,7 +81,14 @@ function RecentFileRow({ file, onOpen }: { file: RecentFile; onOpen: (file: Rece
     >
       <Group justify="space-between" wrap="nowrap">
         <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
-          <Box style={{ flexShrink: 0, color: "var(--mantine-color-dimmed)" }}>
+          <Box
+            style={{
+              flexShrink: 0,
+              display: "flex",
+              alignItems: "center",
+              color: "var(--mantine-color-dimmed)",
+            }}
+          >
             <FileIcon type={file.type} size={20} />
           </Box>
           <Text size="sm" truncate fw={500}>
