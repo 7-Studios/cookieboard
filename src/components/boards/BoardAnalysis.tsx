@@ -36,6 +36,7 @@ import DetachedEval from "../common/DetachedEval";
 import GameNotation from "../common/GameNotation";
 import MoveControls from "../common/MoveControls";
 import { TreeStateContext } from "../common/TreeStateContext";
+import { useAutoOpenReport } from "../panels/analysis/report/useAutoOpenReport";
 import AnalysisPanel from "../panels/analysis/AnalysisPanel";
 import AnnotationPanel from "../panels/annotation/AnnotationPanel";
 import DatabasePanel from "../panels/database/DatabasePanel";
@@ -66,6 +67,7 @@ function BoardAnalysis() {
   const boardRef = useRef(null);
 
   const store = useContext(TreeStateContext)!;
+  useAutoOpenReport();
 
   const dirty = useStore(store, (s) => s.dirty);
 
