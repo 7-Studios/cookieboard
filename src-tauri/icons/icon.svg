@@ -1,38 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <!--
     CookieBoard app icon (source for `pnpm tauri icon src-tauri/icons/icon.svg`).
-    Same mark as src/components/CookieBoardLogo.tsx: the Cookie family's bitten
-    caramel cookie with a dark pawn. Colors are the cb design tokens (CLAUDE.md).
+    The sidebar logo (src/components/CookieBoardLogo.tsx) at 16x scale: a flat
+    caramel cookie with a bite and a dark pawn, kept simple so it reads at 16 px.
+    The pawn is 85% of the logo's so it does not crowd the taskbar icon.
   -->
   <defs>
-    <radialGradient id="dough" cx="38%" cy="32%" r="75%">
-      <stop offset="0" stop-color="#F1C99D"/>
-      <stop offset="0.55" stop-color="#DCA574"/>
-      <stop offset="1" stop-color="#C68D5B"/>
-    </radialGradient>
     <mask id="bite">
       <rect width="1024" height="1024" fill="#fff"/>
       <circle cx="912" cy="144" r="176" fill="#000"/>
       <circle cx="992" cy="384" r="96" fill="#000"/>
     </mask>
   </defs>
-
-  <g mask="url(#bite)">
-    <circle cx="512" cy="512" r="480" fill="#A96E3F"/>
-    <circle cx="512" cy="512" r="452" fill="url(#dough)"/>
-    <!-- chocolate chips -->
-    <g fill="#6B4023">
-      <path d="M196 352c18-30 62-34 84-10 20 22 10 62-20 72-34 12-80-26-64-62z"/>
-      <path d="M150 600c10-34 56-46 80-22 22 22 12 64-20 74-34 10-70-18-60-52z"/>
-      <path d="M300 846c4-30 42-48 70-30 26 16 24 56-4 70-30 14-70-6-66-40z"/>
-      <path d="M736 520c14-28 56-36 80-14 22 20 14 60-16 72-32 12-78-22-64-58z"/>
-      <path d="M684 808c12-28 52-38 76-16 20 20 12 58-18 68-30 12-70-20-58-52z"/>
-      <path d="M448 120c14-22 48-26 66-8 16 16 10 46-14 56-26 10-62-18-52-48z"/>
-    </g>
-  </g>
-
-  <!-- pawn -->
-  <g fill="#0C0D11">
+  <circle cx="512" cy="512" r="480" fill="#DCA574" mask="url(#bite)"/>
+  <g fill="#0C0D11" transform="translate(480 512) scale(0.85) translate(-480 -512)">
     <circle cx="480" cy="320" r="104"/>
     <path d="M376 456h208l-40 64H416z"/>
     <path d="M408 528h144l48 176H360z"/>
