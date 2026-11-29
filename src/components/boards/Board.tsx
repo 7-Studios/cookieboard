@@ -1,5 +1,5 @@
 import type { DrawBrushes, DrawShape } from "@lichess-org/chessground/draw";
-import { ActionIcon, Box, Center, Group, Text, useMantineTheme } from "@mantine/core";
+import { ActionIcon, Box, Center, Group, Text } from "@mantine/core";
 import { useElementSize } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
 import { IconChevronRight } from "@tabler/icons-react";
@@ -31,7 +31,6 @@ import {
   currentTabAtom,
   deckAtomFamily,
   enableBoardScrollAtom,
-  eraseDrawablesOnClickAtom,
   forcedEnPassantAtom,
   is3dAtom,
   materialDisplayAtom,
@@ -49,7 +48,6 @@ import {
 } from "@/state/atoms";
 import { keyMapAtom } from "@/state/keybinds";
 import classes from "@/styles/Chessboard.module.css";
-import { ANNOTATION_INFO, isBasicAnnotation } from "@/utils/annotation";
 import { getMoveDestination, getVariationLine } from "@/utils/chess";
 import { chessopsError, forceEnPassant, positionFromFen } from "@/utils/chessops";
 import { getTabFile, getTabGameNumber } from "@/utils/tabs";
@@ -157,7 +155,6 @@ function Board({
   const showArrows = useAtomValue(showArrowsAtom);
   const showVariationArrows = useAtomValue(showVariationArrowsAtom);
   const showConsecutiveArrows = useAtomValue(showConsecutiveArrowsAtom);
-  const eraseDrawablesOnClick = useAtomValue(eraseDrawablesOnClickAtom);
   const autoPromote = useAtomValue(autoPromoteAtom);
   const forcedEP = useAtomValue(forcedEnPassantAtom);
   const showCoordinates = useAtomValue(showCoordinatesAtom);
@@ -383,14 +380,9 @@ function Board({
             .exhaustive();
   }, [practiceLock, editingMode, movable, turn]);
 
-  const theme = useMantineTheme();
-  const color = ANNOTATION_INFO[currentNode.annotations[0]]?.color || "gray";
-  const lightColor = theme.colors[color][6];
-
   const [enableBoardScroll] = useAtom(enableBoardScrollAtom);
   const [snapArrows] = useAtom(snapArrowsAtom);
   const showComments = useAtomValue(currentShowCommentsAtom);
-  const visualAnnotation = showComments ? currentNode.annotations[0] : "";
 
   const setBoardFen = useCallback(
     (fen: string) => {
@@ -513,16 +505,17 @@ function Board({
             <Box
               style={{
                 // One uniform color on both last-move squares (see Chessboard.module.css).
+                // Report classification color, else yellow (engine NAGs do not color it).
                 "--cb-last-move": currentClassification
                   ? classificationSquareColor(currentClassification)
-                  : isBasicAnnotation(visualAnnotation)
-                    ? lightColor
-                    : LAST_MOVE_COLOR,
+                  : LAST_MOVE_COLOR,
               }}
               className={`${classes.chessboard} ${is3d ? "is3d" : ""}`}
               ref={boardRef}
               onClick={() => {
-                eraseDrawablesOnClick && clearShapes();
+                // A left click on the board clears the user's arrows and highlights
+                // (engine arrows are auto shapes and stay).
+                clearShapes();
               }}
               onWheel={(e) => {
                 if (enableBoardScroll) {

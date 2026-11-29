@@ -12,15 +12,15 @@
 }
 
 /*
- * Last move: one opaque color on both squares (classification color or yellow, set
- * as --cb-last-move by Board.tsx), so light and dark squares look the same.
+ * Last move: a translucent overlay (classification color or yellow, set as
+ * --cb-last-move by Board.tsx), so light and dark squares keep distinct tones.
  */
 .chessboard
   > :global(.cg-wrap)
   > :global(cg-container)
   > :global(cg-board)
   > :global(square.last-move) {
-  background-color: var(--cb-last-move, #f3e77b);
+  background-color: var(--cb-last-move, rgba(255, 255, 51, 0.5));
 }
 
 .chessboard
