@@ -1,5 +1,11 @@
 # Piece pack: neo
 
+> **Luka — onde colocar os arquivos:** copie as 12 imagens (`wK.svg` … `bP.svg`)
+> para **esta pasta** (`assets/packs/pieces/neo/` no repositório) e gere o app de
+> novo (`pnpm tauri build`). Para testar sem recompilar, use a pasta de usuário:
+> `%APPDATA%\com.sevencookies.cookieboard\pieces\neo\` (botão "Open pieces folder"
+> em Configurações › Aparência, depois "Reload"). Não baixe do site do chess.com.
+
 Put the 12 piece images of this set in this folder. They are bundled with the
 app (Vite asset import, see `src/utils/packs/pieces.ts`) and show up in
 Settings › Appearance › Piece set as **neo**.

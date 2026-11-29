@@ -1,5 +1,11 @@
 # Sound pack: neo
 
+> **Luka — onde colocar os arquivos:** copie os sons (`move.mp3`, `capture.mp3`, …)
+> para **esta pasta** (`assets/packs/sounds/neo/` no repositório) e gere o app de
+> novo (`pnpm tauri build`). Para testar sem recompilar, use a pasta de usuário:
+> `%APPDATA%\com.sevencookies.cookieboard\sounds\neo\` (botão "Open sounds folder"
+> em Configurações › Som, depois "Reload"). Não baixe do site do chess.com.
+
 Put the sound files of this pack in this folder. They are bundled with the
 app (Vite asset import, see `src/utils/packs/sounds.ts`) and show up in
 Settings › Sound › Sound collection as **neo** (a folder named `chesscom`
