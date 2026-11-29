@@ -209,13 +209,17 @@ function BoardGame() {
       }
 
       if (backendMoves.length > treeMoves.length) {
+        const firstMover = root.fen.split(" ")[1] === "b" ? "black" : "white";
         for (let i = treeMoves.length; i < backendMoves.length; i++) {
           const move = backendMoves[i];
           const parsed = parseUci(move.uci);
           if (parsed) {
+            const mover = i % 2 === 0 ? firstMover : firstMover === "white" ? "black" : "white";
             appendMove({
               payload: parsed,
               clock: move.clock !== null ? Number(move.clock) : undefined,
+              // chess.com plays a different sound for the opponent's moves.
+              opponent: isPlayerVsEngine && players[mover].type === "engine",
             });
           }
         }
@@ -224,7 +228,7 @@ function BoardGame() {
 
       return false;
     },
-    [root, setFen, appendMove],
+    [root, setFen, appendMove, isPlayerVsEngine, players],
   );
 
   function changeToAnalysisMode() {

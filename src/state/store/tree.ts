@@ -50,7 +50,7 @@ export interface TreeStoreState extends TreeState {
         changeHeaders?: boolean;
     }) => void;
 
-    appendMove: (args: { payload: Move; clock?: number }) => void;
+    appendMove: (args: { payload: Move; clock?: number; opponent?: boolean }) => void;
 
     makeMoves: (args: { payload: string[]; mainline?: boolean; changeHeaders?: boolean }) => void;
     deleteMove: (path?: number[]) => void;
@@ -210,10 +210,10 @@ export const createTreeStore = (id?: string, initialTree?: TreeState) => {
             );
         },
 
-        appendMove: ({ payload, clock }) =>
+        appendMove: ({ payload, clock, opponent }) =>
             set(
                 produce((state) => {
-                    makeMove({ state, move: payload, last: true, clock });
+                    makeMove({ state, move: payload, last: true, clock, opponent });
                 }),
             ),
 
@@ -544,6 +544,7 @@ function makeMove({
     mainline = false,
     clock,
     sound = true,
+    opponent = false,
 }: {
     state: TreeState;
     move: Move;
@@ -553,6 +554,8 @@ function makeMove({
     mainline?: boolean;
     clock?: number;
     sound?: boolean;
+    /** The move was played by the opponent (engine) in a game: plays move-opponent. */
+    opponent?: boolean;
 }) {
     const mainLine = Array.from(treeIteratorMainLine(state.root));
     const position = last ? mainLine[mainLine.length - 1].position : state.position;
@@ -564,7 +567,7 @@ function makeMove({
     if (san === "--") return; // invalid move
     pos.play(move);
     if (sound) {
-        playMoveSound(san, { gameOver: pos.isEnd() });
+        playMoveSound(san, { gameOver: pos.isEnd(), opponent });
     }
     if (changeHeaders && pos.isEnd()) {
         if (pos.isCheckmate()) {

@@ -14,6 +14,7 @@ import type { LocalEngine } from "@/utils/engines";
 import { computeBookPlies } from "@/utils/reports/book";
 import { buildReport, gameHash } from "@/utils/reports/format";
 import { reportsKey, saveReport } from "@/utils/reports/storage";
+import { playSoundEvent } from "@/utils/sound";
 
 const reportSettingsAtom = atomWithStorage("report-settings", {
   novelty: true,
@@ -103,6 +104,8 @@ function ReportModal({
       )
       .then(async (analysis) => {
         if (analysis.status !== "ok") return;
+        // The report can take minutes: let the user know it is ready.
+        playSoundEvent("notify", { exact: true, force: true });
         if (form.values.applyToTree) {
           addAnalysis(analysis.data, {
             showVariations: form.values.variations,

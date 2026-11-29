@@ -130,8 +130,15 @@ export function playSoundChain(chain: SoundEvent[], opts: PlayOptions = {}) {
         });
 }
 
-export function playSoundEvent(event: SoundEvent, opts: PlayOptions = {}) {
-    playSoundChain(fallbackChain([event]), opts);
+/**
+ * Plays one event, falling back like a move does. With `exact`, nothing plays when the
+ * pack lacks the event (an illegal-move or premove cue should not sound like a move).
+ */
+export function playSoundEvent(
+    event: SoundEvent,
+    opts: PlayOptions & { exact?: boolean } = {},
+) {
+    playSoundChain(opts.exact ? [event] : fallbackChain([event]), opts);
 }
 
 /** Sound for a move in SAN: game end, check, promotion, capture, castling or a plain move. */

@@ -141,10 +141,11 @@ cg-container svg.cg-shapes-below g g:not([cgHash*="true"]) {
 .cg-wrap.manipulable cg-board {
   cursor: default;
 }
-[data-cb-cursor="grab"] cg-board {
+/* .cg-wrap in the selectors keeps them stronger than the manipulable default above. */
+.cg-wrap[data-cb-cursor="grab"] cg-board {
   cursor: grab;
 }
-[data-cb-cursor="grabbing"] cg-board,
-[data-cb-cursor="grabbing"] cg-board piece {
+.cg-wrap[data-cb-cursor="grabbing"] cg-board,
+.cg-wrap[data-cb-cursor="grabbing"] cg-board piece {
   cursor: grabbing;
 }
