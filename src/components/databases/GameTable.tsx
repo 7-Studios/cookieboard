@@ -12,7 +12,14 @@ import type { GameSort, NormalizedGame } from "@/bindings";
 import { activeTabAtom, tabsAtom } from "@/state/atoms";
 import { FAVORITE_YELLOW, useFavorites } from "@/utils/accounts/favorites";
 import { accountOwner, moveCount } from "@/utils/gameDisplay";
-import { GameFooter, PlayerLine, ResultCell, TimeControl, useGameMeta } from "./gameCard/GameParts";
+import {
+  GameDate,
+  GameFooter,
+  PlayerLine,
+  ResultCell,
+  TimeControl,
+  useGameMeta,
+} from "./gameCard/GameParts";
 import { getDatabases, query_games } from "@/utils/db";
 import { createTab } from "@/utils/tabs";
 import { DatabaseViewStateContext } from "./DatabaseViewStateContext";
@@ -222,8 +229,18 @@ function GameTable() {
               width: 210,
               render: (game) => (
                 <div className={classes.players}>
-                  <PlayerLine name={game.white} rating={game.white_elo} color="white" />
-                  <PlayerLine name={game.black} rating={game.black_elo} color="black" />
+                  <PlayerLine
+                    name={game.white}
+                    rating={game.white_elo}
+                    color="white"
+                    chessCom={/chess.com/i.test(game.site)}
+                  />
+                  <PlayerLine
+                    name={game.black}
+                    rating={game.black_elo}
+                    color="black"
+                    chessCom={/chess.com/i.test(game.site)}
+                  />
                 </div>
               ),
             },
@@ -247,7 +264,13 @@ function GameTable() {
               width: 80,
               render: ({ ply_count }) => moveCount(ply_count) ?? "–",
             },
-            { accessor: "date", title: t("Databases.Columns.Date"), sortable: true, width: 96 },
+            {
+              accessor: "date",
+              title: t("Databases.Columns.Date"),
+              sortable: true,
+              width: 110,
+              render: ({ date }) => <GameDate date={date} />,
+            },
           ]}
           rowClassName={(_, i) => (i === selectedGame ? classes.selected : "")}
           noRecordsText={

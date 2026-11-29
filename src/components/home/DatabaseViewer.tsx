@@ -20,6 +20,7 @@ import { useTranslation } from "react-i18next";
 import useSWR from "swr";
 import type { NormalizedGame } from "@/bindings";
 import {
+  GameDate,
   GameFooter,
   MiniBoard,
   PlayerLine,
@@ -57,40 +58,38 @@ function GameHistoryCard({
 }) {
   const { t } = useTranslation();
   const { final, opening } = useGameMeta(game);
+  const chessCom = /chess.com/i.test(game.site);
   return (
     <UnstyledButton className={classes.card} onClick={onOpen}>
       <MiniBoard fen={final?.fen ?? game.fen} />
-      <div className={classes.body}>
-        <div className={classes.main}>
-          <TimeControl tc={game.time_control} />
-          <div className={classes.players}>
-            <PlayerLine name={game.white} rating={game.white_elo} color="white" />
-            <PlayerLine name={game.black} rating={game.black_elo} color="black" />
-          </div>
-          <ResultCell game={game} owner={owner} />
-          <ActionIcon
-            variant="subtle"
-            color={favorite ? "yellow" : "gray"}
-            aria-label={t(favorite ? "Databases.Favorites.Remove" : "Databases.Favorites.Add")}
-            onClick={(e) => {
-              e.stopPropagation();
-              onToggleFavorite();
-            }}
-          >
-            {favorite ? (
-              <IconStarFilled size="1rem" color={FAVORITE_YELLOW} />
-            ) : (
-              <IconStar size="1rem" />
-            )}
-          </ActionIcon>
-        </div>
-        <Group justify="space-between" wrap="nowrap" gap="xs">
-          <GameFooter opening={opening} plies={game.ply_count} ending={final?.ending} />
-          <Text size="xs" c="dimmed" className={classes.date}>
-            {game.date}
-          </Text>
-        </Group>
+      <TimeControl tc={game.time_control} />
+      <div className={classes.players}>
+        <PlayerLine name={game.white} rating={game.white_elo} color="white" chessCom={chessCom} />
+        <PlayerLine name={game.black} rating={game.black_elo} color="black" chessCom={chessCom} />
       </div>
+      <ResultCell game={game} owner={owner} />
+      <GameDate date={game.date} />
+      <ActionIcon
+        variant="subtle"
+        color={favorite ? "yellow" : "gray"}
+        aria-label={t(favorite ? "Databases.Favorites.Remove" : "Databases.Favorites.Add")}
+        onClick={(e) => {
+          e.stopPropagation();
+          onToggleFavorite();
+        }}
+      >
+        {favorite ? (
+          <IconStarFilled size="1rem" color={FAVORITE_YELLOW} />
+        ) : (
+          <IconStar size="1rem" />
+        )}
+      </ActionIcon>
+      <GameFooter
+        opening={opening}
+        plies={game.ply_count}
+        ending={final?.ending}
+        className={classes.meta}
+      />
     </UnstyledButton>
   );
 }
