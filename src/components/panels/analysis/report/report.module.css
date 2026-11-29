@@ -158,3 +158,30 @@
   gap: 6px;
   white-space: nowrap;
 }
+
+.ratingRow {
+  display: flex;
+  align-items: center;
+  gap: var(--cb-space-3);
+  padding-top: var(--cb-space-3);
+  border-top: 1px solid var(--cb-divider);
+}
+
+.ratingBox {
+  flex: 0 0 5.5rem;
+  padding: 8px 0 6px;
+  border-radius: var(--cb-radius-xs);
+  border: 1px solid transparent;
+  text-align: center;
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  box-shadow: var(--cb-shadow-sm);
+}
+
+.ratingLabel {
+  flex: 1;
+  text-align: center;
+  cursor: help;
+}
