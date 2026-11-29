@@ -1,28 +1,21 @@
-import { AreaChart } from "@mantine/charts";
-import {
-  Alert,
-  Box,
-  LoadingOverlay,
-  Paper,
-  SegmentedControl,
-  Stack,
-  Text,
-  useMantineTheme,
-} from "@mantine/core";
-import equal from "fast-deep-equal";
+import { Alert, Box, Group, LoadingOverlay, SegmentedControl, Stack, Text } from "@mantine/core";
 import { useAtom } from "jotai";
-import { useContext, useMemo } from "react";
+import { useCallback, useContext, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import type { CategoricalChartFunc } from "recharts/types/chart/types";
 import { useStore } from "zustand";
+import type { ScoreValue } from "@/bindings";
+import { ClassificationIcon } from "@/components/icons/classification/ClassificationIcon";
+import { CLASSIFICATION_COLORS } from "@/components/icons/classification/glyphs";
 import { reportTypeAtom } from "@/state/atoms";
-import { ANNOTATION_INFO, isBasicAnnotation } from "@/utils/annotation";
+import { winPercent } from "@/utils/classification/classify";
+import { findClassifiedMove } from "@/utils/classification/lookup";
+import type { Classification, ClassifiedMove } from "@/utils/classification/types";
 import { positionFromFen } from "@/utils/chessops";
-import { skipWhile, takeWhile } from "@/utils/misc";
 import { getGamePhases } from "@/utils/phase";
 import { formatScore } from "@/utils/score";
-import { type ListNode, type TreeNode, treeIteratorMainLine } from "@/utils/treeReducer";
-import classes from "./EvalChart.module.css";
+import { type TreeNode, treeIteratorMainLine } from "@/utils/treeReducer";
+import EvalGraph, { type EvalMarker, type PhaseLine } from "./evalGraph/EvalGraph";
+import { PhaseAccuracy } from "./evalGraph/PhaseAccuracy";
 import { TreeStateContext } from "./TreeStateContext";
 
 interface EvalChartProps {
@@ -30,310 +23,191 @@ interface EvalChartProps {
   startAnalysis: () => void;
 }
 
-type DataPoint = {
-  name: string;
-  cpText: string;
-  wdlText: string;
-  yValue: number | "none";
-  movePath: number[];
-  color: string;
-  annotation?: string;
-  White: number;
-  Draw: number;
-  Black: number;
+/** Classifications that get a dot on the graph. */
+const MARKED: Classification[] = ["brilliant", "great", "miss", "mistake", "blunder", "inaccuracy"];
+
+const NAG_TO_CLASSIFICATION: Record<string, Classification> = {
+  "!!": "brilliant",
+  "!": "great",
+  "?!": "inaccuracy",
+  "?": "mistake",
+  "??": "blunder",
 };
+
+interface Point {
+  node: TreeNode;
+  path: number[];
+  score: ScoreValue | null;
+  white: number | null;
+  wdl: [number, number, number] | null;
+  classified: ClassifiedMove | null;
+  classification: Classification | null;
+}
+
+function terminalWin(node: TreeNode): number | null {
+  if (node.children.length > 0) return null;
+  const [pos] = positionFromFen(node.fen);
+  if (!pos) return null;
+  if (pos.isCheckmate()) return pos.turn === "white" ? 0 : 100;
+  if (pos.isStalemate() || pos.isInsufficientMaterial()) return 50;
+  return null;
+}
 
 function EvalChart(props: EvalChartProps) {
   const { t } = useTranslation();
-
   const store = useContext(TreeStateContext)!;
   const root = useStore(store, (s) => s.root);
   const position = useStore(store, (s) => s.position);
   const goToMove = useStore(store, (s) => s.goToMove);
-  const theme = useMantineTheme();
-
-  function getYValue(node: TreeNode): number | undefined {
-    if (node.score) {
-      let cp: number = node.score.value.value;
-      if (node.score.value.type === "mate") {
-        cp = node.score.value.value > 0 ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY;
-      }
-      return 2 / (1 + Math.exp(-0.004 * cp)) - 1;
-    }
-    if (node.children.length === 0) {
-      const [pos, error] = positionFromFen(node.fen);
-      if (pos) {
-        if (pos.isCheckmate()) {
-          return pos?.turn === "white" ? -1 : 1;
-        }
-        if (pos.isStalemate()) {
-          return 0;
-        }
-      }
-    }
-  }
-
-  function getEvalText(node: TreeNode, type: "cp" | "wdl"): string {
-    if (node.score) {
-      if (type === "cp") {
-        return `${t("Board.Analysis.Advantage")}: ${formatScore(node.score.value)}`;
-      }
-      if (type === "wdl" && node.score.wdl) {
-        return `
-         White: ${node.score.wdl[0] / 10}%
-         Draw: ${node.score.wdl[1] / 10}%
-         Black: ${node.score.wdl[2] / 10}%`;
-      }
-    }
-    if (node.children.length === 0) {
-      const [pos, error] = positionFromFen(node.fen);
-      if (pos) {
-        if (pos.isCheckmate()) return t("Common.Checkmate");
-        if (pos.isStalemate()) return t("Common.Stalemate");
-      }
-    }
-    return t("Board.Analysis.NotAnalysed");
-  }
-
-  function getNodes(): ListNode[] {
-    const allNodes = treeIteratorMainLine(root);
-    const withoutRoot = skipWhile(allNodes, (node: ListNode) => node.position.length === 0);
-    const withMoves = takeWhile(withoutRoot, (node: ListNode) => node.node.move !== undefined);
-    return [...withMoves];
-  }
-
-  function* getData(): Iterable<DataPoint> {
-    const nodes = getNodes();
-    for (let i = 0; i < nodes.length; i++) {
-      const currentNode = nodes[i];
-      const yValue = getYValue(currentNode.node);
-      const [pos] = positionFromFen(currentNode.node.fen);
-      const wdl = currentNode.node.score?.wdl;
-
-      yield {
-        name: `${Math.ceil(currentNode.node.halfMoves / 2)}.${
-          pos?.turn === "black" ? "" : ".."
-        } ${currentNode.node.san}${currentNode.node.annotations}`,
-        cpText: getEvalText(currentNode.node, "cp"),
-        wdlText: getEvalText(currentNode.node, "wdl"),
-        yValue: yValue ?? "none",
-        movePath: currentNode.position,
-        color: ANNOTATION_INFO[currentNode.node.annotations[0]]?.color || "gray",
-        annotation: currentNode.node.annotations[0],
-        White: wdl ? wdl[0] : 0,
-        Draw: wdl ? wdl[1] : 0,
-        Black: wdl ? wdl[2] : 0,
-      };
-    }
-  }
-
-  function gradientOffset(data: DataPoint[]) {
-    const dataMax = Math.max(...data.map((i) => (i.yValue !== "none" ? i.yValue : 0)));
-    const dataMin = Math.min(...data.map((i) => (i.yValue !== "none" ? i.yValue : 0)));
-
-    if (dataMax <= 0) return 0;
-    if (dataMin >= 0) return 1;
-
-    return dataMax / (dataMax - dataMin);
-  }
-
-  const onChartClick: CategoricalChartFunc = (e) => {
-    const match = data.find((d) => d.name === e.activeLabel);
-    if (match) {
-      goToMove(match.movePath);
-    }
-  };
-
-  const data = [...getData()];
-  const nodes = getNodes();
-
-  const phases = useMemo(() => {
-    const validBoards = nodes.map((n) => positionFromFen(n.node.fen)[0]).filter((b) => b !== null);
-    return getGamePhases(validBoards);
-  }, [nodes]);
-
-  const currentPositionName = data.find((point) => equal(point.movePath, position))?.name;
-
-  const middlegamePositionName =
-    phases.middlegamePly !== null ? data[phases.middlegamePly]?.name : null;
-  const endgamePositionName = phases.endgamePly !== null ? data[phases.endgamePly]?.name : null;
-
-  const colouroffset = gradientOffset(data);
-
+  const report = useStore(store, (s) => s.report.active ?? null);
   const [chartType, setChartType] = useAtom(reportTypeAtom);
 
-  const isWDLDisabled = useMemo(() => {
-    return !data.some((point) => point.White !== 0 || point.Black !== 0 || point.Draw !== 0);
-  }, [data]);
+  const points = useMemo<Point[]>(() => {
+    const out: Point[] = [];
+    for (const { node, position: path } of treeIteratorMainLine(root)) {
+      const classified =
+        path.length > 0 ? findClassifiedMove(report, node.halfMoves, node.fen) : null;
+      const score = node.score?.value ?? classified?.scoreAfter ?? null;
+      const white = score ? winPercent(score, "white") : terminalWin(node);
+      const nag = node.annotations.find((a) => NAG_TO_CLASSIFICATION[a]);
+      const wdl = node.score?.wdl ?? null;
+      out.push({
+        node,
+        path,
+        score,
+        white,
+        wdl: wdl ? [wdl[0] / 10, wdl[1] / 10, wdl[2] / 10] : null,
+        classified,
+        classification: classified?.classification ?? (nag ? NAG_TO_CLASSIFICATION[nag] : null),
+      });
+    }
+    return out;
+  }, [root, report]);
+
+  const phases = useMemo(() => {
+    const boards = points
+      .slice(1)
+      .map((p) => positionFromFen(p.node.fen)[0])
+      .filter((b) => b !== null);
+    return getGamePhases(boards);
+  }, [points]);
+
+  const phaseLines: PhaseLine[] = [];
+  if (phases.middlegamePly !== null) {
+    phaseLines.push({ index: phases.middlegamePly + 1, label: t("Board.Analysis.Middlegame") });
+  }
+  if (phases.endgamePly !== null) {
+    phaseLines.push({ index: phases.endgamePly + 1, label: t("Board.Analysis.Endgame") });
+  }
+
+  const series = useMemo(() => {
+    if (chartType === "WDL") {
+      return [
+        {
+          id: "wdl",
+          label: "WDL",
+          color: "#F7F2EC",
+          fill: true,
+          values: points.map((p) => (p.wdl ? p.wdl[0] : null)),
+          drawBand: points.map((p) => (p.wdl ? p.wdl[1] : null)),
+        },
+      ];
+    }
+    return [
+      {
+        id: "eval",
+        label: t("Board.Analysis.Advantage"),
+        color: "#F7F2EC",
+        fill: true,
+        values: points.map((p, i) => (i === 0 && p.white === null ? 50 : p.white)),
+      },
+    ];
+  }, [chartType, points, t]);
+
+  const markers: EvalMarker[] = points.flatMap((p, i) =>
+    p.classification && MARKED.includes(p.classification)
+      ? [{ index: i, color: CLASSIFICATION_COLORS[p.classification] }]
+      : [],
+  );
+
+  // Current move: on the main line, or the branching point of a variation.
+  let currentIndex = 0;
+  while (currentIndex < position.length && position[currentIndex] === 0) currentIndex++;
+
+  const onSelect = useCallback((i: number) => goToMove(points[i]?.path ?? []), [goToMove, points]);
+
+  const renderTooltip = useCallback(
+    (i: number) => {
+      const p = points[i];
+      if (!p) return null;
+      const n = p.node;
+      const title =
+        i === 0
+          ? t("Board.Analysis.Start")
+          : `${Math.ceil(n.halfMoves / 2)}${n.halfMoves % 2 === 1 ? "." : "..."} ${n.san}`;
+      let evalText = t("Board.Analysis.NotAnalysed");
+      if (chartType === "WDL" && p.wdl) {
+        evalText = `${p.wdl[0].toFixed(0)}% / ${p.wdl[1].toFixed(0)}% / ${p.wdl[2].toFixed(0)}%`;
+      } else if (p.score) {
+        evalText = formatScore(p.score);
+      } else if (p.white !== null) {
+        evalText = p.white === 50 ? "½-½" : p.white > 50 ? "1-0" : "0-1";
+      }
+      return (
+        <Group gap={8} wrap="nowrap">
+          {p.classification && <ClassificationIcon classification={p.classification} size={18} />}
+          <Text size="sm" fw={700}>
+            {title}
+          </Text>
+          <Text size="sm" c="dimmed">
+            {evalText}
+          </Text>
+        </Group>
+      );
+    },
+    [points, chartType, t],
+  );
+
+  const hasWdl = points.some((p) => p.wdl !== null);
 
   return (
-    <Stack>
+    <Stack gap="xs">
       <Box pos="relative">
         <LoadingOverlay visible={props.isAnalysing === true} />
-        <SegmentedControl
-          data={["CP", "WDL"]}
-          size="xs"
-          value={chartType}
-          onChange={(v) => setChartType(v as "CP" | "WDL")}
-        />
-        {chartType === "CP" && (
-          <AreaChart
-            h={150}
-            curveType="monotone"
-            data={data}
-            dataKey={"name"}
-            series={[{ name: "yValue", color: "gray.5" }]}
-            connectNulls={false}
-            withXAxis={false}
-            withYAxis={false}
-            yAxisProps={{ domain: [-1, 1] }}
-            type="split"
-            fillOpacity={0.8}
-            splitColors={["gray.1", "black"]}
-            splitOffset={colouroffset}
-            activeDotProps={{ r: 3, strokeWidth: 1 }}
-            dotProps={{ r: 0 }}
-            referenceLines={[
-              {
-                x: currentPositionName,
-                color: theme.colors[theme.primaryColor][7],
-              },
-              ...(middlegamePositionName
-                ? [
-                    {
-                      x: middlegamePositionName,
-                      color: "gray.5",
-                      strokeDasharray: "5 5",
-                      label: t("Board.Analysis.Middlegame"),
-                      labelPosition: "insideTopLeft" as const,
-                    },
-                  ]
-                : []),
-              ...(endgamePositionName
-                ? [
-                    {
-                      x: endgamePositionName,
-                      color: "gray.5",
-                      strokeDasharray: "5 5",
-                      label: t("Board.Analysis.Endgame"),
-                      labelPosition: "insideTopLeft" as const,
-                    },
-                  ]
-                : []),
+        <Group justify="space-between" mb={6}>
+          <SegmentedControl
+            data={[
+              { label: t("Board.Analysis.WinChance"), value: "CP" },
+              { label: "WDL", value: "WDL" },
             ]}
-            areaChartProps={{
-              onClick: onChartClick,
-              style: { cursor: "pointer" },
-            }}
-            areaProps={{
-              isAnimationActive: false,
-              dot: <CustomDot />,
-            }}
-            gridAxis="none"
-            tooltipProps={{
-              content: ({ payload, active }) => (
-                <CustomTooltip active={active} payload={payload} type="cp" />
-              ),
-            }}
+            size="xs"
+            value={chartType}
+            onChange={(v) => setChartType(v as "CP" | "WDL")}
+          />
+        </Group>
+        {chartType === "WDL" && !hasWdl ? (
+          <Alert variant="outline" title="Enable WDL" mt="sm">
+            {t("Board.Analysis.EnableWDL")}
+          </Alert>
+        ) : (
+          <EvalGraph
+            series={series}
+            markers={chartType === "CP" ? markers : []}
+            phases={phaseLines}
+            currentIndex={currentIndex}
+            onSelect={onSelect}
+            renderTooltip={renderTooltip}
           />
         )}
-        {chartType === "WDL" &&
-          (isWDLDisabled ? (
-            <Alert variant="outline" title="Enable WDL" mt="sm">
-              {t("Board.Analysis.EnableWDL")}
-            </Alert>
-          ) : (
-            <AreaChart
-              h={150}
-              curveType="monotone"
-              data={data}
-              dataKey={"name"}
-              series={[
-                { name: "White", color: "white" },
-                { name: "Draw", color: "gray" },
-                { name: "Black", color: "black" },
-              ]}
-              connectNulls={false}
-              withXAxis={false}
-              withYAxis={false}
-              type="percent"
-              fillOpacity={0.8}
-              activeDotProps={{ r: 3, strokeWidth: 1 }}
-              dotProps={{ r: 0 }}
-              referenceLines={
-                [
-                  {
-                    x: currentPositionName,
-                    color: theme.colors[theme.primaryColor][7],
-                  },
-                  ...(endgamePositionName
-                    ? [
-                        {
-                          x: endgamePositionName,
-                          color: "gray.5",
-                          strokeDasharray: "5 5",
-                          label: t("Board.Analysis.Endgame"),
-                        },
-                      ]
-                    : []),
-                ] as any
-              }
-              areaChartProps={{
-                onClick: onChartClick,
-                style: { cursor: "pointer" },
-              }}
-              gridAxis="none"
-              tooltipProps={{
-                content: ({ payload, active }) => (
-                  <CustomTooltip active={active} payload={payload} type="wdl" />
-                ),
-              }}
-            />
-          ))}
       </Box>
+      {report && (
+        <PhaseAccuracy
+          report={report}
+          middlegamePly={phases.middlegamePly}
+          endgamePly={phases.endgamePly}
+        />
+      )}
     </Stack>
-  );
-}
-
-function CustomTooltip({
-  active,
-  payload,
-  type,
-}: {
-  active?: boolean;
-  payload: readonly { payload?: DataPoint }[];
-  type: "cp" | "wdl";
-}) {
-  if (active && payload && payload.length && payload[0].payload) {
-    const dataPoint = payload[0].payload;
-    return (
-      <Paper px="md" py="sm" withBorder shadow="md" radius="md">
-        <Text
-          className={classes.tooltipTitle}
-          c={dataPoint.color === "gray" ? undefined : dataPoint.color}
-        >
-          {dataPoint.name}
-        </Text>
-        <Text>{type === "cp" ? dataPoint.cpText : dataPoint.wdlText}</Text>
-      </Paper>
-    );
-  }
-  return null;
-}
-
-function CustomDot(props: { cx?: number; cy?: number; payload?: any }) {
-  const { cx, cy, payload } = props;
-  if (!payload || !payload.annotation || !isBasicAnnotation(payload.annotation)) return null;
-  return (
-    <circle
-      cx={cx}
-      cy={cy}
-      r={4}
-      fill={`var(--mantine-color-${payload.color}-7)`}
-      stroke="var(--mantine-color-body)"
-      strokeWidth={1}
-      style={{ pointerEvents: "none" }}
-    />
   );
 }
 

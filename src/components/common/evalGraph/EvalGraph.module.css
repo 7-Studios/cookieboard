@@ -1,0 +1,48 @@
+.root {
+  position: relative;
+  width: 100%;
+  user-select: none;
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  border-radius: var(--cb-radius-xs);
+  cursor: pointer;
+  overflow: visible;
+}
+
+.tooltip {
+  position: absolute;
+  top: 6px;
+  z-index: 5;
+  pointer-events: none;
+  padding: 6px 10px;
+  border-radius: var(--cb-radius-xs);
+  border: 1px solid var(--cb-divider);
+  background-color: var(--cb-surface-high);
+  box-shadow: var(--cb-shadow-sm);
+  white-space: nowrap;
+  font-size: 0.8rem;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 6px;
+  font-size: 0.75rem;
+  color: var(--cb-text-secondary);
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.swatch {
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+}
