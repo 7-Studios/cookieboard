@@ -3,8 +3,9 @@ import type { Color, Key } from "@lichess-org/chessground/types";
 
 /**
  * chess.com-style arrows and square highlights, drawn as chessground
- * `customSvg` auto-shapes. Coordinates are in 1/100 of a square with the
- * origin at the centre of the origin square (chessground's custom SVG space).
+ * `customSvg` auto-shapes. Coordinates are in 1/100 of a square; chessground's
+ * custom SVG space starts at the top-left corner of the origin square, so the
+ * markup is shifted by (50, 50) to work from the square's centre.
  */
 
 export const ARROW_COLORS = {
@@ -122,14 +123,14 @@ export function arrowSvg(
         polys.push(straight(0, 0, Math.atan2(dy, dx), START_OFFSET, len + TIP_OVERSHOOT, g, true));
     }
     // Opacity on the group so overlapping legs do not get darker at the joint.
-    return `<g opacity="${g.opacity}" fill="${color}">${polys
+    return `<g transform="translate(50 50)" opacity="${g.opacity}" fill="${color}">${polys
         .map((p) => `<polygon points="${p}"/>`)
         .join("")}</g>`;
 }
 
 /** Full-square highlight (right-click on a square). */
 export function squareHighlightSvg(color: string): string {
-    return `<rect x="-50" y="-50" width="100" height="100" fill="${color}" opacity="0.8"/>`;
+    return `<rect x="0" y="0" width="100" height="100" fill="${color}" opacity="0.8"/>`;
 }
 
 /** Engine arrow colors by engine slot (first engine = chess.com orange). */
