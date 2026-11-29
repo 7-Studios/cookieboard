@@ -58,7 +58,7 @@ export default function ErrorComponent({ error }: { error: unknown }) {
           components={{
             github: (
               <Anchor
-                href="https://github.com/franciscoBSalgueiro/en-croissant/issues/new?assignees=&labels=bug&projects=&template=bug.yml"
+                href="https://github.com/7CookiesStudio/CookieBoard/issues/new"
                 target="_blank"
               />
             ),
