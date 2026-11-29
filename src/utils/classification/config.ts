@@ -32,7 +32,10 @@ export const CLASSIFICATION_CONFIG = {
     missMinWinBefore: 70,
     /** ...the opponent's previous move gave away at least this much... */
     missOpponentErrorMin: 10,
-    /** ...and the move gives back at least this much without being a blunder. */
+    /**
+     * ...and the move gives back at least this much. No upper bound: chess.com calls
+     * even blunder-sized give-backs right after the opponent's error a Miss.
+     */
     missMinLoss: 10,
 } as const;
 

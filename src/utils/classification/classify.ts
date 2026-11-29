@@ -116,7 +116,6 @@ export function classifyMove(f: MoveFacts, cfg: ClassificationConfig): Classific
 
     if (
         f.loss >= cfg.missMinLoss &&
-        f.loss < cfg.mistake &&
         f.winBefore >= cfg.missMinWinBefore &&
         f.opponentPrevLoss !== null &&
         f.opponentPrevLoss >= cfg.missOpponentErrorMin
