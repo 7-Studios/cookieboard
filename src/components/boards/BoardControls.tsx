@@ -31,7 +31,7 @@ import {
   tabsAtom,
 } from "@/state/atoms";
 import { keyMapAtom } from "@/state/keybinds";
-import { useFavorites } from "@/utils/accounts/favorites";
+import { FAVORITE_YELLOW, useFavorites } from "@/utils/accounts/favorites";
 import { getPGN } from "@/utils/chess";
 import { createTab } from "@/utils/tabs";
 
@@ -50,7 +50,11 @@ function FavoriteButton({ database }: { database: string }) {
         color={fav ? "yellow" : undefined}
         aria-label={label}
       >
-        {fav ? <IconStarFilled size="1.2rem" /> : <IconStar size="1.2rem" />}
+        {fav ? (
+          <IconStarFilled size="1.2rem" color={FAVORITE_YELLOW} />
+        ) : (
+          <IconStar size="1.2rem" />
+        )}
       </ActionIcon>
     </Tooltip>
   );

@@ -32,6 +32,9 @@ export async function saveFavorites(databaseFile: string, keys: Set<string>): Pr
     );
 }
 
+/** The favorite star color (chess.com-like gold). */
+export const FAVORITE_YELLOW = "#F5C542";
+
 export const favoritesSwrKey = (databaseFile: string) => ["favorites", databaseFile] as const;
 
 type GameLike = Pick<NormalizedGame, "site" | "date" | "time" | "white" | "black">;

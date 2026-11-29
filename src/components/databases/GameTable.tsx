@@ -10,7 +10,7 @@ import useSWR from "swr";
 import { useStore } from "zustand";
 import type { GameSort, NormalizedGame } from "@/bindings";
 import { activeTabAtom, tabsAtom } from "@/state/atoms";
-import { useFavorites } from "@/utils/accounts/favorites";
+import { FAVORITE_YELLOW, useFavorites } from "@/utils/accounts/favorites";
 import { getDatabases, query_games } from "@/utils/db";
 import { createTab } from "@/utils/tabs";
 import { DatabaseViewStateContext } from "./DatabaseViewStateContext";
@@ -126,7 +126,11 @@ function GameTable() {
                   color={showFavorites ? "yellow" : undefined}
                   disabled={!canFilterFavorites}
                   leftSection={
-                    showFavorites ? <IconStarFilled size="0.9rem" /> : <IconStar size="0.9rem" />
+                    showFavorites ? (
+                      <IconStarFilled size="0.9rem" color={FAVORITE_YELLOW} />
+                    ) : (
+                      <IconStar size="0.9rem" />
+                    )
                   }
                   onClick={() => {
                     setSelectedGame(undefined);
@@ -188,7 +192,11 @@ function GameTable() {
                       void toggle(game);
                     }}
                   >
-                    {fav ? <IconStarFilled size="1rem" /> : <IconStar size="1rem" />}
+                    {fav ? (
+                      <IconStarFilled size="1rem" color={FAVORITE_YELLOW} />
+                    ) : (
+                      <IconStar size="1rem" />
+                    )}
                   </ActionIcon>
                 );
               },
