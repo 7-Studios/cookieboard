@@ -11,7 +11,7 @@ import { CLASSIFICATION_COLORS } from "@/components/icons/classification/glyphs"
 import { averageCentipawnLoss } from "@/utils/classification/acpl";
 import { type Classification, CLASSIFICATIONS } from "@/utils/classification/types";
 import { formatGoMode, type GameReport } from "@/utils/reports/format";
-import { reportGameRatings } from "@/utils/reports/latest";
+import { type GameRatingValue, reportGameRatings } from "@/utils/reports/latest";
 import classes from "./report.module.css";
 
 /** ACPL of both sides from a saved report's engine scores. */
@@ -138,7 +138,13 @@ export function ClassificationTable({
 }
 
 /** Estimated rating of each side's play in this game (see utils/classification/gameRating). */
-export function GameRatingRow({ white, black }: { white: number | null; black: number | null }) {
+export function GameRatingRow({
+  white,
+  black,
+}: {
+  white: GameRatingValue | null;
+  black: GameRatingValue | null;
+}) {
   const { t } = useTranslation();
   return (
     <div className={classes.ratingRow}>
@@ -148,18 +154,35 @@ export function GameRatingRow({ white, black }: { white: number | null; black: n
           ["black", black],
         ] as const
       ).map(([color, value], i) => (
-        <div
+        <Tooltip
           key={color}
-          className={cx(
-            classes.ratingBox,
-            color === "white" ? classes.accuracyBoxWhite : classes.accuracyBoxBlack,
-          )}
-          style={{ order: i === 0 ? 0 : 2 }}
+          disabled={!value}
+          withArrow
+          multiline
+          w={240}
+          label={
+            value?.sd != null
+              ? t("Report.GameRatingRange", {
+                  low: Math.max(0, value.rating - value.sd),
+                  high: value.rating + value.sd,
+                  moves: value.moves,
+                })
+              : t("Report.GameRatingFallback")
+          }
         >
-          {value ?? "—"}
-        </div>
+          <div
+            className={cx(
+              classes.ratingBox,
+              color === "white" ? classes.accuracyBoxWhite : classes.accuracyBoxBlack,
+            )}
+            style={{ order: i === 0 ? 0 : 2 }}
+          >
+            {value?.rating ?? "—"}
+            {value?.sd != null && <span className={classes.ratingSd}>± {value.sd}</span>}
+          </div>
+        </Tooltip>
       ))}
-      <Tooltip label={t("Report.GameRatingHint")} withArrow multiline w={240}>
+      <Tooltip label={t("Report.GameRatingHint")} withArrow multiline w={260}>
         <Text size="sm" fw={700} className={classes.ratingLabel} style={{ order: 1 }}>
           {t("Report.GameRating")}
         </Text>
@@ -176,8 +199,13 @@ export function ReportSummary({ report, onClose }: { report: GameReport; onClose
   const acpl = useMemo(() => reportAcpl(report), [report]);
   const headers = useStore(store, (s) => s.headers);
   const ratings = useMemo(
-    () => reportGameRatings(report, { white: headers.white_elo, black: headers.black_elo }),
-    [report, headers.white_elo, headers.black_elo],
+    () =>
+      reportGameRatings(
+        report,
+        { white: headers.white_elo, black: headers.black_elo },
+        { site: headers.site, timeControl: headers.time_control },
+      ),
+    [report, headers.white_elo, headers.black_elo, headers.site, headers.time_control],
   );
 
   const jumpTo = (classification: Classification, color: "white" | "black") => {
