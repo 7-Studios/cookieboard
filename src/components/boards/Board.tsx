@@ -668,6 +668,7 @@ function Board({
                 orientation={orientation}
                 nodeKey={`${currentNode.halfMoves}|${currentNode.fen}`}
                 onPlayingChange={setBadgeAnimating}
+                boardRef={boardRef}
               />
             </Box>
           </Group>
