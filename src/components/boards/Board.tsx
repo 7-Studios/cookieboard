@@ -627,6 +627,11 @@ function Board({
                   visible: true,
                   defaultSnapToValidMove: snapArrows,
                   autoShapes: shapes,
+                  // The node keeps the user's shapes (setShapes toggles the one just drawn).
+                  // Clear chessground's own list so each onChange carries only that shape:
+                  // otherwise a shape drawn on another position came first and the new
+                  // arrow was lost.
+                  shapes: [],
                   brushes: {
                     ...DRAWING_BRUSHES,
                     variation: {
