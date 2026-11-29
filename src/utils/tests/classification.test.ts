@@ -82,8 +82,8 @@ describe("classifyMove thresholds", () => {
         expect(classifyMove({ ...facts, isBest: true }, cfg)).toBe("best");
     });
 
-    test("forced and book win over everything", () => {
-        expect(classifyMove({ ...facts, legalMoves: 1, loss: 30 }, cfg)).toBe("forced");
+    test("the only legal move is best, book wins over everything", () => {
+        expect(classifyMove({ ...facts, legalMoves: 1, loss: 30 }, cfg)).toBe("best");
         expect(classifyMove({ ...facts, isBook: true, loss: 30 }, cfg)).toBe("book");
     });
 
@@ -171,7 +171,7 @@ describe("classifyGame", () => {
         expect(result.white.accuracy).toBeGreaterThan(result.black.accuracy);
     });
 
-    test("only legal move is forced", () => {
+    test("only legal move counts as best", () => {
         // Ka1 is checked by the a8 rook; a2 is on the file and b2 is covered by the d3 knight.
         const fen = "r6k/8/8/8/8/3n4/8/K7 w - - 0 1";
         const result = classifyGame({
@@ -179,7 +179,7 @@ describe("classifyGame", () => {
             moves: ["a1b1"],
             analysis: [pos([[cp(-900), "a1b1", "Kb1"]]), pos([[cp(-900), "a8a1", "Ra1+"]])],
         });
-        expect(result.moves[0].classification).toBe("forced");
+        expect(result.moves[0].classification).toBe("best");
     });
 });
 

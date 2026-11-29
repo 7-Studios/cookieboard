@@ -8,7 +8,6 @@ export const CLASSIFICATIONS = [
     "excellent",
     "good",
     "book",
-    "forced",
     "inaccuracy",
     "mistake",
     "miss",
@@ -53,6 +52,16 @@ export interface GameClassification {
     moves: ClassifiedMove[];
     white: PlayerSummary;
     black: PlayerSummary;
+}
+
+/**
+ * Reports saved before CookieBoard settled on chess.com's ten categories may
+ * contain "forced" (the only legal move); it counts as "best" now.
+ */
+export function normalizeClassification(c: string | null | undefined): Classification | null {
+    if (!c) return null;
+    if (c === "forced") return "best";
+    return (CLASSIFICATIONS as readonly string[]).includes(c) ? (c as Classification) : null;
 }
 
 export function emptyCounts(): ClassificationCounts {

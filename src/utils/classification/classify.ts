@@ -86,7 +86,8 @@ interface MoveFacts {
 
 /** Pure decision table. Exported for unit tests. */
 export function classifyMove(f: MoveFacts, cfg: ClassificationConfig): Classification {
-    if (f.legalMoves === 1) return "forced";
+    // The only legal move is the engine move (chess.com's ten categories have no "forced").
+    if (f.legalMoves === 1) return "best";
     if (f.isBook) return "book";
 
     if (
