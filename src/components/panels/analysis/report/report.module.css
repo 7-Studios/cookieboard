@@ -56,6 +56,7 @@
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
   box-shadow: var(--cb-shadow-sm);
+  border: 1px solid transparent;
 }
 
 .accuracyBoxWhite {
@@ -66,7 +67,7 @@
 .accuracyBoxBlack {
   background-color: var(--cb-bg);
   color: var(--cb-text);
-  border: 1px solid var(--cb-divider);
+  border-color: var(--cb-divider);
 }
 
 .accuracyLabel {
