@@ -9,6 +9,7 @@ import { TreeStateContext } from "@/components/common/TreeStateContext";
 import { ClassificationIcon } from "@/components/icons/classification/ClassificationIcon";
 import { CLASSIFICATION_COLORS } from "@/components/icons/classification/glyphs";
 import { averageCentipawnLoss } from "@/utils/classification/acpl";
+import { estimateGameRating } from "@/utils/classification/gameRating";
 import { type Classification, CLASSIFICATIONS } from "@/utils/classification/types";
 import { formatGoMode, type GameReport } from "@/utils/reports/format";
 import classes from "./report.module.css";
@@ -121,7 +122,7 @@ export function ClassificationTable({
               <td className={classes.countCell}>{count(c, "white", w)}</td>
               <td>
                 <span className={classes.labelCell}>
-                  <ClassificationIcon classification={c} size={24} />
+                  <ClassificationIcon classification={c} size={20} />
                   <span style={{ color: CLASSIFICATION_COLORS[c] }}>
                     {t(`Classification.${c}`)}
                   </span>
@@ -136,12 +137,56 @@ export function ClassificationTable({
   );
 }
 
+/** Estimated rating of each side's play in this game (see utils/classification/gameRating). */
+export function GameRatingRow({ white, black }: { white: number | null; black: number | null }) {
+  const { t } = useTranslation();
+  return (
+    <div className={classes.ratingRow}>
+      {(
+        [
+          ["white", white],
+          ["black", black],
+        ] as const
+      ).map(([color, value], i) => (
+        <div
+          key={color}
+          className={cx(
+            classes.ratingBox,
+            color === "white" ? classes.accuracyBoxWhite : classes.accuracyBoxBlack,
+          )}
+          style={{ order: i === 0 ? 0 : 2 }}
+        >
+          {value ?? "—"}
+        </div>
+      ))}
+      <Tooltip label={t("Report.GameRatingHint")} withArrow multiline w={240}>
+        <Text size="sm" fw={700} className={classes.ratingLabel} style={{ order: 1 }}>
+          {t("Report.GameRating")}
+        </Text>
+      </Tooltip>
+    </div>
+  );
+}
+
 /** chess.com-style report summary: accuracies and a count per classification. */
 export function ReportSummary({ report, onClose }: { report: GameReport; onClose: () => void }) {
   const { t } = useTranslation();
   const store = useContext(TreeStateContext)!;
   const goToMove = useStore(store, (s) => s.goToMove);
   const acpl = useMemo(() => reportAcpl(report), [report]);
+  const headers = useStore(store, (s) => s.headers);
+  const ratings = useMemo(() => {
+    const rating = (color: "white" | "black", elo: number | null | undefined) =>
+      estimateGameRating({
+        accuracy: report.summary[color].accuracy,
+        moves: report.classified.filter((m) => m.color === color && m.accuracy !== null).length,
+        rating: elo,
+      });
+    return {
+      white: rating("white", headers.white_elo),
+      black: rating("black", headers.black_elo),
+    };
+  }, [report, headers.white_elo, headers.black_elo]);
 
   const jumpTo = (classification: Classification, color: "white" | "black") => {
     const move = report.classified.find(
@@ -182,6 +227,8 @@ export function ReportSummary({ report, onClose }: { report: GameReport; onClose
           black={report.summary.black.counts}
           onJump={jumpTo}
         />
+
+        <GameRatingRow white={ratings.white} black={ratings.black} />
       </Stack>
     </Paper>
   );
