@@ -7,6 +7,8 @@ import {
   IconEdit,
   IconEditOff,
   IconEraser,
+  IconStar,
+  IconStarFilled,
   IconSwitchVertical,
   IconTarget,
   IconZoomCheck,
@@ -29,8 +31,30 @@ import {
   tabsAtom,
 } from "@/state/atoms";
 import { keyMapAtom } from "@/state/keybinds";
+import { useFavorites } from "@/utils/accounts/favorites";
 import { getPGN } from "@/utils/chess";
 import { createTab } from "@/utils/tabs";
+
+/** Star toggle for a game opened from a database (account or not). */
+function FavoriteButton({ database }: { database: string }) {
+  const { t } = useTranslation();
+  const store = useContext(TreeStateContext)!;
+  const headers = useStore(store, (s) => s.headers);
+  const { isFavorite, toggle } = useFavorites(database);
+  const fav = isFavorite(headers);
+  const label = t(fav ? "Databases.Favorites.Remove" : "Databases.Favorites.Add");
+  return (
+    <Tooltip position="right" label={label}>
+      <ActionIcon
+        onClick={() => void toggle(headers)}
+        color={fav ? "yellow" : undefined}
+        aria-label={label}
+      >
+        {fav ? <IconStarFilled size="1.2rem" /> : <IconStar size="1.2rem" />}
+      </ActionIcon>
+    </Tooltip>
+  );
+}
 
 interface BoardControlsProps {
   editingMode: boolean;
@@ -160,6 +184,9 @@ function BoardControls({
           <IconCamera size="1.2rem" />
         </ActionIcon>
       </Tooltip>
+      {currentTab?.gameOrigin.kind === "database" && (
+        <FavoriteButton database={currentTab.gameOrigin.database} />
+      )}
       {canTakeBack && onTakeBack && (
         <Tooltip label="Take Back" position="right">
           <ActionIcon onClick={() => onTakeBack()}>
