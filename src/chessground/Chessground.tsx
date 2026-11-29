@@ -5,6 +5,7 @@ import { Box } from "@mantine/core";
 import { useAtomValue } from "jotai";
 import { type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { boardImageAtom, is3dAtom, moveMethodAtom, pieceAnimationAtom } from "@/state/atoms";
+import { playSoundEvent } from "@/utils/sound";
 import { syncBoardBounds } from "./syncBoardBounds";
 
 const BOARD_COORDINATE_COLORS: Record<string, { white: string; black: string }> = {
@@ -77,6 +78,18 @@ export function boardCursor(
   return movable || premovable ? "grab" : "";
 }
 
+/** True when a drag of one's own piece is dropped on a square it cannot legally reach. */
+export function isIllegalDrop(api: Api, e: Pick<PointerEvent, "clientX" | "clientY">): boolean {
+  const s = api.state;
+  const cur = s.draggable.current;
+  if (!cur?.started || s.viewOnly || s.movable.free || cur.newPiece) return false;
+  const piece = s.pieces.get(cur.orig);
+  if (!piece || piece.color !== s.turnColor) return false; // premoves are handled by chessground
+  if (s.movable.color !== "both" && s.movable.color !== piece.color) return false;
+  const dest = api.getKeyAtDomPos([e.clientX, e.clientY]);
+  if (!dest || dest === cur.orig) return false;
+  return !s.movable.dests?.get(cur.orig)?.includes(dest);
+}
 export interface ChessgroundRef {
   playPremove: () => boolean;
   cancelPremove: () => void;
@@ -95,6 +108,18 @@ export function Chessground({ ref, ...props }: ChessgroundProps) {
   const moveMethod = useAtomValue(moveMethodAtom);
   const is3d = useAtomValue(is3dAtom);
   const animationSpeed = useAtomValue(pieceAnimationAtom);
+
+  // chess.com plays a cue when a premove is queued.
+  const premovable: Config["premovable"] = {
+    ...props.premovable,
+    events: {
+      ...props.premovable?.events,
+      set: (orig, dest, metadata) => {
+        playSoundEvent("premove", { exact: true, force: true });
+        props.premovable?.events?.set?.(orig, dest, metadata);
+      },
+    },
+  };
 
   useImperativeHandle(
     ref,
@@ -122,12 +147,17 @@ export function Chessground({ ref, ...props }: ChessgroundProps) {
     };
     el.addEventListener("pointermove", update);
     el.addEventListener("pointerdown", update);
-    el.addEventListener("pointerup", update);
+    const drop = (e: PointerEvent) => {
+      // Runs before chessground's mouseup handler, while the drag is still in its state.
+      if (isIllegalDrop(api, e)) playSoundEvent("illegal", { exact: true, force: true });
+      update(e);
+    };
+    el.addEventListener("pointerup", drop);
     el.addEventListener("pointerleave", reset);
     return () => {
       el.removeEventListener("pointermove", update);
       el.removeEventListener("pointerdown", update);
-      el.removeEventListener("pointerup", update);
+      el.removeEventListener("pointerup", drop);
       el.removeEventListener("pointerleave", reset);
     };
   }, [api]);
@@ -137,6 +167,7 @@ export function Chessground({ ref, ...props }: ChessgroundProps) {
     if (api) {
       api.set({
         ...props,
+        premovable,
         events: {
           ...props.events,
           change: () => {
@@ -149,6 +180,7 @@ export function Chessground({ ref, ...props }: ChessgroundProps) {
     } else {
       const chessgroundApi = NativeChessground(boardRef.current, {
         ...props,
+        premovable,
         addDimensionsCssVarsTo: boardRef.current,
         events: {
           ...props.events,
@@ -176,6 +208,7 @@ export function Chessground({ ref, ...props }: ChessgroundProps) {
   useEffect(() => {
     api?.set({
       ...props,
+      premovable,
       events: {
         ...props.events,
         change: () => {

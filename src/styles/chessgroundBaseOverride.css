@@ -220,8 +220,12 @@ piece.fading {
   transform: translateY(39%);
 }
 
+/*
+ * CookieBoard: upstream hid this plane; the right-click square highlights from
+ * src/chessground/arrows.ts are its only users and must sit under the pieces.
+ */
 .cg-custom-below {
-  display: none;
+  display: block;
 }
 
 /* 3D Mode Overrides - from lila's _board-3d.scss */
