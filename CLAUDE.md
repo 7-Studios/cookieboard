@@ -27,6 +27,10 @@ pnpm test           # vitest
 pnpm build          # tauri build --no-bundle
 ```
 
+`cargo check`/`cargo test` in `src-tauri` need `aixchess.duckdb_extension` (`pnpm prepare:aix-extension`) and a built `dist/` (`pnpm build-vite`) first; `tauri dev`/`build` do both. The first release build takes ~11 min on Windows (DuckDB C++). On Windows, `oxfmt --check` flags every file when `core.autocrlf=true` (CRLF); that is not a real format issue.
+
+To inspect the real app, launch the exe with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222` and connect with Playwright `chromium.connectOverCDP("http://127.0.0.1:9222")`.
+
 In the browser (`start-vite`) the app needs a mocked `window.__TAURI_INTERNALS__` to render; that is expected.
 
 ## Layout map
