@@ -64,7 +64,7 @@ export function BoardTab({
           className={cx(classes.tab, { [classes.selected]: selected })}
           variant="default"
           fw="normal"
-          radius={0}
+          radius="xl"
           leftSection={<TabIcon tab={tab} tabType={tabType} />}
           rightSection={
             <ActionIcon

@@ -8,48 +8,32 @@
 .tabsHeader {
   margin-bottom: 0.5rem;
   flex-shrink: 0;
+  background-color: var(--cb-bg);
+  border-bottom: 1px solid var(--cb-divider);
 }
 
-[data-mantine-color-scheme="light"] .tabsHeader {
-  background-color: var(--mantine-color-gray-1);
-}
-
-[data-mantine-color-scheme="dark"] .tabsHeader {
-  background-color: var(--mantine-color-dark-7);
+.tabsRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
 }
 
 .newTab {
-  height: 2.2rem;
-  width: 2.2rem;
-  padding: 0.5em;
+  height: 2rem;
+  width: 2rem;
+  min-width: 2rem;
+  padding: 0.4em;
+  border: 1px solid var(--cb-divider);
+  background-color: var(--cb-surface);
+  color: var(--cb-text-secondary);
 }
 
-[data-mantine-color-scheme="light"] .newTab {
-  border: 1px solid var(--mantine-color-gray-3);
-  background-color: var(--mantine-color-gray-1);
-}
-
-[data-mantine-color-scheme="dark"] .newTab {
-  border: 1px solid var(--mantine-color-dark-4);
-  background-color: var(--mantine-color-dark-7);
-}
-
-[data-mantine-color-scheme="light"] .newTab:hover {
-  background-color: var(--mantine-color-gray-2);
-}
-
-[data-mantine-color-scheme="dark"] .newTab:hover {
-  background-color: var(--mantine-color-dark-6);
+.newTab:hover {
+  background-color: var(--cb-surface-high);
+  color: var(--cb-caramel);
 }
 
 .tabsFiller {
   flex-grow: 1;
-}
-
-[data-mantine-color-scheme="light"] .tabsFiller {
-  border-bottom: 1px solid var(--mantine-color-gray-3);
-}
-
-[data-mantine-color-scheme="dark"] .tabsFiller {
-  border-bottom: 1px solid var(--mantine-color-dark-4);
 }

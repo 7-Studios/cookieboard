@@ -1,7 +1,7 @@
-import { Box, Button, Center, Group, Image, Menu, Text } from "@mantine/core";
-import { useColorScheme } from "@mantine/hooks";
+import { Box, Button, Center, Group, Menu, Text } from "@mantine/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { useEffect, useState } from "react";
+import { CookieBoardLogo } from "./CookieBoardLogo";
 import classes from "./TopBar.module.css";
 
 const appWindow = getCurrentWebviewWindow();
@@ -78,7 +78,6 @@ type MenuGroup = {
 };
 
 function TopBar({ menuActions }: { menuActions: MenuGroup[] }) {
-  const colorScheme = useColorScheme();
   const [isMaximized, setIsMaximized] = useState(false);
 
   useEffect(() => {
@@ -99,12 +98,12 @@ function TopBar({ menuActions }: { menuActions: MenuGroup[] }) {
   }, []);
 
   return (
-    <Group>
+    <Group className={classes.bar} gap={0}>
       <Box style={{ flexGrow: 1 }}>
         <Group data-tauri-drag-region gap="xs" px="sm">
-          <Box h="1.25rem" w="1.25rem">
-            <Image src="/logo.png" fit="fill" />
-          </Box>
+          <Center h="1.4rem" w="1.4rem">
+            <CookieBoardLogo size={20} />
+          </Center>
           <Group gap={0}>
             {menuActions.map((action) => (
               <Menu
@@ -127,8 +126,10 @@ function TopBar({ menuActions }: { menuActions: MenuGroup[] }) {
                     }}
                     fz="0.8rem"
                     variant="subtle"
-                    color={colorScheme === "dark" ? "gray" : "dark"}
-                    size="compact-xs"
+                    color="gray"
+                    radius="xs"
+                    size="compact-sm"
+                    className={classes.menuButton}
                   >
                     {action.label}
                   </Button>
@@ -162,18 +163,18 @@ function TopBar({ menuActions }: { menuActions: MenuGroup[] }) {
       </Box>
       <Box>
         <Group gap={0} data-tauri-drag-region>
-          <Center h="2.25rem" w={45} onClick={() => appWindow.minimize()} className={classes.icon}>
+          <Center h="2.5rem" w={46} onClick={() => appWindow.minimize()} className={classes.icon}>
             <IconMinimize />
           </Center>
           <Center
-            h="2.25rem"
-            w={45}
+            h="2.5rem"
+            w={46}
             onClick={() => appWindow.toggleMaximize()}
             className={classes.icon}
           >
             {isMaximized ? <IconMaximize /> : <IconSquare />}
           </Center>
-          <Center h="2.25rem" w={45} onClick={() => appWindow.close()} className={classes.close}>
+          <Center h="2.5rem" w={46} onClick={() => appWindow.close()} className={classes.close}>
             <IconX />
           </Center>
         </Group>
