@@ -26,6 +26,7 @@ import {
   nativeBarAtom,
   showSidebarAtom,
   showTabBarAtom,
+  sidebarCollapsedAtom,
   tabsAtom,
 } from "@/state/atoms";
 import { keyMapAtom } from "@/state/keybinds";
@@ -158,6 +159,7 @@ function RootLayout() {
   }, []);
 
   const [showSidebar, setShowSidebar] = useAtom(showSidebarAtom);
+  const sidebarCollapsed = useAtomValue(sidebarCollapsedAtom);
   const toggleSidebar = useCallback(() => {
     setShowSidebar((prev) => !prev);
   }, [setShowSidebar]);
@@ -409,7 +411,7 @@ function RootLayout() {
   return (
     <AppShell
       navbar={{
-        width: "3rem",
+        width: sidebarCollapsed ? "var(--cb-sidebar-collapsed-width)" : "var(--cb-sidebar-width)",
         breakpoint: 0,
         collapsed: {
           desktop: !showSidebar,
@@ -421,7 +423,7 @@ function RootLayout() {
         (import.meta.env.VITE_PLATFORM !== "win32" && import.meta.env.VITE_PLATFORM !== "linux")
           ? undefined
           : {
-              height: "2.25rem",
+              height: "2.5rem",
             }
       }
       styles={{
@@ -435,12 +437,12 @@ function RootLayout() {
       {!isNative &&
         (import.meta.env.VITE_PLATFORM === "win32" ||
           import.meta.env.VITE_PLATFORM === "linux") && (
-          <AppShell.Header>
+          <AppShell.Header withBorder={false}>
             <TopBar menuActions={menuActions} />
           </AppShell.Header>
         )}
       {showSidebar && (
-        <AppShell.Navbar>
+        <AppShell.Navbar withBorder={false} style={{ borderRight: "1px solid var(--cb-divider)" }}>
           <SideBar />
         </AppShell.Navbar>
       )}

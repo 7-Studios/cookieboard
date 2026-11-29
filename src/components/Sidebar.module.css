@@ -1,37 +1,112 @@
-.link {
-  width: 3rem;
-  height: 3rem;
+.root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: var(--cb-space-3) var(--cb-space-2);
+  background-color: var(--cb-bg-elevated);
+  font-family: var(--cb-font);
+}
+
+.brand {
   display: flex;
   align-items: center;
-  border-left: 3px solid transparent;
-  border-right: 3px solid transparent;
+  gap: 10px;
+  padding: 6px 8px 18px;
+  color: var(--cb-text);
+  text-decoration: none;
+}
+
+.collapsed .brand {
   justify-content: center;
+  padding: 6px 0 18px;
 }
 
-[data-mantine-color-scheme="light"] .link {
-  color: var(--mantine-color-gray-7);
+.brandName {
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
 }
 
-[data-mantine-color-scheme="dark"] .link {
-  color: var(--mantine-color-dark-0);
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
-[data-mantine-color-scheme="light"] .link:hover {
-  color: var(--mantine-color-dark-5);
+.footer {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: var(--cb-space-2);
+  border-top: 1px solid var(--cb-divider);
 }
 
-[data-mantine-color-scheme="dark"] .link:hover {
-  color: var(--mantine-color-gray-0);
+.link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  border-radius: var(--cb-radius-xs);
+  color: var(--cb-text-secondary);
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.collapsed .link {
+  justify-content: center;
+  padding: 0;
+}
+
+.link:hover {
+  background-color: var(--cb-surface);
+  color: var(--cb-text);
+}
+
+.icon {
+  flex-shrink: 0;
+}
+
+.label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nested {
+  min-height: 34px;
+  padding-left: 22px;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.activeGroup {
+  color: var(--cb-text);
 }
 
 .active {
-  border-left-color: var(--mantine-primary-color-filled);
+  background-color: var(--cb-surface-high);
+  color: var(--cb-text);
 }
 
-[data-mantine-color-scheme="light"] .active {
-  color: var(--mantine-color-dark-5);
+.active .icon {
+  color: var(--cb-caramel);
 }
 
-[data-mantine-color-scheme="dark"] .active {
-  color: var(--mantine-color-white);
+.active::before {
+  content: "";
+  position: absolute;
+  left: -8px;
+  top: 8px;
+  bottom: 8px;
+  width: 4px;
+  border-radius: 0 4px 4px 0;
+  background-color: var(--cb-caramel);
 }
