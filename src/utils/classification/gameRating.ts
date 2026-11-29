@@ -1,20 +1,19 @@
 /**
  * Estimated "Game Rating": the rating a player's moves in this one game looked
- * like, in the spirit of chess.com's Game Review. chess.com's formula is not
- * public, so this is a conservative heuristic:
+ * like, in the spirit of chess.com's Game Review (whose formula is not public):
  *
- * 1. EXPECTED_ACCURACY gives the typical Lichess-style accuracy at each rating.
- *    That accuracy runs high even at club level (≈78% around 600), so mapping
- *    accuracy straight to rating overshot (81.6% at 608 came out ≈ 1440).
+ * 1. EXPECTED_ACCURACY gives the typical game accuracy (see gameAccuracy) at each
+ *    rating.
  * 2. With the player's rating from the PGN, the estimate starts there and moves by
- *    POINTS_PER_ACCURACY for every accuracy point above or below what that rating
- *    usually plays, capped at ±MAX_SWING and shrunk in short games.
+ *    POINTS_PER_ACCURACY for every accuracy point above or below that, capped at
+ *    ±MAX_SWING. Short games are not damped: chess.com moved a 9-move game by -412.
  * 3. Without a rating, the accuracy is read back through the same table.
  * 4. The result is clamped to [MIN_RATING, MAX_RATING] and rounded to 10.
  *
- * Calibrated on a game chess.com rated: luk7otemido (588, 96.3%) got 1300 and
- * aichessalt (503, 86.6%) got 800, i.e. roughly 28-37 rating points per accuracy
- * point and swings well beyond 400 in one game.
+ * Fitted (least squares) on two games chess.com rated, 4 players:
+ * luk7otemido 588 -> 1300, aichessalt 503 -> 800 (50 moves),
+ * luk7otemido 889 -> 1000, yoyo9761321 712 -> 300 (9 moves).
+ * Typical accuracy came out flat around 73% for 500-900; RMS error about 125.
  */
 
 export const MIN_RATING = 100;
@@ -22,23 +21,21 @@ export const MAX_RATING = 3200;
 
 /** [rating, typical accuracy] anchors; increasing in both columns. */
 export const EXPECTED_ACCURACY: readonly (readonly [number, number])[] = [
-    [100, 70],
-    [400, 75.5],
-    [800, 79],
-    [1200, 82],
-    [1600, 85],
-    [2000, 88],
-    [2400, 91],
-    [2800, 94],
-    [3200, 96.5],
+    [100, 69],
+    [400, 72],
+    [800, 74],
+    [1200, 77],
+    [1600, 80],
+    [2000, 84],
+    [2400, 88],
+    [2800, 92],
+    [3200, 95],
 ];
 
 /** Rating points per accuracy point away from the expected accuracy. */
-export const POINTS_PER_ACCURACY = 33;
+export const POINTS_PER_ACCURACY = 26;
 /** Largest move away from the PGN rating that one game can justify. */
 export const MAX_SWING = 800;
-/** Games shorter than this (moves by the player) move the estimate less. */
-const FULL_GAME_MOVES = 25;
 /** Below this many moves there is too little to estimate from. */
 export const MIN_MOVES = 5;
 
@@ -81,9 +78,7 @@ export function estimateGameRating(params: {
     if (params.moves < MIN_MOVES) return null;
     let estimate: number;
     if (params.rating && params.rating > 0) {
-        const length = clamp(params.moves / FULL_GAME_MOVES, 0, 1);
-        const swing =
-            (params.accuracy - expectedAccuracy(params.rating)) * POINTS_PER_ACCURACY * length;
+        const swing = (params.accuracy - expectedAccuracy(params.rating)) * POINTS_PER_ACCURACY;
         estimate = params.rating + clamp(swing, -MAX_SWING, MAX_SWING);
     } else {
         estimate = ratingFromAccuracy(params.accuracy);
