@@ -12,6 +12,7 @@ import { getPGN } from "@/utils/chess";
 import { parseSanOrUci, positionFromFen } from "@/utils/chessops";
 import { isPrefix } from "@/utils/misc";
 import { getAnnotation } from "@/utils/score";
+import { findClassifiedMove } from "@/utils/classification/lookup";
 import { playMoveSound } from "@/utils/sound";
 import {
     createNode,
@@ -143,9 +144,14 @@ export const createTreeStore = (id?: string, initialTree?: TreeState) => {
 
                 const node = getNodeAtPath(state.root, state.position);
                 if (!node || !node.children[childIndex]?.move) return state;
-                const san = node.children[childIndex].san;
+                const child = node.children[childIndex];
+                const san = child.san;
                 if (!san) return state;
-                playMoveSound(san);
+                // A Brilliant move gets its own cue (played with its badge animation).
+                const brilliant =
+                    findClassifiedMove(state.report.active, child.halfMoves, child.fen)
+                        ?.classification === "brilliant";
+                if (!brilliant) playMoveSound(san);
                 return {
                     ...state,
                     position: [...state.position, childIndex],

@@ -25,6 +25,8 @@ export const SOUND_EVENTS = [
     "premove",
     "notify",
     "low-time",
+    /** Arriving at a move the report classified as Brilliant. */
+    "brilliant",
 ] as const;
 export type SoundEvent = (typeof SOUND_EVENTS)[number];
 
