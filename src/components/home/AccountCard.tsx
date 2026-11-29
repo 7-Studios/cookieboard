@@ -14,7 +14,7 @@ import {
   IconArrowRight,
   IconArrowUpRight,
   IconCircleCheckFilled,
-  IconDownload,
+  IconCloudDownload,
   type IconProps,
   IconRefresh,
   IconTrash,
@@ -32,6 +32,9 @@ import { downloadChessCom } from "@/utils/chess.com/api";
 import { getDatabases, query_games } from "@/utils/db";
 import { capitalize } from "@/utils/format";
 import { downloadLichess } from "@/utils/lichess/api";
+import { applyAccountRetention } from "@/utils/accounts/sync";
+import { KEEP_RECENT } from "@/utils/accounts/retention";
+import { notifications } from "@mantine/notifications";
 import { unwrap } from "@/utils/unwrap";
 import LichessLogo from "./LichessLogo";
 
@@ -203,7 +206,7 @@ export function AccountCard({
                 <IconRefresh size="1rem" />
               </ActionIcon>
             </Tooltip>
-            <Tooltip label={t("Home.Accounts.DownloadGames")}>
+            <Tooltip label={t("Home.Accounts.SyncGames")} multiline w={260}>
               <ActionIcon
                 variant="subtle"
                 color="gray"
@@ -216,7 +219,7 @@ export function AccountCard({
                     await downloadLichess(
                       title,
                       lastGameDate,
-                      total - downloadedGames,
+                      lastGameDate ? total - downloadedGames : Math.min(total, KEEP_RECENT),
                       setProgress,
                       token,
                     );
@@ -228,6 +231,17 @@ export function AccountCard({
                     await convert(p, lastGameDate);
                     const dbPath = p.replace(".pgn", ".duckdb");
                     await commands.deleteEmptyGames(dbPath);
+                    // Keep the most recent games and the favorites (see utils/accounts).
+                    const result = await applyAccountRetention(dbPath);
+                    if (result.removed > 0) {
+                      notifications.show({
+                        title: t("Home.Accounts.SyncDone"),
+                        message: t("Home.Accounts.SyncPruned", {
+                          kept: result.kept,
+                          removed: result.removed,
+                        }),
+                      });
+                    }
                   } catch (e) {
                     console.error(e);
                   } finally {
@@ -244,7 +258,7 @@ export function AccountCard({
                   setLoading(false);
                 }}
               >
-                <IconDownload size="1rem" />
+                <IconCloudDownload size="1rem" />
               </ActionIcon>
             </Tooltip>
             <Tooltip label={t("Home.Accounts.RemoveAccount")}>

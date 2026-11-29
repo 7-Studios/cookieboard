@@ -26,6 +26,7 @@ import {
 } from "@/utils/lichess/explorer";
 import { countMainPly } from "@/utils/treeReducer";
 import { getDatabasesDir } from "../directories";
+import { KEEP_RECENT } from "@/utils/accounts/retention";
 
 const baseURL = "https://lichess.org/api";
 const explorerURL = "https://explorer.lichess.org";
@@ -385,9 +386,13 @@ export async function downloadLichess(
   setProgress: (progress: number) => void,
   token?: string,
 ) {
-  let url = `${baseURL}/games/user/${player}?perfType=ultraBullet,bullet,blitz,rapid,classical,correspondence&rated=true&sort=dateAsc`;
+  let url = `${baseURL}/games/user/${player}?perfType=ultraBullet,bullet,blitz,rapid,classical,correspondence&rated=true`;
   if (timestamp) {
-    url += `&since=${timestamp}`;
+    // Later syncs: everything since the last stored game.
+    url += `&sort=dateAsc&since=${timestamp}`;
+  } else {
+    // First sync: only the most recent games (the account keeps KEEP_RECENT).
+    url += `&max=${KEEP_RECENT}`;
   }
   const path = await resolve(await getDatabasesDir(), `${player}_lichess.pgn`);
 
