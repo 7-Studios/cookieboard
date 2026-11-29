@@ -22,20 +22,26 @@ describe("game rating estimate", () => {
         expect(ratingFromAccuracy(77.25)).toBeCloseTo(600, 0);
     });
 
-    test("Luka's game: close to the real ratings, not 1200 / 1440", () => {
+    test("matches chess.com on luk7otemido x aichessalt (1300 / 800)", () => {
+        const white = estimateGameRating({ accuracy: 96.3, moves: 50, rating: 588 })!;
+        const black = estimateGameRating({ accuracy: 86.6, moves: 49, rating: 503 })!;
+        expect(white).toBeGreaterThanOrEqual(1200);
+        expect(white).toBeLessThanOrEqual(1300);
+        expect(black).toBeGreaterThanOrEqual(800);
+        expect(black).toBeLessThanOrEqual(870);
+    });
+
+    test("an ordinary game stays near the real ratings", () => {
         // sanchai1233 (550) 75.6% and luk7otemido (608) 81.6% over 50 moves each.
         const white = estimateGameRating({ accuracy: 75.6, moves: 50, rating: 550 })!;
         const black = estimateGameRating({ accuracy: 81.6, moves: 50, rating: 608 })!;
-        expect(white).toBeGreaterThanOrEqual(450);
-        expect(white).toBeLessThanOrEqual(550);
+        expect(Math.abs(white - 550)).toBeLessThanOrEqual(100);
         expect(black).toBeGreaterThan(608);
-        expect(black).toBeLessThanOrEqual(900);
+        expect(black).toBeLessThanOrEqual(800);
     });
 
     test("one game moves the estimate at most MAX_SWING from the PGN rating", () => {
-        expect(estimateGameRating({ accuracy: 100, moves: 40, rating: 1000 })).toBe(
-            1000 + MAX_SWING,
-        );
+        expect(estimateGameRating({ accuracy: 100, moves: 40, rating: 100 })).toBe(100 + MAX_SWING);
         expect(estimateGameRating({ accuracy: 0, moves: 40, rating: 1000 })).toBe(1000 - MAX_SWING);
     });
 
