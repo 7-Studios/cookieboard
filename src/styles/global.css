@@ -129,19 +129,12 @@ cg-container svg.cg-custom-svgs svg {
 
 /*
  * CookieBoard arrows: finished shapes are redrawn as chess.com-style custom SVGs
- * (src/chessground/arrows.ts). Hide chessground's native copies, but keep the
- * arrow being drawn ("current" in its hash) visible while dragging.
+ * (src/chessground/arrows.ts). chessground's own shape layers then only hold the
+ * arrow or circle being drawn with the right button; like chess.com, nothing shows
+ * while dragging and the arrow appears in its final form on release.
  */
-cg-container svg.cg-shapes g g:not([cgHash*="true"]),
-cg-container svg.cg-shapes-below g g:not([cgHash*="true"]) {
-  display: none;
-}
-/*
- * No circle while a right-click is held on a square: the finished shape is the
- * square highlight. Native circles are only ever the one being drawn.
- */
-cg-container svg.cg-shapes circle,
-cg-container svg.cg-shapes-below circle {
+cg-container svg.cg-shapes,
+cg-container svg.cg-shapes-below {
   display: none;
 }
 
@@ -191,5 +184,5 @@ cg-container svg.cg-shapes-below circle {
 }
 /* A rejected drop glides back to its square (class set by Chessground.tsx). */
 .cg-wrap piece.cb-snapback {
-  transition: transform 0.13s ease-out;
+  transition: transform 0.08s ease-out;
 }
