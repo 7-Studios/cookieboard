@@ -31,6 +31,7 @@ const MIME: Record<string, string> = {
     svg: "image/svg+xml",
     png: "image/png",
     mp3: "audio/mpeg",
+    webm: "audio/webm",
     ogg: "audio/ogg",
     wav: "audio/wav",
 };
