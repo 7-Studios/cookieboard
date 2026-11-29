@@ -23,7 +23,7 @@
         "bundleMediaFramework": true
       }
     },
-    "publisher": "Francisco Salgueiro",
+    "publisher": "7 Cookies Studio",
     "shortDescription": "Ultimate Chess Toolkit",
     "longDescription": "",
     "macOS": {
@@ -48,13 +48,13 @@
     "devUrl": "http://localhost:1420"
   },
   "productName": "CookieBoard",
-  "mainBinaryName": "en-croissant",
+  "mainBinaryName": "cookieboard",
   "identifier": "com.sevencookies.cookieboard",
   "plugins": {
     "deep-link": {
       "desktop": {
         "schemes": [
-          "encroissant"
+          "cookieboard"
         ]
       }
     },

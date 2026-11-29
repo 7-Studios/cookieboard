@@ -55,7 +55,7 @@ function releaseUrl() {
 function buildHeaders() {
   const headers = {
     Accept: "application/vnd.github+json",
-    "User-Agent": "en-croissant-build",
+    "User-Agent": "cookieboard-build",
   };
 
   if (GITHUB_TOKEN) {
