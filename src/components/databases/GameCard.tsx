@@ -20,6 +20,25 @@ import { activeTabAtom, tabsAtom } from "@/state/atoms";
 import { createTab } from "@/utils/tabs";
 import GamePreview from "./GamePreview";
 import GameInfo from "../common/GameInfo";
+import { AccuracyTiles, GameRatingRow } from "../panels/analysis/report/ReportSummary";
+import { useGameReportStats } from "@/utils/reports/latest";
+
+/** Accuracy and Game Rating from the game's newest Stockfish report, if any. */
+function ReportStats({ game }: { game: NormalizedGame }) {
+  const stats = useGameReportStats(game);
+  if (!stats) return null;
+  return (
+    <Stack gap="xs" px="xs">
+      <AccuracyTiles
+        white={stats.white.accuracy}
+        black={stats.black.accuracy}
+        whiteName={game.white}
+        blackName={game.black}
+      />
+      <GameRatingRow white={stats.white.gameRating} black={stats.black.gameRating} />
+    </Stack>
+  );
+}
 
 function GameCard({
   game,
@@ -42,6 +61,7 @@ function GameCard({
       <ScrollArea h="100%">
         <Stack h="100%" gap="xs">
           <GameInfo key={game.id} headers={game} />
+          <ReportStats game={game} />
           <Group justify="space-between" gap="xs" px="xs" pb="xs">
             <Button
               variant="light"
