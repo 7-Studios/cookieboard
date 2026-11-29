@@ -184,7 +184,30 @@ export function parseReport(text: string): GameReport {
     ) {
         throw new Error("Invalid report file");
     }
-    return data as GameReport;
+    return normalizeReport(data as GameReport);
+}
+
+/** Maps categories from older reports ("forced") onto the current ten. */
+function normalizeReport(report: GameReport): GameReport {
+    const counts = (old: Record<string, number> | undefined) => {
+        const out = emptyCounts();
+        for (const [k, n] of Object.entries(old ?? {})) {
+            const c = normalizeClassification(k);
+            if (c) out[c] += n;
+        }
+        return out;
+    };
+    return {
+        ...report,
+        classified: report.classified.map((m) => ({
+            ...m,
+            classification: normalizeClassification(m.classification),
+        })),
+        summary: {
+            white: { ...report.summary.white, counts: counts(report.summary.white.counts) },
+            black: { ...report.summary.black, counts: counts(report.summary.black.counts) },
+        },
+    };
 }
 
 export function toListEntry(report: GameReport): ReportListEntry {
