@@ -13,7 +13,7 @@ import { AccuracyTiles } from "./ReportSummary";
 import classes from "./report.module.css";
 
 // Engine noise can show a small drop even for the engine's own move; hide it there.
-const NO_LOSS = new Set<Classification>(["brilliant", "great", "best", "book", "forced"]);
+const NO_LOSS = new Set<Classification>(["brilliant", "great", "best", "book"]);
 
 function ClassCell({ move }: { move: ClassifiedMove | undefined }) {
   const { t } = useTranslation();

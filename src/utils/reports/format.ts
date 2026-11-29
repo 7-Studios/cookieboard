@@ -1,6 +1,11 @@
 import type { BestMoves, GoMode } from "@/bindings";
 import { classifyGame, type PositionAnalysis } from "@/utils/classification/classify";
-import type { ClassifiedMove, PlayerSummary } from "@/utils/classification/types";
+import {
+    type ClassifiedMove,
+    emptyCounts,
+    normalizeClassification,
+    type PlayerSummary,
+} from "@/utils/classification/types";
 
 export const REPORT_FORMAT_VERSION = 1;
 
