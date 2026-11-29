@@ -16,7 +16,7 @@ import { notifications } from "@mantine/notifications";
 import { IconFolderOpen, IconRefresh } from "@tabler/icons-react";
 import { mutate } from "swr";
 import { USER_PIECE_PACKS_KEY, useUserPiecePacks } from "@/components/common/PieceSetStyle";
-import { BUNDLED_PIECE_PACKS, parsePiecePack } from "@/utils/packs/pieces";
+import { BUNDLED_PIECE_PACKS, defaultPieceSet, parsePiecePack } from "@/utils/packs/pieces";
 import { clearUserPackCache, openUserPackFolder } from "@/utils/packs/user";
 import { useAtom } from "jotai";
 import { useEffect } from "react";
@@ -148,7 +148,7 @@ export default function PiecesSelect() {
   useEffect(() => {
     if (pieceSet.startsWith("user:") && userPacks === undefined) return;
     if (!selected && pieceSet) {
-      setPieceSet((is3d ? pieceSets3d : pieceSets2d)[0].value);
+      setPieceSet(is3d ? pieceSets3d[0].value : defaultPieceSet());
     }
   }, [is3d, selected, pieceSet, setPieceSet, userPacks]);
 
