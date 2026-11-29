@@ -23,6 +23,7 @@ import { getTabFile } from "@/utils/tabs";
 import { type TreeNode, treeIterator } from "@/utils/treeReducer";
 import MoveCell from "./MoveCell";
 import { TreeStateContext } from "./TreeStateContext";
+import { findClassifiedMove } from "@/utils/classification/lookup";
 
 const transpositionCache = new WeakMap<TreeNode, Map<string, number[][]>>();
 
@@ -164,6 +165,10 @@ function CompleteMoveCell({
     (a, b) => equal(a, b),
   );
   const goToMove = useStore(store, (s) => s.goToMove);
+  const classification = useStore(
+    store,
+    (s) => findClassifiedMove(s.report.active, halfMoves, fen)?.classification ?? null,
+  );
 
   const moveNumber = Math.ceil(halfMoves / 2);
   const isWhite = halfMoves % 2 === 1;
@@ -179,6 +184,7 @@ function CompleteMoveCell({
       annotations={annotations}
       isStart={isStart}
       isCurrentVariation={isCurrentVariation}
+      classification={classification}
       onClick={() => goToMove(movePath)}
       onContextMenu={(e: React.MouseEvent) => {
         setMenuMounted(true);

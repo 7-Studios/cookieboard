@@ -22,6 +22,7 @@ import {
     type TreeState,
     treeIteratorMainLine,
 } from "@/utils/treeReducer";
+import type { GameReport } from "@/utils/reports/format";
 
 export interface TreeStoreState extends TreeState {
     currentNode: () => TreeNode;
@@ -81,6 +82,7 @@ export interface TreeStoreState extends TreeState {
     ) => void;
 
     setReportInProgress: (value: boolean) => void;
+    setActiveReport: (report: GameReport | null) => void;
 
     practicePath: number[] | null;
     setPracticePath: (path: number[] | null) => void;
@@ -492,6 +494,14 @@ export const createTreeStore = (id?: string, initialTree?: TreeState) => {
                     addAnalysis(state, analysis, options);
                 }),
             ),
+
+        setActiveReport: (report) => {
+            set(
+                produce((state: Draft<TreeStoreState>) => {
+                    state.report.active = report as Draft<GameReport> | null;
+                }),
+            );
+        },
 
         setReportInProgress: (value: boolean) => {
             set(

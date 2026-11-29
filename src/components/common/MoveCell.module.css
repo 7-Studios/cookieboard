@@ -52,3 +52,8 @@
 .rightAccessory {
   flex-shrink: 0;
 }
+
+.classification {
+  display: inline-flex;
+  margin-right: 5px;
+}

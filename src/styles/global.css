@@ -121,3 +121,8 @@ body {
 .mantine-ScrollArea-viewport {
   overscroll-behavior: none;
 }
+
+/* CookieBoard: classification marks may sit on the square's corner. */
+cg-container svg.cg-custom-svgs svg {
+  overflow: visible;
+}

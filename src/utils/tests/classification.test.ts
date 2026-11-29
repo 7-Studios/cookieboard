@@ -1,0 +1,175 @@
+import { describe, expect, test } from "vitest";
+import type { ScoreValue } from "@/bindings";
+import {
+    classifyGame,
+    classifyMove,
+    gameAccuracy,
+    moveAccuracy,
+    type PositionAnalysis,
+    winPercent,
+    winPercentFromCp,
+} from "@/utils/classification/classify";
+import { CLASSIFICATION_CONFIG } from "@/utils/classification/config";
+
+const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+const cfg = { ...CLASSIFICATION_CONFIG };
+
+const cp = (value: number): ScoreValue => ({ type: "cp", value });
+const mate = (value: number): ScoreValue => ({ type: "mate", value });
+
+function pos(
+    lines: [score: ScoreValue, uci: string, san: string][],
+    isSacrifice = false,
+): PositionAnalysis {
+    return {
+        best: lines.map(([value, uci, san]) => ({ score: { value }, uciMoves: [uci], sanMoves: [san] })),
+        novelty: false,
+        is_sacrifice: isSacrifice,
+    };
+}
+
+const facts = {
+    ply: 10,
+    legalMoves: 20,
+    isBook: false,
+    isBest: false,
+    isSacrifice: false,
+    winBefore: 50,
+    winAfter: 50,
+    loss: 0,
+    secondBestWin: null,
+    opponentPrevLoss: null,
+};
+
+describe("win percent", () => {
+    test("uses the Lichess curve", () => {
+        expect(winPercentFromCp(0)).toBeCloseTo(50);
+        expect(winPercentFromCp(100)).toBeCloseTo(59.1, 1);
+        expect(winPercentFromCp(-300)).toBeCloseTo(24.9, 1);
+    });
+
+    test("mate is 100/0 and flips for black", () => {
+        expect(winPercent(mate(3), "white")).toBe(100);
+        expect(winPercent(mate(3), "black")).toBe(0);
+        expect(winPercent(mate(-2), "black")).toBe(100);
+        expect(winPercent(cp(100), "black")).toBeCloseTo(100 - winPercentFromCp(100));
+    });
+
+    test("move accuracy is ~100 without loss and drops with loss", () => {
+        expect(moveAccuracy(60, 60)).toBe(100);
+        expect(moveAccuracy(60, 40)).toBeLessThan(45);
+        expect(moveAccuracy(40, 60)).toBe(100);
+    });
+});
+
+describe("classifyMove thresholds", () => {
+    test.each([
+        [1, "excellent"],
+        [3, "good"],
+        [7, "inaccuracy"],
+        [15, "mistake"],
+        [20, "blunder"],
+        [45, "blunder"],
+    ] as const)("loss %d is %s", (loss, expected) => {
+        expect(classifyMove({ ...facts, loss, winAfter: 50 - loss }, cfg)).toBe(expected);
+    });
+
+    test("engine's first choice is best", () => {
+        expect(classifyMove({ ...facts, isBest: true }, cfg)).toBe("best");
+    });
+
+    test("forced and book win over everything", () => {
+        expect(classifyMove({ ...facts, legalMoves: 1, loss: 30 }, cfg)).toBe("forced");
+        expect(classifyMove({ ...facts, isBook: true, loss: 30 }, cfg)).toBe("book");
+    });
+
+    test("brilliant needs a sound sacrifice in a non-trivial position", () => {
+        const sac = { ...facts, isSacrifice: true, isBest: true, winBefore: 60, winAfter: 60 };
+        expect(classifyMove(sac, cfg)).toBe("brilliant");
+        expect(classifyMove({ ...sac, winBefore: 99, winAfter: 99 }, cfg)).toBe("best");
+        expect(classifyMove({ ...sac, winBefore: 40, winAfter: 40 }, cfg)).toBe("best");
+        expect(classifyMove({ ...sac, isBest: false, loss: 3, winAfter: 57 }, cfg)).toBe("good");
+    });
+
+    test("great is the only good move and changes the expected result", () => {
+        const only = { ...facts, isBest: true, winBefore: 75, winAfter: 75, secondBestWin: 45 };
+        expect(classifyMove(only, cfg)).toBe("great");
+        // Second best also wins: same outcome bucket, so just best.
+        expect(classifyMove({ ...only, secondBestWin: 72 }, cfg)).toBe("best");
+        // Small gap.
+        expect(classifyMove({ ...only, secondBestWin: 68 }, cfg)).toBe("best");
+    });
+
+    test("miss: failing to punish an opponent error", () => {
+        const miss = {
+            ...facts,
+            winBefore: 85,
+            winAfter: 70,
+            loss: 15,
+            opponentPrevLoss: 25,
+        };
+        expect(classifyMove(miss, cfg)).toBe("miss");
+        expect(classifyMove({ ...miss, opponentPrevLoss: 2 }, cfg)).toBe("mistake");
+        expect(classifyMove({ ...miss, winBefore: 60, winAfter: 45 }, cfg)).toBe("mistake");
+        expect(classifyMove({ ...miss, loss: 30, winAfter: 55 }, cfg)).toBe("blunder");
+    });
+});
+
+describe("classifyGame", () => {
+    test("classifies a short game and attaches node keys", () => {
+        // 1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6?? 4. Qxf7#
+        const moves = ["e2e4", "e7e5", "d1h5", "b8c6", "f1c4", "g8f6", "h5f7"];
+        const analysis: PositionAnalysis[] = [
+            pos([[cp(30), "e2e4", "e4"], [cp(25), "d2d4", "d4"]]),
+            pos([[cp(30), "e7e5", "e5"], [cp(35), "c7c5", "c5"]]),
+            pos([[cp(30), "g1f3", "Nf3"], [cp(20), "d2d4", "d4"]]),
+            pos([[cp(0), "b8c6", "Nc6"], [cp(10), "g8f6", "Nf6"]]),
+            pos([[cp(0), "f1c4", "Bc4"], [cp(-10), "f1b5", "Bb5"]]),
+            pos([[cp(0), "g7g6", "g6"], [cp(40), "d8e7", "Qe7"]]),
+            pos([[mate(1), "h5f7", "Qxf7#"]]),
+        ];
+        const result = classifyGame({ initialFen: START, moves, analysis, bookPlies: 2 });
+
+        expect(result.moves.map((m) => m.classification)).toEqual([
+            "book",
+            "book",
+            "good",
+            "best",
+            "best",
+            "blunder",
+            "best",
+        ]);
+        expect(result.moves[6].winAfter).toBe(100);
+        expect(result.moves[0].halfMoves).toBe(1);
+        expect(result.moves[0].fenAfter).toBe(
+            "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+        );
+        expect(result.black.counts.blunder).toBe(1);
+        expect(result.white.counts.best).toBe(2);
+        expect(result.white.accuracy).toBeGreaterThan(result.black.accuracy);
+    });
+
+    test("only legal move is forced", () => {
+        // Ka1 is checked by the a8 rook; a2 is on the file and b2 is covered by the d3 knight.
+        const fen = "r6k/8/8/8/8/3n4/8/K7 w - - 0 1";
+        const result = classifyGame({
+            initialFen: fen,
+            moves: ["a1b1"],
+            analysis: [pos([[cp(-900), "a1b1", "Kb1"]]), pos([[cp(-900), "a8a1", "Ra1+"]])],
+        });
+        expect(result.moves[0].classification).toBe("forced");
+    });
+});
+
+describe("gameAccuracy", () => {
+    test("perfect play is 100%", () => {
+        const moves = Array.from({ length: 20 }, (_, i) => ({
+            color: i % 2 === 0 ? "white" : "black",
+            winAfter: i % 2 === 0 ? 55 : 45,
+            accuracy: 100,
+        })) as never;
+        const acc = gameAccuracy(moves, 55);
+        expect(acc.white).toBeCloseTo(100);
+        expect(acc.black).toBeCloseTo(100);
+    });
+});

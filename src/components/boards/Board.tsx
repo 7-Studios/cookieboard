@@ -53,6 +53,8 @@ import { ANNOTATION_INFO, isBasicAnnotation } from "@/utils/annotation";
 import { getMoveDestination, getVariationLine } from "@/utils/chess";
 import { chessopsError, forceEnPassant, positionFromFen } from "@/utils/chessops";
 import { getTabFile, getTabGameNumber } from "@/utils/tabs";
+import { classificationBoardSvg } from "@/components/icons/classification/glyphs";
+import { findClassifiedMove } from "@/utils/classification/lookup";
 import ShowMaterial from "../common/ShowMaterial";
 import { TreeStateContext } from "../common/TreeStateContext";
 import FideInfo from "../databases/FideInfo";
@@ -113,6 +115,12 @@ function Board({
   );
   const headers = useStore(store, (s) => s.headers);
   const currentNode = useStore(store, (s) => s.currentNode());
+  const activeReport = useStore(store, (s) => s.report.active);
+  const currentClassification = findClassifiedMove(
+    activeReport,
+    currentNode.halfMoves,
+    currentNode.fen,
+  )?.classification;
 
   const arrows = useAtomValue(
     bestMovesFamily({
@@ -320,6 +328,15 @@ function Board({
     shapes = shapes.concat(currentNode.shapes);
   }
 
+  // CookieBoard: classification mark in the top-right corner of the destination square.
+  const classificationSquare = currentClassification ? getMoveDestination(currentNode) : undefined;
+  if (!awaitingMove && currentClassification && classificationSquare !== undefined) {
+    shapes = shapes.concat({
+      orig: makeSquare(classificationSquare)!,
+      customSvg: { html: classificationBoardSvg(currentClassification), center: "orig" },
+    });
+  }
+
   const hasClock =
     whiteTime !== undefined ||
     blackTime !== undefined ||
@@ -435,6 +452,7 @@ function Board({
             gap="sm"
           >
             {showComments &&
+              !currentClassification &&
               currentNode.annotations.length > 0 &&
               currentNode.move &&
               square !== undefined && (
