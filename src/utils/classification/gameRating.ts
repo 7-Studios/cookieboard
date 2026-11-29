@@ -4,16 +4,20 @@
  *
  * 1. EXPECTED_ACCURACY gives the typical game accuracy (see gameAccuracy) at each
  *    rating.
- * 2. With the player's rating from the PGN, the estimate starts there and moves by
- *    POINTS_PER_ACCURACY for every accuracy point above or below that, capped at
- *    ±MAX_SWING. Short games are not damped: chess.com moved a 9-move game by -412.
+ * 2. With the player's rating from the PGN, the estimate starts there, moves by
+ *    POINTS_PER_ACCURACY for every accuracy point above or below that (capped at
+ *    ±MAX_SWING), and the result adds or removes RESULT_BONUS: chess.com spreads
+ *    the winner and the loser further apart than their accuracies alone explain.
+ *    Short games are not damped (chess.com moved a 9-move game by -412).
  * 3. Without a rating, the accuracy is read back through the same table.
  * 4. The result is clamped to [MIN_RATING, MAX_RATING] and rounded to 10.
  *
- * Fitted (least squares) on two games chess.com rated, 4 players:
- * luk7otemido 588 -> 1300, aichessalt 503 -> 800 (50 moves),
- * luk7otemido 889 -> 1000, yoyo9761321 712 -> 300 (9 moves).
- * Typical accuracy came out flat around 73% for 500-900; RMS error about 125.
+ * Fitted (least squares) on three games chess.com rated, 6 players:
+ * luk7otemido 588 -> 1300, aichessalt 503 -> 800 (50 moves);
+ * luk7otemido 889 -> 1000, yoyo9761321 712 -> 300 (9 moves);
+ * GalinhaPulaPula 268 -> 1000, MISTERSAFSA 254 -> 450 (32 moves).
+ * RMS error 30 (140 without the result term); leaving any one game out of the fit
+ * still predicts it within about 110.
  */
 
 export const MIN_RATING = 100;
@@ -21,19 +25,21 @@ export const MAX_RATING = 3200;
 
 /** [rating, typical accuracy] anchors; increasing in both columns. */
 export const EXPECTED_ACCURACY: readonly (readonly [number, number])[] = [
-    [100, 69],
-    [400, 72],
-    [800, 74],
-    [1200, 77],
-    [1600, 80],
-    [2000, 84],
-    [2400, 88],
-    [2800, 92],
-    [3200, 95],
+    [100, 67],
+    [400, 70],
+    [800, 72],
+    [1200, 75],
+    [1600, 78],
+    [2000, 82],
+    [2400, 86],
+    [2800, 90],
+    [3200, 93],
 ];
 
 /** Rating points per accuracy point away from the expected accuracy. */
-export const POINTS_PER_ACCURACY = 26;
+export const POINTS_PER_ACCURACY = 22;
+/** Added for a win, removed for a loss (draws: 0). */
+export const RESULT_BONUS = 150;
 /** Largest move away from the PGN rating that one game can justify. */
 export const MAX_SWING = 800;
 /** Below this many moves there is too little to estimate from. */
@@ -74,6 +80,8 @@ export function estimateGameRating(params: {
     accuracy: number;
     moves: number;
     rating?: number | null;
+    /** The player's result, when the game finished. */
+    result?: "win" | "loss" | "draw" | null;
 }): number | null {
     if (params.moves < MIN_MOVES) return null;
     let estimate: number;
@@ -83,5 +91,7 @@ export function estimateGameRating(params: {
     } else {
         estimate = ratingFromAccuracy(params.accuracy);
     }
+    if (params.result === "win") estimate += RESULT_BONUS;
+    else if (params.result === "loss") estimate -= RESULT_BONUS;
     return Math.round(clamp(estimate, MIN_RATING, MAX_RATING) / 10) * 10;
 }

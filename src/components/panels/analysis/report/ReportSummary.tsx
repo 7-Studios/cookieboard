@@ -168,6 +168,14 @@ export function GameRatingRow({ white, black }: { white: number | null; black: n
   );
 }
 
+/** The side's result from the PGN result tag ("1-0", "0-1", "1/2-1/2"). */
+function resultOf(result: string | null | undefined, color: "white" | "black") {
+  if (result === "1/2-1/2") return "draw" as const;
+  if (result === "1-0") return color === "white" ? ("win" as const) : ("loss" as const);
+  if (result === "0-1") return color === "black" ? ("win" as const) : ("loss" as const);
+  return null;
+}
+
 /** chess.com-style report summary: accuracies and a count per classification. */
 export function ReportSummary({ report, onClose }: { report: GameReport; onClose: () => void }) {
   const { t } = useTranslation();
@@ -181,12 +189,13 @@ export function ReportSummary({ report, onClose }: { report: GameReport; onClose
         accuracy: report.summary[color].accuracy,
         moves: report.classified.filter((m) => m.color === color && m.accuracy !== null).length,
         rating: elo,
+        result: resultOf(headers.result, color),
       });
     return {
       white: rating("white", headers.white_elo),
       black: rating("black", headers.black_elo),
     };
-  }, [report, headers.white_elo, headers.black_elo]);
+  }, [report, headers.white_elo, headers.black_elo, headers.result]);
 
   const jumpTo = (classification: Classification, color: "white" | "black") => {
     const move = report.classified.find(

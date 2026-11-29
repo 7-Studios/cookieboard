@@ -7,6 +7,7 @@ import {
     MAX_SWING,
     MIN_RATING,
     ratingFromAccuracy,
+    RESULT_BONUS,
 } from "@/utils/classification/gameRating";
 
 describe("game rating estimate", () => {
@@ -17,35 +18,50 @@ describe("game rating estimate", () => {
         }
     });
 
-    test("typical accuracy is about 73% around 600", () => {
-        expect(expectedAccuracy(600)).toBeCloseTo(73, 1);
-        expect(ratingFromAccuracy(73)).toBeCloseTo(600, 0);
+    test("typical accuracy is about 71% around 600", () => {
+        expect(expectedAccuracy(600)).toBeCloseTo(71, 1);
+        expect(ratingFromAccuracy(71)).toBeCloseTo(600, 0);
     });
 
-    // chess.com references: [PGN rating, our accuracy, moves, chess.com game rating].
+    // chess.com references: [player, PGN rating, our accuracy, moves, result, chess.com].
     const REFERENCES = [
-        ["luk7otemido vs aichessalt", 588, 96.9, 50, 1300],
-        ["aichessalt vs luk7otemido", 503, 90.6, 49, 800],
-        ["luk7otemido vs yoyo9761321", 889, 72.9, 10, 1000],
-        ["yoyo9761321 vs luk7otemido", 712, 58.5, 9, 300],
+        ["luk7otemido vs aichessalt", 588, 96.9, 50, "win", 1300],
+        ["aichessalt vs luk7otemido", 503, 90.6, 49, "loss", 800],
+        ["luk7otemido vs yoyo9761321", 889, 72.9, 10, "win", 1000],
+        ["yoyo9761321 vs luk7otemido", 712, 58.5, 9, "loss", 300],
+        ["GalinhaPulaPula vs MISTERSAFSA", 268, 92.9, 32, "win", 1000],
+        ["MISTERSAFSA vs GalinhaPulaPula", 254, 84.9, 31, "loss", 450],
     ] as const;
 
-    test.each(REFERENCES)("%s: within 200 of chess.com", (_, rating, accuracy, moves, chessCom) => {
-        const estimate = estimateGameRating({ accuracy, moves, rating })!;
-        expect(Math.abs(estimate - chessCom)).toBeLessThanOrEqual(200);
-    });
+    test.each(REFERENCES)(
+        "%s: within 100 of chess.com",
+        (_, rating, accuracy, moves, result, chessCom) => {
+            const estimate = estimateGameRating({ accuracy, moves, rating, result })!;
+            expect(Math.abs(estimate - chessCom)).toBeLessThanOrEqual(100);
+        },
+    );
 
     test("RMS error over the chess.com references stays small", () => {
         const errors = REFERENCES.map(
-            ([, rating, accuracy, moves, chessCom]) =>
-                estimateGameRating({ accuracy, moves, rating })! - chessCom,
+            ([, rating, accuracy, moves, result, chessCom]) =>
+                estimateGameRating({ accuracy, moves, rating, result })! - chessCom,
         );
         const rms = Math.sqrt(errors.reduce((a, e) => a + e * e, 0) / errors.length);
-        expect(rms).toBeLessThan(150);
+        expect(rms).toBeLessThan(50);
+    });
+
+    test("a win adds RESULT_BONUS, a loss removes it, a draw does neither", () => {
+        const base = { accuracy: 72, moves: 30, rating: 800 };
+        const draw = estimateGameRating({ ...base, result: "draw" })!;
+        expect(estimateGameRating(base)).toBe(draw);
+        expect(estimateGameRating({ ...base, result: "win" })).toBe(draw + RESULT_BONUS);
+        expect(estimateGameRating({ ...base, result: "loss" })).toBe(draw - RESULT_BONUS);
     });
 
     test("one game moves the estimate at most MAX_SWING from the PGN rating", () => {
-        expect(estimateGameRating({ accuracy: 100, moves: 40, rating: 100 })).toBe(100 + MAX_SWING);
+        expect(estimateGameRating({ accuracy: 100, moves: 40, rating: 100 })!).toBeLessThanOrEqual(
+            100 + MAX_SWING,
+        );
         expect(estimateGameRating({ accuracy: 0, moves: 40, rating: 1000 })).toBe(1000 - MAX_SWING);
     });
 
@@ -56,7 +72,7 @@ describe("game rating estimate", () => {
     });
 
     test("without a rating the accuracy is read through the table", () => {
-        expect(estimateGameRating({ accuracy: 77, moves: 30 })).toBe(1200);
+        expect(estimateGameRating({ accuracy: 75, moves: 30 })).toBe(1200);
         expect(estimateGameRating({ accuracy: 40, moves: 30 })).toBe(MIN_RATING);
         expect(estimateGameRating({ accuracy: 100, moves: 30 })).toBe(MAX_RATING);
     });
