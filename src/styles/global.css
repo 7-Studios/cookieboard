@@ -142,29 +142,20 @@ cg-container svg.cg-shapes-below {
 }
 /* .cg-wrap in the selectors keeps them stronger than the manipulable default above. */
 /*
- * chess.com-style hands: white with a black outline (Windows' own grab cursor is
- * plain white). 32 px, @2x for HiDPI, hotspot in the palm; system cursor as fallback.
+ * chess.com-style hands: classic pixel-art cursors, white with a 1px black outline,
+ * only fully opaque or transparent pixels (partial alpha drew an opaque block on
+ * Windows). 22x22 PNGs in src/assets/cursors, hotspot in the palm; system cursor
+ * as fallback.
  */
 .cg-wrap[data-cb-cursor="grab"] cg-board {
   cursor:
-    url("../assets/cursors/grab.png") 15 15,
-    grab;
-  cursor:
-    -webkit-image-set(url("../assets/cursors/grab.png") 1x, url("../assets/cursors/grab@2x.png") 2x)
-      15 15,
+    url("../assets/cursors/grab.png") 11 12,
     grab;
 }
 .cg-wrap[data-cb-cursor="grabbing"] cg-board,
 .cg-wrap[data-cb-cursor="grabbing"] cg-board piece {
   cursor:
-    url("../assets/cursors/grabbing.png") 15 15,
-    grabbing;
-  cursor:
-    -webkit-image-set(
-        url("../assets/cursors/grabbing.png") 1x,
-        url("../assets/cursors/grabbing@2x.png") 2x
-      )
-      15 15,
+    url("../assets/cursors/grabbing.png") 11 13,
     grabbing;
 }
 /*
