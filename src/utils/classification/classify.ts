@@ -239,7 +239,13 @@ export function classifyGame(input: ClassifyInput): GameClassification {
                     ply,
                     legalMoves,
                     isBook: ply <= (input.bookPlies ?? 0),
-                    isBest: bestSan !== null && bestSan === san,
+                    // The engine's move, or one just as good: a checkmate, or keeping a
+                    // forced mate (win% 100 before and after), even if the engine named
+                    // another mating move.
+                    isBest:
+                        (bestSan !== null && bestSan === san) ||
+                        pos.isCheckmate() ||
+                        (winBefore >= 100 && winAfter >= 100),
                     isSacrifice: afterEntry?.is_sacrifice ?? false,
                     winBefore,
                     winAfter,
