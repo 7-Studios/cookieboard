@@ -4,6 +4,8 @@ import { useAtom } from "jotai";
 import type { ReactNode, RefObject } from "react";
 import { currentShowCommentsAtom, moveNotationTypeAtom } from "@/state/atoms";
 import { ANNOTATION_INFO, type Annotation, addPieceSymbol } from "@/utils/annotation";
+import { ClassificationIcon } from "@/components/icons/classification/ClassificationIcon";
+import type { Classification } from "@/utils/classification/types";
 import classes from "./MoveCell.module.css";
 
 interface MoveCellProps {
@@ -16,6 +18,8 @@ interface MoveCellProps {
   fullWidth?: boolean;
   rightAccessory?: ReactNode;
   ref?: RefObject<HTMLButtonElement>;
+  /** CookieBoard move classification from the active report. */
+  classification?: Classification | null;
 }
 
 function MoveCell(props: MoveCellProps) {
@@ -65,6 +69,11 @@ function MoveCell(props: MoveCellProps) {
     >
       <Box component="span" className={classes.moveText}>
         {props.isStart && <IconFlag style={{ marginRight: 5 }} size="0.875rem" />}
+        {props.classification && (
+          <span className={classes.classification}>
+            <ClassificationIcon classification={props.classification} size={15} />
+          </span>
+        )}
         {moveNotationType === "symbols" ? addPieceSymbol(props.move) : props.move}
         {showComments ? props.annotations.join("") : ""}
       </Box>

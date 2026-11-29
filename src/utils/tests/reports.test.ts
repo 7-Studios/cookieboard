@@ -1,0 +1,95 @@
+import { describe, expect, test } from "vitest";
+import {
+    buildReport,
+    engineSlug,
+    fileTimestamp,
+    formatGoMode,
+    gameHash,
+    mainLinePgn,
+    parseReport,
+    REPORT_FORMAT_VERSION,
+    serializeReport,
+    toListEntry,
+} from "@/utils/reports/format";
+
+const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+
+const best = (cp: number, uci: string, san: string) => ({
+    depth: 18,
+    nodes: 1000,
+    multipv: 1,
+    nps: 1000,
+    score: { value: { type: "cp" as const, value: cp }, wdl: null },
+    uciMoves: [uci],
+    sanMoves: [san],
+});
+
+function sampleReport() {
+    return buildReport({
+        gameHash: "abc",
+        initialFen: START,
+        moves: ["e2e4", "e7e5"],
+        analysis: [
+            { best: [best(30, "e2e4", "e4")], novelty: false, is_sacrifice: false },
+            { best: [best(30, "e7e5", "e5")], novelty: false, is_sacrifice: false },
+            { best: [best(40, "g1f3", "Nf3")], novelty: true, is_sacrifice: false },
+        ],
+        engine: { id: "sf", name: "Stockfish 17.1", version: "17.1", path: "/engines/sf" },
+        goMode: { t: "Depth", c: 18 },
+        options: { reversed: true, annotateNovelties: false, multiPv: 2 },
+        bookPlies: 0,
+        players: { white: "Luka", black: "Bot" },
+        date: new Date("2026-11-29T05:40:12.345Z"),
+    });
+}
+
+describe("game hash", () => {
+    test("is a stable sha-256 of the FEN and the moves", async () => {
+        const a = await gameHash(START, ["e2e4", "e7e5"]);
+        expect(a).toMatch(/^[0-9a-f]{64}$/);
+        expect(await gameHash(`${START} `, ["e2e4", "e7e5"])).toBe(a);
+        expect(await gameHash(START, ["e2e4", "c7c5"])).not.toBe(a);
+        expect(await gameHash(START, [])).not.toBe(a);
+    });
+});
+
+describe("report format", () => {
+    test("builds ids, pgn and summary", () => {
+        const report = sampleReport();
+        expect(report.version).toBe(REPORT_FORMAT_VERSION);
+        expect(report.id).toBe("2026-11-29T05-40-12Z-stockfish-17-1");
+        expect(report.pgn).toBe("1. e4 e5");
+        expect(report.classified).toHaveLength(2);
+        expect(report.classified[0].classification).toBe("best");
+        expect(report.summary.white.counts.best).toBe(1);
+    });
+
+    test("round-trips through JSON", () => {
+        const report = sampleReport();
+        const parsed = parseReport(serializeReport(report));
+        expect(parsed).toEqual(report);
+        expect(toListEntry(parsed)).toMatchObject({
+            id: report.id,
+            engineName: "Stockfish 17.1",
+            gameHash: "abc",
+        });
+    });
+
+    test("rejects other versions and broken files", () => {
+        const report = sampleReport();
+        expect(() => parseReport(JSON.stringify({ ...report, version: 99 }))).toThrow();
+        expect(() => parseReport(JSON.stringify({ version: REPORT_FORMAT_VERSION }))).toThrow();
+        expect(() => parseReport("not json")).toThrow();
+    });
+
+    test("helpers", () => {
+        expect(engineSlug("Lc0 v0.31 (BT4)")).toBe("lc0-v0-31-bt4");
+        expect(engineSlug("???")).toBe("engine");
+        expect(fileTimestamp(new Date("2026-01-02T03:04:05.678Z"))).toBe("2026-01-02T03-04-05Z");
+        expect(formatGoMode({ t: "Time", c: 1500 })).toBe("1.5s/move");
+        expect(formatGoMode({ t: "Depth", c: 20 })).toBe("depth 20");
+        expect(mainLinePgn([{ san: "e5", halfMoves: 2 }, { san: "Nf3", halfMoves: 3 }])).toBe(
+            "1... e5 2. Nf3",
+        );
+    });
+});

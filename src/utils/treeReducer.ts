@@ -4,6 +4,7 @@ import { INITIAL_FEN } from "chessops/fen";
 import type { Outcome, Score } from "@/bindings";
 import type { Annotation } from "./annotation";
 import { positionFromFen } from "./chessops";
+import type { GameReport } from "./reports/format";
 
 export interface TreeState {
     root: TreeNode;
@@ -199,4 +200,6 @@ export function getTreeStructureHash(node: TreeNode): string {
 
 export interface ReportState {
     inProgress: boolean;
+    /** Report whose classifications are shown on the board and move list (CookieBoard). */
+    active?: GameReport | null;
 }
