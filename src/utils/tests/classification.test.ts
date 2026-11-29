@@ -89,6 +89,14 @@ describe("classifyMove thresholds", () => {
         expect(classifyMove({ ...facts, isBook: true, loss: 9.4 }, cfg)).toBe("inaccuracy");
     });
 
+    test("a big give-back right after the opponent's error is a miss, not a blunder", () => {
+        // chess.com, Evyy007 x luk7otemido: 9...exd5 (76 -> 13.5) after 9.Qd2 (-29).
+        const f = { ...facts, winBefore: 76.1, winAfter: 13.5, loss: 62.6, opponentPrevLoss: 29 };
+        expect(classifyMove(f, cfg)).toBe("miss");
+        // Without the opponent's error it stays a blunder.
+        expect(classifyMove({ ...f, opponentPrevLoss: 2 }, cfg)).toBe("blunder");
+    });
+
     test("brilliant needs a sound sacrifice in a non-trivial position", () => {
         const sac = { ...facts, isSacrifice: true, isBest: true, winBefore: 60, winAfter: 60 };
         expect(classifyMove(sac, cfg)).toBe("brilliant");
@@ -117,7 +125,8 @@ describe("classifyMove thresholds", () => {
         expect(classifyMove(miss, cfg)).toBe("miss");
         expect(classifyMove({ ...miss, opponentPrevLoss: 2 }, cfg)).toBe("mistake");
         expect(classifyMove({ ...miss, winBefore: 60, winAfter: 45 }, cfg)).toBe("mistake");
-        expect(classifyMove({ ...miss, loss: 30, winAfter: 55 }, cfg)).toBe("blunder");
+        // No upper bound any more: a blunder-sized give-back is a miss too (chess.com).
+        expect(classifyMove({ ...miss, loss: 30, winAfter: 55 }, cfg)).toBe("miss");
     });
 });
 
