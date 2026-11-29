@@ -43,6 +43,27 @@ export function winPercentFromCp(cp: number): number {
     return 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * clamped)) - 1);
 }
 
+/** Mate-in-n for `color` (n > 0), or null; scores are from white's point of view. */
+function mateFor(score: ScoreValue | null | undefined, color: Color): number | null {
+    if (!score || score.type !== "mate" || score.value === 0) return null;
+    const n = color === "white" ? score.value : -score.value;
+    return n > 0 ? n : null;
+}
+
+/**
+ * The move keeps a forced mate no slower than the engine's: mate in n before, so
+ * the engine's line leaves mate in n - 1; the move must leave mate in n - 1 or less.
+ */
+export function keepsForcedMate(
+    before: ScoreValue | null | undefined,
+    after: ScoreValue | null | undefined,
+    color: Color,
+): boolean {
+    const n = mateFor(before, color);
+    const m = mateFor(after, color);
+    return n !== null && m !== null && m <= n - 1;
+}
+
 /** Win% (0–100) for `color`, given a score from white's point of view. Mate = 100/0. */
 export function winPercent(score: ScoreValue, color: Color): number {
     let white: number;
@@ -246,12 +267,12 @@ export function classifyGame(input: ClassifyInput): GameClassification {
                     legalMoves,
                     isBook: ply <= (input.bookPlies ?? 0),
                     // The engine's move, or one just as good: a checkmate, or keeping a
-                    // forced mate (win% 100 before and after), even if the engine named
-                    // another mating move.
+                    // forced mate at least as fast as the engine's line. A move that only
+                    // keeps a saturated eval (or a slower mate) is not Best.
                     isBest:
                         (bestSan !== null && bestSan === san) ||
                         pos.isCheckmate() ||
-                        (winBefore >= 100 && winAfter >= 100),
+                        keepsForcedMate(before[0]?.score.value, scoreAfter, color),
                     isSacrifice: afterEntry?.is_sacrifice ?? false,
                     winBefore,
                     winAfter,

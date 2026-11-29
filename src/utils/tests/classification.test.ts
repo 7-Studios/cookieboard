@@ -211,14 +211,32 @@ describe("classifyGame", () => {
         expect(result.moves[0].classification).toBe("best");
     });
 
-    test("keeping a forced mate is best, even if slower than the engine's", () => {
+    test("keeping a forced mate is best only when it is no slower than the engine's", () => {
+        // Mate in 3 before (Re8+ line); Ra7 leaves mate in 3: slower, so not Best.
+        const fen = "6k1/5ppp/8/8/8/8/5PPP/R3R1K1 w - - 0 1";
+        const slower = classifyGame({
+            initialFen: fen,
+            moves: ["a1a7"],
+            analysis: [pos([[mate(3), "e1e8", "Re8+"]]), pos([[mate(3), "e1e8", "Re8+"]])],
+        });
+        expect(slower.moves[0].classification).toBe("excellent");
+        // Leaving mate in 2 keeps the engine's pace: Best.
+        const kept = classifyGame({
+            initialFen: fen,
+            moves: ["a1a7"],
+            analysis: [pos([[mate(3), "e1e8", "Re8+"]]), pos([[mate(2), "e1e8", "Re8+"]])],
+        });
+        expect(kept.moves[0].classification).toBe("best");
+    });
+
+    test("a saturated eval alone does not make a move Best", () => {
         const fen = "6k1/5ppp/8/8/8/8/5PPP/R3R1K1 w - - 0 1";
         const result = classifyGame({
             initialFen: fen,
             moves: ["a1a7"],
-            analysis: [pos([[mate(1), "e1e8", "Re8#"]]), pos([[mate(3), "e1e8", "Re8+"]])],
+            analysis: [pos([[cp(1500), "e1e8", "Re8+"]]), pos([[cp(1400), "e1e8", "Re8+"]])],
         });
-        expect(result.moves[0].classification).toBe("best");
+        expect(result.moves[0].classification).not.toBe("best");
     });
 });
 
