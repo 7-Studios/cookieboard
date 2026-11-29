@@ -75,6 +75,17 @@ describe("report format", () => {
         });
     });
 
+    test("older reports with forced moves load them as best", () => {
+        const report = sampleReport();
+        const old = JSON.parse(serializeReport(report));
+        old.classified[0].classification = "forced";
+        old.summary.white.counts = { ...old.summary.white.counts, forced: 2, best: 1 };
+        const parsed = parseReport(JSON.stringify(old));
+        expect(parsed.classified[0].classification).toBe("best");
+        expect(parsed.summary.white.counts.best).toBe(3);
+        expect("forced" in parsed.summary.white.counts).toBe(false);
+    });
+
     test("rejects other versions and broken files", () => {
         const report = sampleReport();
         expect(() => parseReport(JSON.stringify({ ...report, version: 99 }))).toThrow(
