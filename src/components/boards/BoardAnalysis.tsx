@@ -37,6 +37,7 @@ import GameNotation from "../common/GameNotation";
 import MoveControls from "../common/MoveControls";
 import { TreeStateContext } from "../common/TreeStateContext";
 import { useAutoOpenReport } from "../panels/analysis/report/useAutoOpenReport";
+import { useLiveClassification } from "@/components/panels/analysis/report/useLiveClassification";
 import AnalysisPanel from "../panels/analysis/AnalysisPanel";
 import AnnotationPanel from "../panels/annotation/AnnotationPanel";
 import DatabasePanel from "../panels/database/DatabasePanel";
@@ -68,6 +69,7 @@ function BoardAnalysis() {
 
   const store = useContext(TreeStateContext)!;
   useAutoOpenReport();
+  useLiveClassification();
 
   const dirty = useStore(store, (s) => s.dirty);
 

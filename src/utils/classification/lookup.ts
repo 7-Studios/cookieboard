@@ -24,3 +24,17 @@ export function findClassifiedMove(
     if (!report || !fen) return null;
     return getIndex(report).get(classificationKey(halfMoves, fen)) ?? null;
 }
+
+/** Classification of a tree node: the active report's, else a live one (see useLiveClassification). */
+export function findMoveClassification(
+    report: { active?: GameReport | null; live?: Record<string, ClassifiedMove> } | undefined,
+    halfMoves: number,
+    fen: string | undefined,
+): ClassifiedMove | null {
+    if (!report || !fen) return null;
+    return (
+        findClassifiedMove(report.active, halfMoves, fen) ??
+        report.live?.[classificationKey(halfMoves, fen)] ??
+        null
+    );
+}

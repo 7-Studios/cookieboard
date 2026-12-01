@@ -12,7 +12,8 @@ import { getPGN } from "@/utils/chess";
 import { parseSanOrUci, positionFromFen } from "@/utils/chessops";
 import { isPrefix } from "@/utils/misc";
 import { getAnnotation } from "@/utils/score";
-import { findClassifiedMove } from "@/utils/classification/lookup";
+import { findMoveClassification } from "@/utils/classification/lookup";
+import type { ClassifiedMove } from "@/utils/classification/types";
 import { playMoveSound } from "@/utils/sound";
 import {
     createNode,
@@ -85,6 +86,8 @@ export interface TreeStoreState extends TreeState {
 
     setReportInProgress: (value: boolean) => void;
     setActiveReport: (report: GameReport | null) => void;
+    setLiveClassification: (key: string, move: ClassifiedMove) => void;
+    setLivePending: (key: string | null) => void;
 
     practicePath: number[] | null;
     setPracticePath: (path: number[] | null) => void;
@@ -153,7 +156,7 @@ export const createTreeStore = (id?: string, initialTree?: TreeState) => {
                 if (!san) return state;
                 // A Brilliant move gets its own cue (played with its badge animation).
                 const brilliant =
-                    findClassifiedMove(state.report.active, child.halfMoves, child.fen)
+                    findMoveClassification(state.report, child.halfMoves, child.fen)
                         ?.classification === "brilliant";
                 if (!brilliant) playMoveSound(san);
                 return {
@@ -274,7 +277,7 @@ export const createTreeStore = (id?: string, initialTree?: TreeState) => {
                     const node = getNodeAtPath(state.root, move);
                     const brilliant =
                         node &&
-                        findClassifiedMove(state.report.active, node.halfMoves, node.fen)
+                        findMoveClassification(state.report, node.halfMoves, node.fen)
                             ?.classification === "brilliant";
                     if (node?.san && !brilliant) playMoveSound(node.san);
                 }
@@ -518,6 +521,26 @@ export const createTreeStore = (id?: string, initialTree?: TreeState) => {
             set(
                 produce((state: Draft<TreeStoreState>) => {
                     state.report.active = report as Draft<GameReport> | null;
+                }),
+            );
+        },
+
+        setLiveClassification: (key, move) => {
+            set(
+                produce((state: Draft<TreeStoreState>) => {
+                    state.report.live = {
+                        ...state.report.live,
+                        [key]: move as Draft<ClassifiedMove>,
+                    };
+                    if (state.report.livePending === key) state.report.livePending = null;
+                }),
+            );
+        },
+
+        setLivePending: (key) => {
+            set(
+                produce((state: Draft<TreeStoreState>) => {
+                    state.report.livePending = key;
                 }),
             );
         },

@@ -1,4 +1,4 @@
-import { ActionIcon, Box, Menu, Portal, Text, Tooltip } from "@mantine/core";
+import { ActionIcon, Box, Loader, Menu, Portal, Text, Tooltip } from "@mantine/core";
 import { useClickOutside } from "@mantine/hooks";
 import {
   IconArrowsJoin,
@@ -22,9 +22,11 @@ import { hasMorePriority, stripClock } from "@/utils/chess";
 import { getTabFile } from "@/utils/tabs";
 import { type TreeNode, treeIterator } from "@/utils/treeReducer";
 import MoveCell from "./MoveCell";
+import { useMovePreview } from "./MovePreview";
 import { TreeStateContext } from "./TreeStateContext";
-import { findClassifiedMove } from "@/utils/classification/lookup";
+import { findMoveClassification } from "@/utils/classification/lookup";
 import { nagClassification } from "@/utils/classification/types";
+import { classificationKey } from "@/utils/classification/classify";
 
 const transpositionCache = new WeakMap<TreeNode, Map<string, number[][]>>();
 
@@ -168,7 +170,12 @@ function CompleteMoveCell({
   const goToMove = useStore(store, (s) => s.goToMove);
   const reportClassification = useStore(
     store,
-    (s) => findClassifiedMove(s.report.active, halfMoves, fen)?.classification ?? null,
+    (s) => findMoveClassification(s.report, halfMoves, fen)?.classification ?? null,
+  );
+  const { t } = useTranslation();
+  const analysing = useStore(
+    store,
+    (s) => !!fen && s.report.livePending === classificationKey(halfMoves, fen),
   );
   // Without a report, a move's NAG (from a PGN or the engine) shows the official icon.
   const classification = reportClassification ?? nagClassification(annotations?.[0]);
@@ -179,6 +186,8 @@ function CompleteMoveCell({
   const [open, setOpen] = useState(false);
   // The menu is only mounted once it was opened, a big tree has thousands of cells
   const [menuMounted, setMenuMounted] = useState(false);
+  // Hover preview for moves off the main line (variations, engine lines added).
+  const preview = useMovePreview(movePath, !!fen && movePath.some((i) => i !== 0));
 
   const renderCell = (ref?: RefObject<HTMLButtonElement | null>) => (
     <MoveCell
@@ -218,14 +227,22 @@ function CompleteMoveCell({
         }}
       >
         {hasNumber && `${moveNumber.toString()}${isWhite ? "." : "..."}`}
-        {move &&
-          (menuMounted ? (
-            <MoveMenu movePath={movePath} opened={open} onClose={() => setOpen(false)}>
-              {renderCell}
-            </MoveMenu>
-          ) : (
-            renderCell()
-          ))}
+        <Box component="span" {...preview.handlers}>
+          {move &&
+            (menuMounted ? (
+              <MoveMenu movePath={movePath} opened={open} onClose={() => setOpen(false)}>
+                {renderCell}
+              </MoveMenu>
+            ) : (
+              renderCell()
+            ))}
+        </Box>
+        {analysing && (
+          <Tooltip label={t("Report.Analysing")}>
+            <Loader size={10} ml={4} color="gray" type="dots" data-live-analysing />
+          </Tooltip>
+        )}
+        {preview.popover}
         {transpositions.length > 0 && (
           <Tooltip label="Transposition">
             <ActionIcon size="xs" onClick={() => goToMove(transpositions[0])}>
