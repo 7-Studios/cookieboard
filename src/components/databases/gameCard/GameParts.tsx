@@ -189,7 +189,10 @@ export function GameFooter({
   const parts = [
     opening,
     moves !== null ? t("Databases.Moves", { count: moves }) : null,
-    ending ? t(`Databases.Ending.${ending.replace(/ /g, "")}`) : null,
+    // "Insufficient material" -> Databases.Ending.InsufficientMaterial
+    ending
+      ? t(`Databases.Ending.${ending.replace(/ (\w)/g, (_, c: string) => c.toUpperCase())}`)
+      : null,
   ].filter(Boolean);
   return (
     <Text size="xs" c="dimmed" className={`${classes.footer} ${className ?? ""}`} truncate>
