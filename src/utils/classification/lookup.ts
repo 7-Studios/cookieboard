@@ -32,9 +32,11 @@ export function findMoveClassification(
     fen: string | undefined,
 ): ClassifiedMove | null {
     if (!report || !fen) return null;
+    const live = report.live?.[classificationKey(halfMoves, fen)];
+    // A live entry must describe this very move (older builds could store the
+    // classification of the next move under a node's key).
     return (
         findClassifiedMove(report.active, halfMoves, fen) ??
-        report.live?.[classificationKey(halfMoves, fen)] ??
-        null
+        (live && live.fenAfter === fen ? live : null)
     );
 }
