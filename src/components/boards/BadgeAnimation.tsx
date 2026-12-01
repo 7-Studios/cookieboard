@@ -34,6 +34,11 @@ export function BadgeAnimation({
   const url = classification ? classificationAnimationUrl(classification) : undefined;
   const [finished, setFinished] = useState<string | null>(null);
   const playing = !!url && square !== undefined && finished !== nodeKey;
+  // Each visit plays again: leaving the move forgets that it finished, so coming
+  // back to a Brilliant/Great move (arrows, the move list) replays it.
+  useEffect(() => {
+    setFinished((f) => (f === nodeKey ? f : null));
+  }, [nodeKey]);
 
   useEffect(() => {
     onPlayingChange(playing);
