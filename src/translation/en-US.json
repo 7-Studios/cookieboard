@@ -499,6 +499,7 @@
     "Home.DatabaseViewer.PickDatabase": "Pick a database",
     "Home.DatabaseViewer.Recent": "Most recent",
     "Home.DatabaseViewer.ShowMore": "Show more",
+    "Home.DatabaseViewer.SyncFailed": "Sync failed",
     "Home.DatabaseViewer.Title": "Database Viewer",
     "Home.RecentFiles.NoRecentFiles": "No files open recently",
     "Home.RecentFiles.Title": "Recent Files",
