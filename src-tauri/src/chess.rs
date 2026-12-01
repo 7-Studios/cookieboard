@@ -472,7 +472,35 @@ pub struct AnalysisOptions {
     pub annotate_novelties: bool,
     pub reference_db: Option<PathBuf>,
     pub reversed: bool,
+    /// Stop a position early once the top lines are stable (live classification).
+    #[serde(default)]
+    #[specta(optional)]
+    pub early_stop: bool,
 }
+
+/// Win% of a score (Lichess curve, cp clamped to ±1000), for stability checks.
+fn win_percent(score: &Score) -> f64 {
+    match score.value {
+        ScoreValue::Cp(cp) => {
+            let cp = cp.clamp(-1000, 1000) as f64;
+            50.0 + 50.0 * (2.0 / (1.0 + (-0.00368208 * cp).exp()) - 1.0)
+        }
+        ScoreValue::Mate(m) => {
+            if m > 0 {
+                100.0
+            } else {
+                0.0
+            }
+        }
+    }
+}
+
+/// Early stop: after EARLY_STOP_MIN_MS, once the best move and the win% of both
+/// lines changed little over EARLY_STOP_STABLE_DEPTHS consecutive depths.
+const EARLY_STOP_MIN_MS: u128 = 800;
+const EARLY_STOP_MIN_DEPTH: u32 = 10;
+const EARLY_STOP_STABLE_DEPTHS: u32 = 3;
+const EARLY_STOP_WIN_DELTA: f64 = 1.5;
 
 #[tauri::command]
 #[specta::specta]
@@ -576,6 +604,10 @@ pub async fn analyze_game(
         .await?;
 
         proc.go(&go_mode).await?;
+        let started = std::time::Instant::now();
+        let mut stable_depths = 0u32;
+        let mut previous: Option<(String, Vec<f64>)> = None;
+        let mut stop_sent = false;
 
         let mut current_analysis = MoveAnalysis::default();
         while let Ok(Some(line)) = reader.next_line().await {
@@ -594,6 +626,34 @@ pub async fn analyze_game(
                                 {
                                     current_analysis.best = proc.best_moves.clone();
                                     proc.last_depth = cur_depth;
+                                    if options.early_stop && !stop_sent {
+                                        let first = current_analysis.best[0]
+                                            .uci_moves
+                                            .first()
+                                            .cloned()
+                                            .unwrap_or_default();
+                                        let wins: Vec<f64> = current_analysis
+                                            .best
+                                            .iter()
+                                            .map(|b| win_percent(&b.score))
+                                            .collect();
+                                        let same = previous.as_ref().is_some_and(|(m, w)| {
+                                            *m == first
+                                                && w.len() == wins.len()
+                                                && w.iter().zip(&wins).all(|(a, b)| {
+                                                    (a - b).abs() <= EARLY_STOP_WIN_DELTA
+                                                })
+                                        });
+                                        stable_depths = if same { stable_depths + 1 } else { 0 };
+                                        previous = Some((first, wins));
+                                        if stable_depths >= EARLY_STOP_STABLE_DEPTHS
+                                            && cur_depth >= EARLY_STOP_MIN_DEPTH
+                                            && started.elapsed().as_millis() >= EARLY_STOP_MIN_MS
+                                        {
+                                            proc.stop().await?;
+                                            stop_sent = true;
+                                        }
+                                    }
                                 }
                                 assert_eq!(proc.best_moves.len(), proc.real_multipv as usize);
                                 proc.best_moves.clear();

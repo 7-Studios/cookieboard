@@ -10,8 +10,11 @@ import { getVariationLine } from "@/utils/chess";
 import type { GameReport, StoredPositionAnalysis } from "@/utils/reports/format";
 import { getNodeAtPath } from "@/utils/treeReducer";
 
-/** Engine time per position, like a quick report. */
-export const LIVE_MOVE_TIME_MS = 4000;
+/**
+ * Engine time per position at most; the engine stops earlier once its top lines
+ * are stable (earlyStop, see analyze_game).
+ */
+export const LIVE_MOVE_TIME_MS = 3000;
 
 /** Engine analyses of positions (by FEN), seeded from the active report. */
 const cache = new Map<string, StoredPositionAnalysis>();
@@ -85,6 +88,7 @@ export function useLiveClassification() {
                         reversed: false,
                         annotateNovelties: false,
                         referenceDb: null,
+                        earlyStop: true,
                     },
                     settings,
                 );
