@@ -603,3 +603,26 @@ test("setShapes toggles the shape just drawn, even with older shapes in the list
     store.getState().setShapes([]);
     expect(store.getState().root.shapes).toEqual([]);
 });
+
+// Fool's mate: 1. f3 e5 2. g4 Qh4#
+const FOOLS_MATE = ["f2f3", "e7e5", "g2g4", "d8h4"];
+
+test("a checkmate on the main line sets an open result", () => {
+    store.getState().makeMoves({ payload: FOOLS_MATE });
+    expect(store.getState().headers.result).toBe("0-1");
+});
+
+test("a checkmate in a variation does not change the game result", () => {
+    // Main line 1. f3 e5 2. g4 d6 (resigned), then the mate tried as a variation.
+    store.getState().makeMoves({ payload: ["f2f3", "e7e5", "g2g4", "d7d6"] });
+    store.setState({ headers: { ...store.getState().headers, result: "*" } });
+    store.getState().goToStart();
+    store.getState().makeMoves({ payload: FOOLS_MATE });
+    expect(store.getState().headers.result).toBe("*");
+});
+
+test("a known result is never overwritten by moves", () => {
+    store.setState({ headers: { ...store.getState().headers, result: "1-0" } });
+    store.getState().makeMoves({ payload: FOOLS_MATE });
+    expect(store.getState().headers.result).toBe("1-0");
+});
