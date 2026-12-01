@@ -20,6 +20,8 @@ One folder per pack, one file per Game Review category (`.svg` preferred, `.png`
   otherwise `cookie` (CookieBoard's own icons, always complete). See
   `src/utils/packs/classification.ts`.
 - Icons are round; keep a transparent background and square files (128×128 or SVG).
-- `neo/` holds chess.com's Game Review icons that Luka received for personal use,
-  cleaned up from `Chess.com-icon-set-main/IconsOnly` (dark screenshot background
-  removed, centered, 128 px, circular alpha).
+- `neo/` holds chess.com's Game Review icons that Luka received for personal use
+  (`.png`, 128 px, cleaned up from `Chess.com-icon-set-main/IconsOnly`) and vector
+  redraws of the same icons (`.svg`: flat circle in the sampled color, white glyph
+  with a soft darker shadow), which the app prefers because they stay sharp at any
+  size.
