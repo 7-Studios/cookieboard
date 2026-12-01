@@ -1,0 +1,4 @@
+/* Last move on the hover preview board (the main board sets its own color). */
+.preview :global(cg-board square.last-move) {
+  background-color: rgba(255, 255, 52, 0.5);
+}
