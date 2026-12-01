@@ -581,6 +581,7 @@
     "Report.AcplHint": "ACPL: average centipawn loss per move (how much evaluation, in hundredths of a pawn, your moves gave away on average). Lower is better.",
     "Report.AverageLoss": "Avg. loss {{cp}} cp",
     "Report.Close": "Close report",
+    "Report.Analysing": "Analysing this move…",
     "Report.GameRating": "Game Rating",
     "Report.GameRatingHint": "An estimate of the rating these moves played at, from the average loss per move compared with what is typical at the player's rating in the PGN. Not an official rating.",
     "Report.GenerateHint": "Generate a report to see the Game Review: accuracy and a classification for every move.",

@@ -63,7 +63,7 @@ import {
   classificationSquareColor,
   LAST_MOVE_COLOR,
 } from "@/components/icons/classification/glyphs";
-import { findClassifiedMove } from "@/utils/classification/lookup";
+import { findMoveClassification } from "@/utils/classification/lookup";
 import { nagClassification } from "@/utils/classification/types";
 import ShowMaterial from "../common/ShowMaterial";
 import { TreeStateContext } from "../common/TreeStateContext";
@@ -126,9 +126,9 @@ function Board({
   );
   const headers = useStore(store, (s) => s.headers);
   const currentNode = useStore(store, (s) => s.currentNode());
-  const activeReport = useStore(store, (s) => s.report.active);
-  const currentClassification = findClassifiedMove(
-    activeReport,
+  const reportState = useStore(store, (s) => s.report);
+  const currentClassification = findMoveClassification(
+    reportState,
     currentNode.halfMoves,
     currentNode.fen,
   )?.classification;

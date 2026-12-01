@@ -4,6 +4,7 @@ import { INITIAL_FEN } from "chessops/fen";
 import type { Outcome, Score } from "@/bindings";
 import type { Annotation } from "./annotation";
 import { positionFromFen } from "./chessops";
+import type { ClassifiedMove } from "./classification/types";
 import type { GameReport } from "./reports/format";
 
 export interface TreeState {
@@ -202,4 +203,11 @@ export interface ReportState {
     inProgress: boolean;
     /** Report whose classifications are shown on the board and move list (CookieBoard). */
     active?: GameReport | null;
+    /**
+     * Moves played off the report's main line, classified live by the engine
+     * (CookieBoard), keyed by classificationKey(halfMoves, fen).
+     */
+    live?: Record<string, ClassifiedMove>;
+    /** classificationKey of the move being analysed, if any. */
+    livePending?: string | null;
 }
