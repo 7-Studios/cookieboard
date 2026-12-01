@@ -56,3 +56,24 @@ export function classificationBoardSvg(classification: Classification): string {
         `<image href="${escapeAttr(url)}" x="${x}" y="${y}" width="${BOARD_BADGE_SIZE}" height="${BOARD_BADGE_SIZE}"/></g>`
     );
 }
+
+/**
+ * Spinner in the badge spot (top-right corner of the square), shown while a move
+ * is classified live; same size as the classification badge, neutral colors.
+ */
+export function analysingBoardSvg(): string {
+    const cx = BOARD_BADGE_CENTER.x;
+    const cy = BOARD_BADGE_CENTER.y;
+    const r = BOARD_BADGE_SIZE / 2 - 1;
+    const ring = r - 6;
+    const circumference = 2 * Math.PI * ring;
+    return (
+        `<g class="cb-classification-analysing">` +
+        `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#3A3936" fill-opacity="0.92"/>` +
+        `<circle cx="${cx}" cy="${cy}" r="${ring}" fill="none" stroke="#ffffff" stroke-opacity="0.25" stroke-width="5"/>` +
+        `<circle cx="${cx}" cy="${cy}" r="${ring}" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" ` +
+        `stroke-dasharray="${(circumference * 0.28).toFixed(1)} ${circumference.toFixed(1)}">` +
+        `<animateTransform attributeName="transform" type="rotate" from="0 ${cx} ${cy}" to="360 ${cx} ${cy}" dur="0.9s" repeatCount="indefinite"/>` +
+        `</circle></g>`
+    );
+}

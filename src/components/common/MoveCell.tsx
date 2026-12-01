@@ -1,4 +1,4 @@
-import { Box, rgba, useMantineTheme } from "@mantine/core";
+import { Box, Loader, rgba, useMantineTheme } from "@mantine/core";
 import { IconFlag } from "@tabler/icons-react";
 import { useAtom } from "jotai";
 import type { ReactNode, RefObject } from "react";
@@ -31,6 +31,9 @@ interface MoveCellProps {
   ref?: RefObject<HTMLButtonElement>;
   /** CookieBoard move classification from the active report. */
   classification?: Classification | null;
+  /** The move is being classified live: a spinner sits where the icon goes. */
+  analysing?: boolean;
+  analysingLabel?: string;
 }
 
 function MoveCell(props: MoveCellProps) {
@@ -84,6 +87,11 @@ function MoveCell(props: MoveCellProps) {
         }
       >
         {props.isStart && <IconFlag style={{ marginRight: 5 }} size="0.875rem" />}
+        {props.analysing && !props.classification && (
+          <span className={classes.classification} title={props.analysingLabel} data-live-analysing>
+            <Loader size={15} color="gray" />
+          </span>
+        )}
         {shownClassification && (
           <span className={classes.classification}>
             <ClassificationIcon classification={shownClassification} size={15} />

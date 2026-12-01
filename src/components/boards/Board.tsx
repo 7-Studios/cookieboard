@@ -59,11 +59,13 @@ import {
   stylizeShapes,
 } from "@/chessground/arrows";
 import {
+  analysingBoardSvg,
   classificationBoardSvg,
   classificationSquareColor,
   LAST_MOVE_COLOR,
 } from "@/components/icons/classification/glyphs";
 import { findMoveClassification } from "@/utils/classification/lookup";
+import { classificationKey } from "@/utils/classification/classify";
 import { nagClassification } from "@/utils/classification/types";
 import ShowMaterial from "../common/ShowMaterial";
 import { TreeStateContext } from "../common/TreeStateContext";
@@ -362,7 +364,12 @@ function Board({
   // Badge: the report classification, else the official icon for the move's NAG.
   const badgeClassification =
     currentClassification ?? nagClassification(currentNode.annotations[0]);
-  const classificationSquare = badgeClassification ? getMoveDestination(currentNode) : undefined;
+  // A move being classified live shows a spinner where its badge will go.
+  const analysingCurrent =
+    !badgeClassification &&
+    reportState.livePending === classificationKey(currentNode.halfMoves, currentNode.fen);
+  const classificationSquare =
+    badgeClassification || analysingCurrent ? getMoveDestination(currentNode) : undefined;
   if (
     !awaitingMove &&
     badgeClassification &&
@@ -372,6 +379,11 @@ function Board({
     shapes = shapes.concat({
       orig: makeSquare(classificationSquare)!,
       customSvg: { html: classificationBoardSvg(badgeClassification), center: "orig" },
+    });
+  } else if (!awaitingMove && analysingCurrent && classificationSquare !== undefined) {
+    shapes = shapes.concat({
+      orig: makeSquare(classificationSquare)!,
+      customSvg: { html: analysingBoardSvg(), center: "orig" },
     });
   }
 

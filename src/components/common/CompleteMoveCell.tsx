@@ -1,4 +1,4 @@
-import { ActionIcon, Box, Loader, Menu, Portal, Text, Tooltip } from "@mantine/core";
+import { ActionIcon, Box, Menu, Portal, Text, Tooltip } from "@mantine/core";
 import { useClickOutside } from "@mantine/hooks";
 import {
   IconArrowsJoin,
@@ -197,6 +197,8 @@ function CompleteMoveCell({
       isStart={isStart}
       isCurrentVariation={isCurrentVariation}
       classification={classification}
+      analysing={analysing}
+      analysingLabel={t("Report.Analysing")}
       onClick={() => goToMove(movePath, { sound: true })}
       onContextMenu={(e: React.MouseEvent) => {
         setMenuMounted(true);
@@ -237,11 +239,6 @@ function CompleteMoveCell({
               renderCell()
             ))}
         </Box>
-        {analysing && (
-          <Tooltip label={t("Report.Analysing")}>
-            <Loader size={10} ml={4} color="gray" type="dots" data-live-analysing />
-          </Tooltip>
-        )}
         {preview.popover}
         {transpositions.length > 0 && (
           <Tooltip label="Transposition">
