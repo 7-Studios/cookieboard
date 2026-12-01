@@ -9,15 +9,17 @@ import {
   Select,
   Stack,
   Text,
+  Tooltip,
   UnstyledButton,
 } from "@mantine/core";
-import { IconStar, IconStarFilled } from "@tabler/icons-react";
+import { IconRefresh, IconStar, IconStarFilled } from "@tabler/icons-react";
+import { notifications } from "@mantine/notifications";
 import { useNavigate } from "@tanstack/react-router";
-import { useAtom, useSetAtom } from "jotai";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { atomWithStorage } from "jotai/utils";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import useSWR from "swr";
+import useSWR, { useSWRConfig } from "swr";
 import type { NormalizedGame } from "@/bindings";
 import {
   GameDate,
@@ -28,7 +30,8 @@ import {
   TimeControl,
   useGameMeta,
 } from "@/components/databases/gameCard/GameParts";
-import { activeTabAtom, tabsAtom } from "@/state/atoms";
+import { activeTabAtom, sessionsAtom, tabsAtom } from "@/state/atoms";
+import { useAccountSync } from "@/utils/accounts/useAccountSync";
 import { FAVORITE_YELLOW, useFavorites } from "@/utils/accounts/favorites";
 import { gameKey } from "@/utils/accounts/retention";
 import { getDatabases, query_games, type SuccessDatabaseInfo } from "@/utils/db";
@@ -138,6 +141,33 @@ export function DatabaseViewer() {
   const loadAll = (database?.game_count ?? 0) <= LOAD_ALL_MAX;
 
   const { favorites, isFavorite, toggle } = useFavorites(file);
+
+  // Sync for account databases (<user>_chesscom / <user>_lichess), like Accounts.
+  const { mutate } = useSWRConfig();
+  const sessions = useAtomValue(sessionsAtom);
+  const syncAccount = useAccountSync();
+  const [syncing, setSyncing] = useState(false);
+  const accountType = file ? (/_lichess.(duckdb|db3)$/i.test(file) ? "lichess" : "chesscom") : null;
+  const sync = async () => {
+    if (!owner || !accountType || !database) return;
+    setSyncing(true);
+    try {
+      const token = sessions.find((s) => s.lichess?.username?.toLowerCase() === owner.toLowerCase())
+        ?.lichess?.accessToken;
+      await syncAccount({ type: accountType, title: owner, database, token });
+      // Refresh the database list and this viewer (and the cards' report stats).
+      await mutate("databases");
+      await mutate((key) => Array.isArray(key) && key[0] === "home-db-viewer");
+    } catch (e) {
+      notifications.show({
+        color: "red",
+        title: t("Home.DatabaseViewer.SyncFailed"),
+        message: String(e),
+      });
+    } finally {
+      setSyncing(false);
+    }
+  };
   const { data, isLoading } = useSWR(
     file ? ["home-db-viewer", file, loadAll ? "all" : visible] : null,
     async () =>
@@ -185,6 +215,21 @@ export function DatabaseViewer() {
           {t("Home.DatabaseViewer.Title")}
         </Text>
         <Group gap="sm" wrap="wrap">
+          {owner && (
+            <Tooltip label={t("Home.Accounts.SyncGames")} multiline w={260}>
+              <ActionIcon
+                variant="default"
+                radius="xl"
+                size="md"
+                loading={syncing}
+                disabled={syncing}
+                onClick={() => void sync()}
+                aria-label={t("Home.Accounts.SyncGames")}
+              >
+                <IconRefresh size="1rem" />
+              </ActionIcon>
+            </Tooltip>
+          )}
           <Select
             size="xs"
             w={220}

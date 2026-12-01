@@ -1,0 +1,121 @@
+import { notifications } from "@mantine/notifications";
+import { basename, resolve } from "@tauri-apps/api/path";
+import { info } from "@tauri-apps/plugin-log";
+import { useAtomValue, useSetAtom } from "jotai";
+import { useTranslation } from "react-i18next";
+import { commands, type DatabaseInfo, events } from "@/bindings";
+import { databaseConversionStateAtom, storedDatabasesDirAtom } from "@/state/atoms";
+import { downloadChessCom } from "@/utils/chess.com/api";
+import { query_games } from "@/utils/db";
+import { downloadLichess } from "@/utils/lichess/api";
+import { unwrap } from "@/utils/unwrap";
+import { KEEP_RECENT } from "./retention";
+import { applyAccountRetention, syncAccountAvatars } from "./sync";
+
+export interface AccountSyncParams {
+    type: "lichess" | "chesscom";
+    /** Account name (the database is `<title>_<type>.duckdb`). */
+    title: string;
+    database: DatabaseInfo | null;
+    /** Total games of the account, when known (Lichess download size). */
+    total?: number;
+    token?: string;
+    setProgress?: (progress: number | null) => void;
+}
+
+async function lastGameDate(database: DatabaseInfo | null): Promise<number | null> {
+    if (!database || database.type !== "success") return null;
+    const games = await query_games(database.file, {
+        options: { page: 1, pageSize: 1, sort: "date", direction: "desc", skipCount: false },
+    });
+    if (games.count! > 0 && games.data[0].date && games.data[0].time) {
+        const [year, month, day] = games.data[0].date.split(".").map(Number);
+        const [hour, minute, second] = games.data[0].time.split(":").map(Number);
+        return Date.UTC(year, month - 1, day, hour, minute, second);
+    }
+    return null;
+}
+
+/**
+ * Account sync (Accounts card and the Home database viewer): downloads the new
+ * games, converts them into the account database, keeps the most recent games and
+ * the favorites, and refreshes chess.com avatars.
+ */
+export function useAccountSync() {
+    const { t } = useTranslation();
+    const databaseDir = useAtomValue(storedDatabasesDirAtom);
+    const setConversionState = useSetAtom(databaseConversionStateAtom);
+
+    return async function syncAccount({
+        type,
+        title,
+        database,
+        total,
+        token,
+        setProgress,
+    }: AccountSyncParams): Promise<void> {
+        const since = await lastGameDate(database);
+        const downloaded = database?.type === "success" ? database.game_count : 0;
+        if (type === "lichess") {
+            const known = total ?? downloaded + KEEP_RECENT;
+            await downloadLichess(
+                title,
+                since,
+                since ? Math.max(0, known - downloaded) : Math.min(known, KEEP_RECENT),
+                setProgress ?? (() => {}),
+                token,
+            );
+        } else {
+            await downloadChessCom(title, since);
+        }
+        const pgn = await resolve(databaseDir, `${title}_${type}.pgn`);
+        const dbPath = pgn.replace(".pgn", ".duckdb");
+        try {
+            info(`converting ${pgn} ${since}`);
+            setConversionState((prev) => ({
+                ...prev,
+                inProgress: true,
+                targetDatabasePath: dbPath,
+                targetDatabaseTitle: title + (type === "lichess" ? " Lichess" : " Chess.com"),
+                sourceFileName: null,
+            }));
+            const sourceFileName = await basename(pgn);
+            setConversionState((prev) => ({ ...prev, sourceFileName }));
+            unwrap(
+                await commands.convertPgn(
+                    [pgn],
+                    dbPath,
+                    since ? since / 1000 : null,
+                    title + (type === "lichess" ? " Lichess" : " Chess.com"),
+                    null,
+                ),
+            );
+            events.progressEvent.emit({ id: `${type}_${title}`, progress: 100, finished: true });
+            await commands.deleteEmptyGames(dbPath);
+            // Keep the most recent games and the favorites (see utils/accounts).
+            const result = await applyAccountRetention(dbPath);
+            if (type === "chesscom") {
+                syncAccountAvatars(dbPath, title).catch((e) => console.error(e));
+            }
+            if (result.removed > 0) {
+                notifications.show({
+                    title: t("Home.Accounts.SyncDone"),
+                    message: t("Home.Accounts.SyncPruned", {
+                        kept: result.kept,
+                        removed: result.removed,
+                    }),
+                });
+            }
+        } finally {
+            setConversionState((prev) => ({
+                ...prev,
+                inProgress: false,
+                totalGames: 0,
+                elapsedSeconds: 0,
+                targetDatabasePath: null,
+                targetDatabaseTitle: null,
+                sourceFileName: null,
+            }));
+        }
+    };
+}
