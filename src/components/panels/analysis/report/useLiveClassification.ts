@@ -62,7 +62,7 @@ export function useLiveClassification() {
         seed(report);
         const parentPath = position.slice(0, -1);
         const parent = getNodeAtPath(state.root, parentPath);
-        const line = getVariationLine(state.root, position, true);
+        const line = getVariationLine(state.root, position);
         const uci = line[line.length - 1];
         if (!parent || !uci) return;
         const key = classificationKey(node.halfMoves, node.fen);
@@ -73,6 +73,26 @@ export function useLiveClassification() {
         (async () => {
             let before = cache.get(parent.fen);
             let after = cache.get(node.fen);
+            // Engine lines in the tree (e.g. the report's variations) follow the
+            // principal variation already analysed: the position after its first
+            // move keeps the same line, one move shorter. No engine run needed.
+            if (before && !after) {
+                const pv = before.best[0];
+                if (pv && pv.sanMoves[0] === node.san && pv.uciMoves.length > 1) {
+                    after = {
+                        best: [
+                            {
+                                ...pv,
+                                uciMoves: pv.uciMoves.slice(1),
+                                sanMoves: pv.sanMoves.slice(1),
+                            },
+                        ],
+                        novelty: false,
+                        is_sacrifice: false,
+                    } as StoredPositionAnalysis;
+                    cache.set(node.fen, after);
+                }
+            }
             if (!before || !after) {
                 const settings = (engine.settings ?? []).map((s) => ({
                     ...s,
@@ -118,7 +138,13 @@ export function useLiveClassification() {
             const result = classifyGame({ ...input, bookPlies: 0 });
             const move = result.moves[result.moves.length - 1];
             if (!move || cancelled) return;
-            store.getState().setLiveClassification(key, { ...move, halfMoves: node.halfMoves });
+            store
+                .getState()
+                .setLiveClassification(key, {
+                    ...move,
+                    halfMoves: node.halfMoves,
+                    fenAfter: node.fen,
+                });
         })()
             .catch(() => {})
             .finally(() => {
