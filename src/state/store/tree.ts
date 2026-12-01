@@ -588,22 +588,25 @@ function makeMove({
     if (sound) {
         playMoveSound(san, { gameOver: pos.isEnd(), opponent });
     }
-    if (changeHeaders && pos.isEnd()) {
+    const newFen = makeFen(pos.toSetup());
+    const i = moveNode.children.findIndex((n) => n.san === san);
+
+    // The Result tag describes the game, i.e. its main line. A move only sets it
+    // when it extends the main line of a game whose result is still open: a mate
+    // found in a variation (or an engine line added from the analysis panel) must
+    // not turn a resigned game into a win.
+    const onMainLine =
+        position.every((p) => p === 0) &&
+        (i === 0 || (i === -1 && (mainline || moveNode.children.length === 0)));
+    if (changeHeaders && onMainLine && state.headers.result === "*") {
         if (pos.isCheckmate()) {
             state.headers.result = pos.turn === "white" ? "0-1" : "1-0";
-        }
-        if (pos.isStalemate() || pos.isInsufficientMaterial()) {
+        } else if (pos.isStalemate() || pos.isInsufficientMaterial()) {
+            state.headers.result = "1/2-1/2";
+        } else if (isThreeFoldRepetition(state, newFen) || is50MoveRule(newFen)) {
             state.headers.result = "1/2-1/2";
         }
     }
-
-    const newFen = makeFen(pos.toSetup());
-
-    if ((changeHeaders && isThreeFoldRepetition(state, newFen)) || is50MoveRule(newFen)) {
-        state.headers.result = "1/2-1/2";
-    }
-
-    const i = moveNode.children.findIndex((n) => n.san === san);
     if (i !== -1) {
         if (changePosition) {
             if (state.position === position) {

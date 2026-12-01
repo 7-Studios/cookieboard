@@ -630,4 +630,20 @@ mod tests {
     fn absent_rating_tags_stay_unknown() {
         assert_eq!(ratings("1. e4 *"), (None, None));
     }
+
+    #[test]
+    fn chess_com_resignation_keeps_the_result() {
+        // luk7otemido x rajganesh007, chess.com 2026-12-01: White resigned.
+        let pgn = "[Event \"Live Chess\"]
+[Site \"Chess.com\"]
+[White \"luk7otemido\"]
+[Black \"rajganesh007\"]
+[Result \"0-1\"]
+[Termination \"rajganesh007 won by resignation\"]
+
+1. e4 {[%clk 0:02:59.3]} 1... e5 {[%clk 0:03:00.7]} 2. Nf3 2... Nc6 3. d4 3... exd4 4. Nxd4 4... Nxd4 5. Qxd4 5... d5 6. exd5 6... c6 7. Nc3 7... cxd5 8. Nxd5 8... Qa5+ 9. Bd2 9... Qd8 10. O-O-O 10... Be6 11. Re1 11... Ne7 12. c4 12... b5 13. Bb4 13... bxc4 14. Bxc4 14... Rc8 15. Bxe7 15... Bxe7 16. Qe4 16... Bxd5 17. Qc2 17... Rxc4 18. Re2 18... Rxc2+ 0-1
+";
+        let game = parse_single_game(pgn).expect("PGN should parse");
+        assert_eq!(game.headers.result.as_deref(), Some("0-1"));
+    }
 }
