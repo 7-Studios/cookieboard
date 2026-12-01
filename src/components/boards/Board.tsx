@@ -64,9 +64,9 @@ import {
   classificationSquareColor,
   LAST_MOVE_COLOR,
 } from "@/components/icons/classification/glyphs";
-import { findMoveClassification } from "@/utils/classification/lookup";
+import { findClassifiedMove, findMoveClassification } from "@/utils/classification/lookup";
 import { classificationKey } from "@/utils/classification/classify";
-import { nagClassification } from "@/utils/classification/types";
+import { type Classification, nagClassification } from "@/utils/classification/types";
 import ShowMaterial from "../common/ShowMaterial";
 import { TreeStateContext } from "../common/TreeStateContext";
 import FideInfo from "../databases/FideInfo";
@@ -80,6 +80,8 @@ import EvalBar from "./EvalBar";
 import MoveInput from "./MoveInput";
 import PromotionModal from "./PromotionModal";
 
+/** Classifications that found the best move (no "missed best move" arrow). */
+const MISSED_BEST_EXEMPT = new Set<Classification>(["best", "book", "brilliant", "great"]);
 const LARGE_BRUSH = 11;
 const MEDIUM_BRUSH = 7.5;
 const SMALL_BRUSH = 4;
@@ -260,8 +262,32 @@ function Board({
     }
   }
 
+  // Game Review: after a report move that was not the best one, a blue arrow shows
+  // the move the engine preferred in the position before (only report moves). It
+  // replaces the live engine arrows on that position, so it is the only blue arrow.
+  const reportMove = findClassifiedMove(reportState.active, currentNode.halfMoves, currentNode.fen);
+  const missedBest =
+    reportMove?.bestUci &&
+    reportMove.classification &&
+    !MISSED_BEST_EXEMPT.has(reportMove.classification) &&
+    reportMove.bestUci !== reportMove.uci
+      ? parseUci(reportMove.bestUci)
+      : undefined;
+
   let shapes: DrawShape[] = [];
-  if (showArrows && evalOpen && arrows.size > 0 && pos) {
+  if (missedBest && "from" in missedBest) {
+    shapes.push(
+      styledArrow(
+        makeSquare(missedBest.from)!,
+        makeSquare(missedBest.to)!,
+        orientation,
+        ENGINE_ARROW_COLORS[0],
+        "primary",
+        ENGINE_ARROW_OPACITY,
+      ),
+    );
+  }
+  if (!missedBest && showArrows && evalOpen && arrows.size > 0 && pos) {
     const entries = Array.from(arrows.entries()).sort((a, b) => a[0] - b[0]);
     for (const [i, moves] of entries) {
       if (i < 4) {
