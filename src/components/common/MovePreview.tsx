@@ -9,8 +9,11 @@ import { getNodeAtPath } from "@/utils/treeReducer";
 import classes from "./MovePreview.module.css";
 import { TreeStateContext } from "./TreeStateContext";
 
-const SIZE = 220;
+// A multiple of 8: chessground snaps the board to whole pixels per square, and a
+// smaller board inside the rounded box would leave its own square corners.
+const SIZE = 224;
 const DELAY = 100;
+const RADIUS = 8;
 
 /**
  * Hover preview of a move in the move list: a small board with the position after
@@ -78,19 +81,30 @@ export function useMovePreview(movePath: number[], enabled: boolean) {
               left,
               zIndex: 400,
               pointerEvents: "none",
-              borderRadius: 6,
-              overflow: "hidden",
-              boxShadow: "var(--cb-shadow-card, 0 12px 20px rgba(5, 3, 2, 0.34))",
+              borderRadius: RADIUS,
+              boxShadow: "0 10px 24px rgba(5, 3, 2, 0.45), 0 2px 6px rgba(5, 3, 2, 0.3)",
             }}
           >
-            <Chessground
-              fen={node.fen}
-              coordinates={false}
-              viewOnly
-              orientation={state.headers.orientation ?? "white"}
-              lastMove={lastMove}
-              check={false}
-            />
+            {/* clip-path (not only overflow: hidden) also clips the board's
+                composited layers, so all four corners are rounded. */}
+            <Box
+              w="100%"
+              h="100%"
+              style={{
+                borderRadius: RADIUS,
+                overflow: "hidden",
+                clipPath: `inset(0 round ${RADIUS}px)`,
+              }}
+            >
+              <Chessground
+                fen={node.fen}
+                coordinates={false}
+                viewOnly
+                orientation={state.headers.orientation ?? "white"}
+                lastMove={lastMove}
+                check={false}
+              />
+            </Box>
           </Box>
         </Portal>
       );
