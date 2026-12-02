@@ -273,3 +273,24 @@ piece.fading {
 .is3d.cg-wrap coords.files {
   bottom: 2%;
 }
+
+/*
+ * CookieBoard: the static classification badge scales in when it takes over from
+ * the Brilliant/Great animation (BadgeAnimation sets data-badge-entering).
+ */
+[data-badge-entering] .cg-wrap .cg-custom-svgs .cb-classification-mark {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cb-badge-in 170ms cubic-bezier(0.2, 0.8, 0.3, 1.2) backwards;
+}
+
+@keyframes cb-badge-in {
+  from {
+    transform: scale(0.55);
+    opacity: 0.2;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
