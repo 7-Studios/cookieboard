@@ -2,8 +2,7 @@ import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { TreeStateContext } from "@/components/common/TreeStateContext";
 import { getMainLine } from "@/utils/chess";
-import { gameHash } from "@/utils/reports/format";
-import { listReports, loadReport } from "@/utils/reports/storage";
+import { listReports, loadReport, resolveReportHash } from "@/utils/reports/storage";
 
 /**
  * Opens the game's latest saved report as soon as the game is shown, so the board
@@ -20,7 +19,7 @@ export function useAutoOpenReport() {
     const [hash, setHash] = useState<string | null>(null);
     useEffect(() => {
         let cancelled = false;
-        gameHash(root.fen, mainLine).then((h) => {
+        resolveReportHash(root.fen, mainLine).then((h) => {
             if (!cancelled) setHash(h);
         });
         return () => {

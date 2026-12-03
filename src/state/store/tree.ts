@@ -630,6 +630,57 @@ function makeMove({
             state.headers.result = "1/2-1/2";
         }
     }
+    // A finished game (its Result is set) keeps its main line: a move played from
+    // the final position starts a variation instead of extending the game. PGN has
+    // no variation after the last move, so it hangs off a copy of that move
+    // ("45. Qxf7 (45. Qxf7 Kg8 ...)"); later moves from the end reuse that copy.
+    if (
+        i === -1 &&
+        !last &&
+        !mainline &&
+        moveNode.children.length === 0 &&
+        position.length > 0 &&
+        position.every((p) => p === 0) &&
+        isGameFinished(state)
+    ) {
+        const parentPath = position.slice(0, -1);
+        const parent = getNodeAtPath(state.root, parentPath);
+        if (parent && moveNode.move && moveNode.san) {
+            state.dirty = true;
+            let copyIndex = parent.children.findIndex(
+                (n, idx) => idx > 0 && n.san === moveNode.san,
+            );
+            if (copyIndex === -1) {
+                parent.children.push(
+                    createNode({
+                        fen: moveNode.fen,
+                        move: moveNode.move,
+                        san: moveNode.san,
+                        halfMoves: moveNode.halfMoves,
+                    }),
+                );
+                copyIndex = parent.children.length - 1;
+            }
+            const copy = parent.children[copyIndex];
+            let childIndex = copy.children.findIndex((n) => n.san === san);
+            if (childIndex === -1) {
+                copy.children.push(
+                    createNode({
+                        fen: newFen,
+                        move,
+                        san,
+                        halfMoves: moveNode.halfMoves + 1,
+                        clock,
+                    }),
+                );
+                childIndex = copy.children.length - 1;
+            }
+            if (changePosition) {
+                state.position = [...parentPath, copyIndex, childIndex];
+            }
+            return;
+        }
+    }
     if (i !== -1) {
         if (changePosition) {
             if (state.position === position) {
@@ -664,6 +715,12 @@ function makeMove({
             }
         }
     }
+}
+
+/** The game has a result (resigned, mated, agreed...), so its main line is closed. */
+function isGameFinished(state: TreeState): boolean {
+    const result = state.headers.result;
+    return !!result && result !== "*";
 }
 
 function getBoardState(fen: string): string {
