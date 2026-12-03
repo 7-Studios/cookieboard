@@ -28,15 +28,19 @@ export const CLASSIFICATION_CONFIG = {
     /** Brilliant: the resulting position must keep at least this win%. */
     brilliantMinWinAfter: 50,
 
-    /** Miss: the mover had at least this win% before the move (a convertible edge)... */
-    missMinWinBefore: 70,
-    /** ...the opponent's previous move gave away at least this much... */
-    missOpponentErrorMin: 10,
     /**
-     * ...and the move gives back at least this much. No upper bound: chess.com calls
-     * even blunder-sized give-backs right after the opponent's error a Miss.
+     * Miss: a missed chance, not a move that loses something on its own. The
+     * opponent's previous move gave away at least this much (e.g. hung a piece)...
      */
+    missOpponentErrorMin: 10,
+    /** ...the move lets at least this much of that gift slip away... */
     missMinLoss: 10,
+    /**
+     * ...and the mover ends up at most this much below where they stood before the
+     * gift. Dropping further means the move also cost something by itself
+     * (material, a tactic against you), so it is graded as Mistake/Blunder instead.
+     */
+    missMaxOwnLoss: 5,
 } as const;
 
 export type ClassificationConfig = { [K in keyof typeof CLASSIFICATION_CONFIG]: number };

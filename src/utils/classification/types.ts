@@ -16,6 +16,20 @@ export const CLASSIFICATIONS = [
 
 export type Classification = (typeof CLASSIFICATIONS)[number];
 
+/** Short English explanation of each category, shown on hover. */
+export const CLASSIFICATION_INFO: Record<Classification, string> = {
+    brilliant: "A sound sacrifice that is also the best move or close to it.",
+    great: "The only good move: every alternative throws away a lot.",
+    best: "The engine's top move.",
+    excellent: "Almost as good as the best move.",
+    good: "A decent move, a little worse than the best.",
+    book: "A known opening move.",
+    inaccuracy: "A small slip that gives away part of your advantage.",
+    mistake: "A clear error that makes your position worse.",
+    miss: "Missed chance: your opponent gave something away (a free piece, a winning tactic) and you didn't take it. Your move doesn't lose anything by itself.",
+    blunder: "A serious error: the move itself loses material or the game.",
+};
+
 export interface ClassifiedMove {
     /** 1-based ply inside the analysed main line. */
     ply: number;

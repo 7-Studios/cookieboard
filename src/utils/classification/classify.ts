@@ -103,6 +103,11 @@ interface MoveFacts {
     secondBestWin: number | null;
     /** How much the opponent's previous move gave away (from their point of view). */
     opponentPrevLoss: number | null;
+    /**
+     * Win% for the mover before the opponent's previous move (where they stood
+     * before any gift), or null for the first analysed move.
+     */
+    baselineWin: number | null;
 }
 
 /** Pure decision table. Exported for unit tests. */
@@ -135,11 +140,15 @@ export function classifyMove(f: MoveFacts, cfg: ClassificationConfig): Classific
     if (f.loss < cfg.excellent) return "excellent";
     if (f.loss < cfg.good) return "good";
 
+    // Miss: the opponent just gave something away and the move does not take it,
+    // but does not lose anything by itself either: the mover ends up about where
+    // they were before the gift (chess.com: a missed free piece or winning tactic).
     if (
         f.loss >= cfg.missMinLoss &&
-        f.winBefore >= cfg.missMinWinBefore &&
         f.opponentPrevLoss !== null &&
-        f.opponentPrevLoss >= cfg.missOpponentErrorMin
+        f.opponentPrevLoss >= cfg.missOpponentErrorMin &&
+        f.baselineWin !== null &&
+        f.winAfter >= f.baselineWin - cfg.missMaxOwnLoss
     ) {
         return "miss";
     }
@@ -225,6 +234,8 @@ export function classifyGame(input: ClassifyInput): GameClassification {
     const rootHalfMoves = initialPos.turn === "black" ? 1 : 0;
     const pos = initialPos;
     let prevLoss: number | null = null;
+    /** The opponent's win% before their previous move. */
+    let prevWinBefore: number | null = null;
 
     for (let i = 0; i < input.moves.length; i++) {
         const ply = i + 1;
@@ -279,12 +290,14 @@ export function classifyGame(input: ClassifyInput): GameClassification {
                     loss,
                     secondBestWin: before[1] ? winPercent(before[1].score.value, color) : null,
                     opponentPrevLoss: prevLoss,
+                    baselineWin: prevWinBefore === null ? null : 100 - prevWinBefore,
                 },
                 cfg,
             );
             (color === "white" ? white : black).counts[classification]++;
         }
         prevLoss = loss;
+        prevWinBefore = winBefore;
 
         moves.push({
             ply,
