@@ -9,6 +9,7 @@ import {
 } from "@tauri-apps/plugin-fs";
 import {
     type GameReport,
+    gameHash,
     parseReport,
     type ReportListEntry,
     reportDirectory,
@@ -55,4 +56,20 @@ export async function listReports(gameHash: string): Promise<ReportListEntry[]> 
         }
     }
     return reports.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+/**
+ * The hash that holds a game's saved reports. Normally the main line's own hash;
+ * when it has none (moves were added to the end of the main line after the report
+ * was made), the longest earlier part of the main line that has reports, so the
+ * report does not disappear. Falls back to the full main line's hash.
+ */
+export async function resolveReportHash(initialFen: string, mainLine: string[]): Promise<string> {
+    const full = await gameHash(initialFen, mainLine);
+    if (await exists(reportDirectory(full), options)) return full;
+    for (let n = mainLine.length - 1; n > 0; n--) {
+        const hash = await gameHash(initialFen, mainLine.slice(0, n));
+        if (await exists(reportDirectory(hash), options)) return hash;
+    }
+    return full;
 }

@@ -10,7 +10,7 @@ import ProgressButton from "@/components/common/ProgressButton";
 import { TreeStateContext } from "@/components/common/TreeStateContext";
 import { activeTabAtom, currentReportModalOpenAtom } from "@/state/atoms";
 import { getGameStats, getMainLine } from "@/utils/chess";
-import { gameHash } from "@/utils/reports/format";
+import { resolveReportHash } from "@/utils/reports/storage";
 import ReportModal from "./ReportModal";
 import { AccuracyTiles, ReportSummary } from "./report/ReportSummary";
 import { SavedReports } from "./report/SavedReports";
@@ -34,13 +34,15 @@ function ReportPanel() {
   const [currentHash, setCurrentHash] = useState<string | null>(null);
   useEffect(() => {
     let cancelled = false;
-    gameHash(root.fen, mainLine).then((h) => {
+    // Re-resolved after a report run: a new report lives under the full main line.
+    if (inProgress) return;
+    resolveReportHash(root.fen, mainLine).then((h) => {
       if (!cancelled) setCurrentHash(h);
     });
     return () => {
       cancelled = true;
     };
-  }, [root.fen, mainLine]);
+  }, [root.fen, mainLine, inProgress]);
 
   const handleCancel = useCallback(() => {
     commands.cancelAnalysis(`report_${activeTab}`);

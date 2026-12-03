@@ -626,3 +626,44 @@ test("a known result is never overwritten by moves", () => {
     store.getState().makeMoves({ payload: FOOLS_MATE });
     expect(store.getState().headers.result).toBe("1-0");
 });
+
+test("a move after the end of a finished game starts a variation", () => {
+    // 1. e4 d5, then White resigned.
+    store.getState().makeMoves({ payload: ["e2e4", "d7d5"] });
+    store.setState({ headers: { ...store.getState().headers, result: "0-1" } });
+    store.getState().makeMoves({ payload: ["e4d5", "d8d5"] });
+
+    const { root, position } = store.getState();
+    // The main line still ends at 1... d5: the continuation hangs off a copy of it.
+    expect(root.children[0].children[0].children).toEqual([]);
+    expect(root.children[0].children).toHaveLength(2);
+    const copy = root.children[0].children[1];
+    expect(copy.san).toBe("d5");
+    expect(copy.fen).toBe(root.children[0].children[0].fen);
+    expect(copy.children[0].san).toBe("exd5");
+    expect(copy.children[0].children[0].san).toBe("Qxd5");
+    expect(position).toEqual([0, 1, 0, 0]);
+    expect(store.getState().headers.result).toBe("0-1");
+});
+
+test("another move from the end of a finished game reuses the same copy", () => {
+    store.getState().makeMoves({ payload: ["e2e4", "d7d5"] });
+    store.setState({ headers: { ...store.getState().headers, result: "0-1" } });
+    store.getState().makeMoves({ payload: ["e4d5"] });
+    store.getState().goToMove([0, 0]);
+    store.getState().makeMoves({ payload: ["b1c3"] });
+    store.getState().goToMove([0, 0]);
+    store.getState().makeMoves({ payload: ["e4d5"] });
+
+    const { root, position } = store.getState();
+    expect(root.children[0].children).toHaveLength(2);
+    expect(root.children[0].children[1].children.map((n) => n.san)).toEqual(["exd5", "Nc3"]);
+    expect(position).toEqual([0, 1, 0]);
+});
+
+test("a game without a result still extends its main line", () => {
+    store.getState().makeMoves({ payload: ["e2e4", "d7d5", "e4d5"] });
+    const { root } = store.getState();
+    expect(root.children[0].children).toHaveLength(1);
+    expect(root.children[0].children[0].children[0].san).toBe("exd5");
+});
