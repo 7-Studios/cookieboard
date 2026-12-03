@@ -43,6 +43,7 @@ const facts = {
     loss: 0,
     secondBestWin: null,
     opponentPrevLoss: null,
+    baselineWin: null,
 };
 
 describe("win percent", () => {
@@ -89,12 +90,36 @@ describe("classifyMove thresholds", () => {
         expect(classifyMove({ ...facts, isBook: true, loss: 9.4 }, cfg)).toBe("inaccuracy");
     });
 
-    test("a big give-back right after the opponent's error is a miss, not a blunder", () => {
-        // chess.com, Evyy007 x luk7otemido: 9...exd5 (76 -> 13.5) after 9.Qd2 (-29).
-        const f = { ...facts, winBefore: 76.1, winAfter: 13.5, loss: 62.6, opponentPrevLoss: 29 };
+    test("missing a gift that the move does not pay for is a miss, not a blunder", () => {
+        // Losing side: the opponent hangs a piece (30 -> 65) and the move does not take
+        // it but loses nothing else (back to 30). Was a Blunder under the old >= 70 rule.
+        const f = {
+            ...facts,
+            winBefore: 65,
+            winAfter: 30,
+            loss: 35,
+            opponentPrevLoss: 35,
+            baselineWin: 30,
+        };
         expect(classifyMove(f, cfg)).toBe("miss");
+        // A little worse than before the gift still counts as a miss.
+        expect(classifyMove({ ...f, winAfter: 26, loss: 39 }, cfg)).toBe("miss");
         // Without the opponent's error it stays a blunder.
         expect(classifyMove({ ...f, opponentPrevLoss: 2 }, cfg)).toBe("blunder");
+    });
+
+    test("a move that also loses something by itself is graded by its loss", () => {
+        // Evyy007 x luk7otemido: 9...exd5 skips 9...Bxb4 and also hangs the a5 knight,
+        // ending far below where Black stood before 9.Qd2 (47.5 -> 13.5).
+        const f = {
+            ...facts,
+            winBefore: 76.1,
+            winAfter: 13.5,
+            loss: 62.6,
+            opponentPrevLoss: 29,
+            baselineWin: 47.5,
+        };
+        expect(classifyMove(f, cfg)).toBe("blunder");
     });
 
     test("brilliant needs a sound sacrifice in a non-trivial position", () => {
@@ -121,12 +146,20 @@ describe("classifyMove thresholds", () => {
             winAfter: 70,
             loss: 15,
             opponentPrevLoss: 25,
+            baselineWin: 60,
         };
         expect(classifyMove(miss, cfg)).toBe("miss");
         expect(classifyMove({ ...miss, opponentPrevLoss: 2 }, cfg)).toBe("mistake");
-        expect(classifyMove({ ...miss, winBefore: 60, winAfter: 45 }, cfg)).toBe("mistake");
-        // No upper bound any more: a blunder-sized give-back is a miss too (chess.com).
+        // No minimum win% any more: a gift missed from a worse position is a miss too.
+        expect(classifyMove({ ...miss, winBefore: 60, winAfter: 45, baselineWin: 45 }, cfg)).toBe(
+            "miss",
+        );
+        // No upper bound on the give-back while the move itself loses nothing.
         expect(classifyMove({ ...miss, loss: 30, winAfter: 55 }, cfg)).toBe("miss");
+        // Ending well below the pre-gift position: the move cost something by itself.
+        expect(classifyMove({ ...miss, loss: 30, winAfter: 55, baselineWin: 70 }, cfg)).toBe(
+            "blunder",
+        );
     });
 });
 

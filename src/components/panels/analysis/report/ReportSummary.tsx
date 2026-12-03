@@ -9,7 +9,11 @@ import { TreeStateContext } from "@/components/common/TreeStateContext";
 import { ClassificationIcon } from "@/components/icons/classification/ClassificationIcon";
 import { CLASSIFICATION_COLORS } from "@/components/icons/classification/glyphs";
 import { averageCentipawnLoss } from "@/utils/classification/acpl";
-import { type Classification, CLASSIFICATIONS } from "@/utils/classification/types";
+import {
+  CLASSIFICATION_INFO,
+  type Classification,
+  CLASSIFICATIONS,
+} from "@/utils/classification/types";
 import { formatGoMode, type GameReport } from "@/utils/reports/format";
 import { reportGameRatings } from "@/utils/reports/latest";
 import classes from "./report.module.css";
@@ -121,12 +125,14 @@ export function ClassificationTable({
             <tr key={c}>
               <td className={classes.countCell}>{count(c, "white", w)}</td>
               <td>
-                <span className={classes.labelCell}>
-                  <ClassificationIcon classification={c} size={20} />
-                  <span style={{ color: CLASSIFICATION_COLORS[c] }}>
-                    {t(`Classification.${c}`)}
+                <Tooltip label={CLASSIFICATION_INFO[c]} multiline w={260} openDelay={300} withArrow>
+                  <span className={classes.labelCell}>
+                    <ClassificationIcon classification={c} size={20} title={false} />
+                    <span style={{ color: CLASSIFICATION_COLORS[c] }}>
+                      {t(`Classification.${c}`)}
+                    </span>
                   </span>
-                </span>
+                </Tooltip>
               </td>
               <td className={classes.countCell}>{count(c, "black", b)}</td>
             </tr>
