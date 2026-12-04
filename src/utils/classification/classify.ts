@@ -1,4 +1,6 @@
-import { type Color, parseUci } from "chessops";
+import { type Color, opposite, parseUci, type Role } from "chessops";
+import { attacks } from "chessops/attacks";
+import type { Position } from "chessops/chess";
 import { normalizeMove } from "chessops/chess";
 import { makeFen } from "chessops/fen";
 import { makeSan } from "chessops/san";
@@ -108,6 +110,10 @@ interface MoveFacts {
      * before any gift), or null for the first analysed move.
      */
     baselineWin: number | null;
+    /** Material, in pawns, the engine's best line wins for the mover (0 if none). */
+    missedMaterial: number;
+    /** The engine's best move forks a piece worth more than the forking piece. */
+    missedFork: boolean;
 }
 
 /** Pure decision table. Exported for unit tests. */
@@ -140,6 +146,14 @@ export function classifyMove(f: MoveFacts, cfg: ClassificationConfig): Classific
     if (f.loss < cfg.excellent) return "excellent";
     if (f.loss < cfg.good) return "good";
 
+    // Miss: the engine's line won material (a free piece, a hanging piece) or its best
+    // move was a fork, and the move let it go. Luka: the situation decides, even when
+    // the drop is blunder-sized, and missing a fork is a Miss even if the opponent could
+    // bail out with an exchange.
+    if (f.loss >= cfg.missMinLoss && (f.missedMaterial >= cfg.missMinMaterial || f.missedFork)) {
+        return "miss";
+    }
+
     // Miss: the opponent just gave something away and the move does not take it,
     // but does not lose anything by itself either: the mover ends up about where
     // they were before the gift (chess.com: a missed free piece or winning tactic).
@@ -156,6 +170,75 @@ export function classifyMove(f: MoveFacts, cfg: ClassificationConfig): Classific
     if (f.loss < cfg.inaccuracy) return "inaccuracy";
     if (f.loss < cfg.mistake) return "mistake";
     return "blunder";
+}
+
+const PIECE_VALUE = { pawn: 1, knight: 3, bishop: 3, rook: 5, queen: 9, king: 0 } as const;
+
+function materialBalance(pos: Position, color: Color): number {
+    let total = 0;
+    for (const role of Object.keys(PIECE_VALUE) as Role[]) {
+        total +=
+            (pos.board.pieces(color, role).size() -
+                pos.board.pieces(opposite(color), role).size()) *
+            PIECE_VALUE[role];
+    }
+    return total;
+}
+
+/**
+ * Material, in pawns, the side to move wins along `uciMoves` (the engine's line)
+ * within `maxPlies`. Measured after each opponent reply, but only once no capture
+ * follows, so a trade in progress (Bxc6 bxc6) is not counted as a gain.
+ */
+export function lineMaterialGain(fen: string, uciMoves: string[], maxPlies: number): number {
+    const [pos] = positionFromFen(fen);
+    if (!pos) return 0;
+    const color = pos.turn;
+    const start = materialBalance(pos, color);
+    let gain = 0;
+    const n = Math.min(maxPlies, uciMoves.length);
+    for (let i = 0; i < n; i++) {
+        const parsed = parseUci(uciMoves[i]);
+        if (!parsed) break;
+        const move = normalizeMove(pos, parsed);
+        if (!pos.isLegal(move)) break;
+        pos.play(move);
+        if (i % 2 === 1) {
+            gain = materialBalance(pos, color) - start;
+            const next = uciMoves[i + 1] ? parseUci(uciMoves[i + 1]) : undefined;
+            if (!next || !("from" in next)) return gain;
+            const target = pos.board.get(next.to);
+            const piece = pos.board.get(next.from);
+            const isCapture =
+                (target !== undefined && target.color !== pos.turn) ||
+                (piece?.role === "pawn" && pos.epSquare === next.to);
+            if (!isCapture) return gain;
+        }
+    }
+    return gain;
+}
+
+/**
+ * The move attacks at least two non-pawn enemy pieces, one of them worth more than
+ * the moving piece (king = 100): a fork such as a knight on the queen and a bishop.
+ */
+export function bestMoveForks(fen: string, uci: string): boolean {
+    const [pos] = positionFromFen(fen);
+    const parsed = parseUci(uci);
+    if (!pos || !parsed) return false;
+    const move = normalizeMove(pos, parsed);
+    if (!pos.isLegal(move)) return false;
+    const color = pos.turn;
+    pos.play(move);
+    const piece = pos.board.get(move.to);
+    if (!piece) return false;
+    const value = (role: Role) => (role === "king" ? 100 : PIECE_VALUE[role]);
+    const targets = [
+        ...attacks(piece, move.to, pos.board.occupied).intersect(pos.board[opposite(color)]),
+    ]
+        .map((sq) => pos.board.get(sq)?.role)
+        .filter((role): role is Role => role !== undefined && role !== "pawn");
+    return targets.length >= 2 && targets.some((role) => value(role) > value(piece.role));
 }
 
 function stdDev(xs: number[]): number {
@@ -291,6 +374,12 @@ export function classifyGame(input: ClassifyInput): GameClassification {
                     secondBestWin: before[1] ? winPercent(before[1].score.value, color) : null,
                     opponentPrevLoss: prevLoss,
                     baselineWin: prevWinBefore === null ? null : 100 - prevWinBefore,
+                    missedMaterial: before[0]
+                        ? lineMaterialGain(fenBefore, before[0].uciMoves, cfg.missLineDepth)
+                        : 0,
+                    missedFork: before[0]?.uciMoves[0]
+                        ? bestMoveForks(fenBefore, before[0].uciMoves[0])
+                        : false,
                 },
                 cfg,
             );

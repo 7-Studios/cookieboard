@@ -1,9 +1,11 @@
 import { describe, expect, test } from "vitest";
 import type { ScoreValue } from "@/bindings";
 import {
+    bestMoveForks,
     classifyGame,
     classifyMove,
     gameAccuracy,
+    lineMaterialGain,
     moveAccuracy,
     type PositionAnalysis,
     winPercent,
@@ -44,6 +46,8 @@ const facts = {
     secondBestWin: null,
     opponentPrevLoss: null,
     baselineWin: null,
+    missedMaterial: 0,
+    missedFork: false,
 };
 
 describe("win percent", () => {
@@ -160,6 +164,50 @@ describe("classifyMove thresholds", () => {
         expect(classifyMove({ ...miss, loss: 30, winAfter: 55, baselineWin: 70 }, cfg)).toBe(
             "blunder",
         );
+    });
+
+    test("miss: missed material is a miss even when the drop is blunder-sized", () => {
+        const missed = { ...facts, loss: 40, winBefore: 55, winAfter: 15, missedMaterial: 1 };
+        expect(classifyMove(missed, cfg)).toBe("miss");
+        expect(classifyMove({ ...missed, missedMaterial: 0 }, cfg)).toBe("blunder");
+        expect(classifyMove({ ...missed, missedMaterial: 0, missedFork: true }, cfg)).toBe("miss");
+    });
+});
+
+describe("bestMoveForks", () => {
+    test("a knight hitting queen and bishop is a fork", () => {
+        // Loupi_Lebroye game before 13.Nxg6: Ne4 hits Qf6 and Bd6.
+        const fen = "rn2k2r/pp3pp1/2pbpqnp/8/3P3N/2N3P1/PPPBQP1P/R4RK1 w kq - 5 13";
+        expect(bestMoveForks(fen, "c3e4")).toBe(true);
+    });
+
+    test("a knight hitting two pawns is not", () => {
+        // Nd3 hits the c5 and e5 pawns.
+        const fen = "4k3/8/8/2p1p3/8/8/5N2/4K3 w - - 0 1";
+        expect(bestMoveForks(fen, "f2d3")).toBe(false);
+    });
+
+    test("a rook hitting a knight and a bishop is not", () => {
+        const fen = "4k3/8/8/1n4b1/8/8/8/R3K3 w - - 0 1";
+        expect(bestMoveForks(fen, "a1a5")).toBe(false);
+    });
+});
+
+describe("lineMaterialGain", () => {
+    test("taking a free pawn wins 1", () => {
+        const fen = "rnbqkbnr/ppp2ppp/8/3pp3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 3";
+        expect(lineMaterialGain(fen, ["f3e5", "g8f6", "d2d3"], 6)).toBe(1);
+    });
+
+    test("an even exchange wins nothing", () => {
+        const fen = "r1bqkbnr/1ppp1ppp/p1n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 4";
+        expect(lineMaterialGain(fen, ["b5c6", "d7c6", "e1g1", "f7f6"], 6)).toBe(0);
+    });
+
+    test("a trade in progress is not counted until it ends", () => {
+        // Bxc6 dxc6 Nxe5: the knight takes the pawn after the trade.
+        const fen = "r1bqkbnr/1ppp1ppp/p1n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 4";
+        expect(lineMaterialGain(fen, ["b5c6", "d7c6", "f3e5", "d8d4", "e5f3"], 6)).toBe(1);
     });
 });
 

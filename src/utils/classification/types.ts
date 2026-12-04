@@ -26,7 +26,7 @@ export const CLASSIFICATION_INFO: Record<Classification, string> = {
     book: "A known opening move.",
     inaccuracy: "A small slip that gives away part of your advantage.",
     mistake: "A clear error that makes your position worse.",
-    miss: "Missed chance: your opponent gave something away (a free piece, a winning tactic) and you didn't take it. Your move doesn't lose anything by itself.",
+    miss: "Missed chance: you could have won material (a free piece, a fork, a hanging piece) or punished your opponent's mistake, and didn't.",
     blunder: "A serious error: the move itself loses material or the game.",
 };
 
