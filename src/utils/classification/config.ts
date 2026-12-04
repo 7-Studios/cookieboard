@@ -41,6 +41,11 @@ export const CLASSIFICATION_CONFIG = {
      * (material, a tactic against you), so it is graded as Mistake/Blunder instead.
      */
     missMaxOwnLoss: 5,
+
+    /** Miss (material): the engine's line wins at least this many pawns of material... */
+    missMinMaterial: 1,
+    /** ...within this many plies of its principal variation. */
+    missLineDepth: 6,
 } as const;
 
 export type ClassificationConfig = { [K in keyof typeof CLASSIFICATION_CONFIG]: number };
