@@ -18,10 +18,10 @@ import { unwrap } from "@/utils/unwrap";
 import BoardAnalysis from "../boards/BoardAnalysis";
 import BoardGame from "../boards/BoardGame";
 import { TreeStateProvider } from "../common/TreeStateContext";
-import Puzzles from "../puzzles/Puzzles";
 import { BoardTab } from "./BoardTab";
 import ConfirmChangesModal from "./ConfirmChangesModal";
 import NewTabHome from "./NewTabHome";
+import Train from "../train/Train";
 
 import "react-mosaic-component/react-mosaic-component.css";
 
@@ -379,7 +379,7 @@ function TabSwitch({ tab }: { tab: Tab }) {
             <BoardAnalysis />
           </TreeStateProvider>
         ))
-        .with("puzzles", () => (
+        .with("train", () => (
           <TreeStateProvider id={tab.value}>
             <Mosaic<ViewId>
               renderTile={(id) => fullLayout[id]}
@@ -387,7 +387,7 @@ function TabSwitch({ tab }: { tab: Tab }) {
               onChange={handleLayoutChange}
               resize={{ minimumPaneSizePercentage: 0 }}
             />
-            <Puzzles id={tab.value} />
+            <Train id={tab.value} />
           </TreeStateProvider>
         ))
         .exhaustive()}

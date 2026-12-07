@@ -2,13 +2,13 @@
 import { AppShellSection, Tooltip, UnstyledButton } from "@mantine/core";
 import {
   type Icon,
+  IconBarbell,
   IconChess,
   IconCpu,
   IconDatabase,
   IconFiles,
   IconLayoutSidebarLeftCollapse,
   IconLayoutSidebarLeftExpand,
-  IconPuzzle,
   IconSettings,
   IconTrophy,
   IconUser,
@@ -106,10 +106,10 @@ export function SideBar() {
     match({ to: "/files", fuzzy: true }) !== false ||
     match({ to: "/databases", fuzzy: true }) !== false;
 
-  const openPuzzles = () => {
+  const openTrain = () => {
     navigate({ to: "/" });
     createTab({
-      tab: { name: t("Home.PuzzleTraining"), type: "puzzles" },
+      tab: { name: t("Train.TabName"), type: "train" },
       setTabs,
       setActiveTab,
     });
@@ -162,10 +162,10 @@ export function SideBar() {
 
         <NavLink url="/engines" icon={IconCpu} label={t("SideBar.Engines")} collapsed={collapsed} />
         <NavAction
-          icon={IconPuzzle}
-          label={t("SideBar.Puzzles")}
+          icon={IconBarbell}
+          label={t("SideBar.Train")}
           collapsed={collapsed}
-          onClick={openPuzzles}
+          onClick={openTrain}
         />
         <NavLink
           url="/accounts"
