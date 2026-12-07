@@ -68,6 +68,16 @@ const firstTab: Tab = {
     },
 };
 
+// Tabs of the removed Puzzles section open as Train tabs.
+try {
+    const stored = sessionStorage.getItem("tabs");
+    if (stored?.includes('"type":"puzzles"')) {
+        sessionStorage.setItem("tabs", stored.replaceAll('"type":"puzzles"', '"type":"train"'));
+    }
+} catch {
+    // storage unavailable
+}
+
 export const tabsAtom = atomWithStorage<Tab[]>(
     "tabs",
     [firstTab],

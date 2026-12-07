@@ -33,7 +33,7 @@ import {
   IconChess,
   IconClock,
   IconFileImport,
-  IconPuzzle,
+  IconBarbell,
   IconTarget,
   IconTargetArrow,
 } from "@tabler/icons-react";
@@ -235,16 +235,16 @@ export default function NewTabHome({ id }: { id: string }) {
       },
     },
     {
-      icon: <IconPuzzle size={60} />,
-      title: t("Home.Card.Puzzle.Title"),
-      description: t("Home.Card.Puzzle.Desc"),
-      label: t("Home.Card.Puzzle.Button"),
+      icon: <IconBarbell size={60} />,
+      title: t("Home.Card.Train.Title"),
+      description: t("Home.Card.Train.Desc"),
+      label: t("Home.Card.Train.Button"),
       onClick: () => {
         setTabs((prev) => {
           const tab = prev.find((t) => t.value === id);
           if (!tab) return prev;
-          tab.name = t("Home.PuzzleTraining");
-          tab.type = "puzzles";
+          tab.name = t("Train.TabName");
+          tab.type = "train";
           return [...prev];
         });
       },

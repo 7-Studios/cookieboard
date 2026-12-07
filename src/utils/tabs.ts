@@ -59,7 +59,8 @@ const gameOriginSchema = z.discriminatedUnion("kind", [
 export const tabSchema = z.object({
     name: z.string(),
     value: z.string(),
-    type: z.enum(["new", "play", "analysis", "puzzles"]),
+    // "puzzles" tabs from before the Train section open as Train tabs.
+    type: z.enum(["new", "play", "analysis", "train"]),
     gameOrigin: gameOriginSchema,
 });
 
