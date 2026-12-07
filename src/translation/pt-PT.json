@@ -732,10 +732,9 @@
     "TimeControl.Correspondence": "Correspondência",
     "TimeControl.Rapid": "Semi-Rápidas",
     "TimeControl.UltraBullet": "UltraBullet",
-    "Train.Analysing": "Analisando…",
     "Train.BestMove": "Melhor lance",
-    "Train.Drill.KQK": "R+D vs R",
-    "Train.Drill.KRK": "R+T vs R",
+    "Train.Drill.kqk": "Mate com dama",
+    "Train.Drill.krk": "Mate com torre",
     "Train.EngineFailed": "O Stockfish não respondeu. Verifique o motor em Motores.",
     "Train.Goal": "Dê mate no rei sozinho. Melhor possível: mate em {{count}}.",
     "Train.GoalNoBest": "Dê mate no rei sozinho.",
@@ -749,6 +748,7 @@
     "Train.NoEngine.Title": "Nenhum motor instalado",
     "Train.PositionN": "Posição {{n}}",
     "Train.Positions": "Posições iniciais",
+    "Train.PremoveHint": "Você já pode deixar o próximo lance engatilhado.",
     "Train.Random": "Aleatória",
     "Train.RandomPosition": "Posição aleatória",
     "Train.Restart": "Reiniciar",
@@ -760,10 +760,11 @@
     "Train.Result.Insufficient": "Peça perdida: empate",
     "Train.Result.Repetition": "Repetição tripla: empate",
     "Train.Result.Stalemate": "Afogamento: empate",
+    "Train.Solved": "{{solved}}/{{total}} resolvidas",
+    "Train.SolvedIn": "Melhor: mate em {{count}} lances",
     "Train.TabName": "Treinar",
     "Train.TakeBack": "Voltar lance",
     "Train.Thinking": "Stockfish está pensando…",
-    "Train.Title": "Treino de finais",
     "Train.YourMove": "Sua vez"
   }
 }

@@ -822,10 +822,9 @@
     "TimeControl.Correspondence": "Correspondence",
     "TimeControl.Rapid": "Rapid",
     "TimeControl.UltraBullet": "UltraBullet",
-    "Train.Analysing": "Analysing…",
     "Train.BestMove": "Best move",
-    "Train.Drill.KQK": "K+Q vs K",
-    "Train.Drill.KRK": "K+R vs K",
+    "Train.Drill.kqk": "Queen mate",
+    "Train.Drill.krk": "Rook mate",
     "Train.EngineFailed": "Stockfish did not answer. Check the engine in Engines.",
     "Train.Goal": "Checkmate the lone king. Best possible: mate in {{count}}.",
     "Train.GoalNoBest": "Checkmate the lone king.",
@@ -839,6 +838,7 @@
     "Train.NoEngine.Title": "No engine installed",
     "Train.PositionN": "Position {{n}}",
     "Train.Positions": "Starting positions",
+    "Train.PremoveHint": "You can already queue your next move.",
     "Train.Random": "Random",
     "Train.RandomPosition": "Random position",
     "Train.Restart": "Restart",
@@ -850,10 +850,11 @@
     "Train.Result.Insufficient": "Piece lost: draw",
     "Train.Result.Repetition": "Threefold repetition: draw",
     "Train.Result.Stalemate": "Stalemate: draw",
+    "Train.Solved": "{{solved}}/{{total}} solved",
+    "Train.SolvedIn": "Best: mate in {{count}} moves",
     "Train.TabName": "Train",
     "Train.TakeBack": "Take back",
     "Train.Thinking": "Stockfish is thinking…",
-    "Train.Title": "Endgame training",
     "Train.YourMove": "Your move"
   }
 }
