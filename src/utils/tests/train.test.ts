@@ -21,7 +21,7 @@ function material(fen: string) {
 describe("train drills", () => {
     for (const drill of Object.values(DRILLS)) {
         it(`${drill.id}: every start is legal, White to move and distinct`, () => {
-            expect(drill.positions.length).toBeGreaterThanOrEqual(10);
+            expect(drill.positions.length).toBe(20);
             expect(new Set(drill.positions).size).toBe(drill.positions.length);
             const expected = drill.piece === "queen" ? "KQk" : "KRk";
             for (const fen of drill.positions) {

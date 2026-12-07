@@ -14,8 +14,8 @@ export type Drill = {
 };
 
 /**
- * Hand-picked starts, White to move. The last ones of each list are short but
- * hide a stalemate trap (e.g. K+R: Rh2?? with the king on a1).
+ * Hand-picked starts, White to move. Number 15 of each list is short but hides
+ * a stalemate trap (e.g. K+R: Rh2?? with the king on a1).
  */
 const KQK_POSITIONS = [
     "8/8/8/4k3/8/8/8/KQ6 w - - 0 1",
@@ -33,6 +33,11 @@ const KQK_POSITIONS = [
     "7Q/8/8/8/2k5/8/8/7K w - - 0 1",
     "8/8/8/6k1/8/8/8/1Q2K3 w - - 0 1",
     "8/8/8/8/8/8/8/k1K4Q w - - 0 1",
+    "8/8/8/8/8/2k5/8/4K2Q w - - 0 1",
+    "8/8/8/8/8/8/k7/2Q1K3 w - - 0 1",
+    "4k3/8/8/8/8/8/Q7/4K3 w - - 0 1",
+    "8/8/2k5/8/8/8/8/5KQ1 w - - 0 1",
+    "8/8/8/8/5k2/8/8/Q6K w - - 0 1",
 ];
 
 const KRK_POSITIONS = [
@@ -51,6 +56,11 @@ const KRK_POSITIONS = [
     "3k4/8/8/8/8/8/8/2K4R w - - 0 1",
     "8/8/8/3k4/8/8/8/K1R5 w - - 0 1",
     "8/8/8/8/8/8/8/k1K4R w - - 0 1",
+    "8/8/8/8/8/2k5/8/4K2R w - - 0 1",
+    "8/8/8/8/8/8/k7/2R1K3 w - - 0 1",
+    "4k3/8/8/8/8/8/R7/4K3 w - - 0 1",
+    "8/8/2k5/8/8/8/8/5KR1 w - - 0 1",
+    "8/8/8/8/5k2/8/8/R6K w - - 0 1",
 ];
 
 export const DRILLS: Record<DrillId, Drill> = {

@@ -2,29 +2,30 @@ import type { DrawShape } from "@lichess-org/chessground/draw";
 import type { Key } from "@lichess-org/chessground/types";
 import {
   Alert,
-  Badge,
   Box,
   Button,
-  Divider,
   Group,
+  Loader,
   Paper,
   Portal,
   ScrollArea,
-  SegmentedControl,
-  SimpleGrid,
   Stack,
   Switch,
   Text,
-  Title,
+  Tooltip,
   UnstyledButton,
 } from "@mantine/core";
 import { useElementSize } from "@mantine/hooks";
 import {
+  IconAlertTriangle,
   IconArrowBackUp,
   IconArrowRight,
   IconBulb,
+  IconCheck,
   IconDice5,
   IconRefresh,
+  IconTarget,
+  IconTrophy,
 } from "@tabler/icons-react";
 import { Link } from "@tanstack/react-router";
 import { makeSquare, type NormalMove, parseSquare, parseUci } from "chessops";
@@ -32,13 +33,13 @@ import { chessgroundDests, chessgroundMove } from "chessops/compat";
 import equal from "fast-deep-equal";
 import { atom, useAtom, useAtomValue } from "jotai";
 import { atomFamily, atomWithStorage } from "jotai/utils";
-import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
 import { type BestMoves, commands, type ScoreValue } from "@/bindings";
 import { ENGINE_ARROW_COLORS, ENGINE_ARROW_OPACITY, styledArrow } from "@/chessground/arrows";
-import { Chessground } from "@/chessground/Chessground";
+import { Chessground, type ChessgroundRef } from "@/chessground/Chessground";
 import { enginesAtom, moveHighlightAtom, showCoordinatesAtom, showDestsAtom } from "@/state/atoms";
 import classes from "@/styles/Chessboard.module.css";
 import { positionFromFen } from "@/utils/chessops";
@@ -54,7 +55,9 @@ import {
 import { treeIteratorMainLine } from "@/utils/treeReducer";
 import GameNotation from "../common/GameNotation";
 import MoveControls from "../common/MoveControls";
+import PieceComponent from "../common/Piece";
 import { TreeStateContext } from "../common/TreeStateContext";
+import styles from "./Train.module.css";
 
 /** Engine time for the defending king's reply and for the help line. */
 const DEFENCE_MS = 400;
@@ -79,6 +82,9 @@ const selectionFamily = atomFamily((tab: string) =>
 
 const helpAtom = atomWithStorage<boolean>("train-help", false);
 
+/** Fewest moves the user needed to mate, by "drill-index" (hand-picked starts only). */
+const solvedAtom = atomWithStorage<Record<string, number>>("train-solved", {});
+
 /** Best line per FEN, shared by the hint and the "best possible" target. */
 const analysisCacheAtom = atom(new Map<string, BestMoves>());
 
@@ -93,10 +99,12 @@ async function bestLine(
 ): Promise<BestMoves | null> {
   const id = `train_${tab}_${++runCounter}`;
   signal.id = id;
-  const settings = (engine.settings ?? []).map((s) => ({
-    name: s.name,
-    value: s.value?.toString() ?? "",
-  }));
+  // Short searches of three-piece positions: a few threads and a small hash
+  // are plenty, and a big hash (e.g. 4 GB) would be allocated on every move.
+  const settings = (engine.settings ?? [])
+    .filter((s) => s.name !== "Threads" && s.name !== "Hash")
+    .map((s) => ({ name: s.name, value: s.value?.toString() ?? "" }));
+  settings.push({ name: "Threads", value: "2" }, { name: "Hash", value: "64" });
   const res = await commands.analyzeGame(
     id,
     engine.path,
@@ -151,6 +159,8 @@ function Train({ id }: { id: string }) {
   const moveHighlight = useAtomValue(moveHighlightAtom);
   const showDests = useAtomValue(showDestsAtom);
   const showCoordinates = useAtomValue(showCoordinatesAtom);
+  const [solved, setSolved] = useAtom(solvedAtom);
+  const cgRef = useRef<ChessgroundRef>(null);
   const [thinking, setThinking] = useState(false);
   const [engineError, setEngineError] = useState<string | null>(null);
 
@@ -244,8 +254,24 @@ function Train({ id }: { id: string }) {
         ]
       : [];
 
+  // A move queued while Stockfish was thinking is played as soon as it answers.
+  useEffect(() => {
+    if (endTurn === "white" && mainLine.length > 1 && !outcome) {
+      cgRef.current?.playPremove();
+    }
+  }, [endFen, endTurn, mainLine.length, outcome]);
+
+  useEffect(() => {
+    if (outcome !== "checkmate" || selection.index === null) return;
+    const key = `${selection.drill}-${selection.index}`;
+    setSolved((prev) =>
+      prev[key] !== undefined && prev[key] <= userMoves ? prev : { ...prev, [key]: userMoves },
+    );
+  }, [outcome, selection.drill, selection.index, userMoves, setSolved]);
+
   function select(next: Selection) {
     if (defenceRef.current) cancel(defenceRef.current);
+    cgRef.current?.cancelPremove();
     setSelection(next);
     setFen(next.fen);
     setResult("*");
@@ -278,6 +304,7 @@ function Train({ id }: { id: string }) {
     while (i > 0 && mainLine[i].node.fen.split(" ")[1] !== "b") i--;
     if (i <= 0) return;
     if (defenceRef.current) cancel(defenceRef.current);
+    cgRef.current?.cancelPremove();
     deleteMove(mainLine[i].position);
     setResult("*");
   }
@@ -287,8 +314,11 @@ function Train({ id }: { id: string }) {
     makeMove({ payload: move, mainline: true });
   }
 
-  const dests = pos ? chessgroundDests(pos) : new Map();
-  const canMove = !!engine && atEnd && !outcome && endTurn === "white" && !thinking;
+  const userTurn = endTurn === "white";
+  const dests = pos && userTurn ? chessgroundDests(pos) : new Map();
+  // While Stockfish thinks, the user's pieces stay movable: chessground queues
+  // the move as a premove (turnColor is black).
+  const canMove = !!engine && atEnd && !outcome;
 
   const { ref: parentRef, height: parentHeight } = useElementSize();
   const drill = DRILLS[selection.drill];
@@ -296,7 +326,8 @@ function Train({ id }: { id: string }) {
   const status = (() => {
     if (outcome === "checkmate") {
       return {
-        color: "green",
+        color: "var(--cb-success)",
+        icon: <IconTrophy size={18} />,
         title: t("Train.Result.Checkmate"),
         text:
           bestPossible !== null
@@ -306,19 +337,31 @@ function Train({ id }: { id: string }) {
     }
     if (outcome) {
       return {
-        color: "red",
+        color: "var(--cb-error)",
+        icon: <IconAlertTriangle size={18} />,
         title: t(`Train.Result.${outcome[0].toUpperCase()}${outcome.slice(1)}`),
         text: t("Train.Result.DrawHint"),
       };
     }
-    if (thinking) return { color: "gray", title: t("Train.Thinking"), text: "" };
+    if (thinking) {
+      return {
+        color: "var(--cb-text-secondary)",
+        icon: <Loader size={14} color="var(--cb-text-secondary)" />,
+        title: t("Train.Thinking"),
+        text: t("Train.PremoveHint"),
+      };
+    }
     return {
-      color: "caramel",
+      color: "var(--cb-caramel)",
+      icon: <IconTarget size={18} />,
       title: t("Train.YourMove"),
       text:
         bestPossible !== null ? t("Train.Goal", { count: bestPossible }) : t("Train.GoalNoBest"),
     };
   })();
+
+  const solvedCount = (d: DrillId) =>
+    DRILLS[d].positions.filter((_, i) => solved[`${d}-${i}`] !== undefined).length;
 
   return (
     <>
@@ -326,6 +369,7 @@ function Train({ id }: { id: string }) {
         <Box w="100%" h="100%" ref={parentRef}>
           <Box className={classes.chessboard} style={{ maxWidth: parentHeight }}>
             <Chessground
+              ref={cgRef}
               animation={{ enabled: true }}
               coordinates={showCoordinates !== "no"}
               coordinatesOnSquares={showCoordinates === "all"}
@@ -346,6 +390,7 @@ function Train({ id }: { id: string }) {
                   },
                 },
               }}
+              premovable={{ enabled: true }}
               lastMove={
                 moveHighlight && currentNode.move ? chessgroundMove(currentNode.move) : undefined
               }
@@ -360,25 +405,30 @@ function Train({ id }: { id: string }) {
         <Paper h="100%" withBorder p="md" style={{ overflow: "hidden" }}>
           <ScrollArea h="100%" offsetScrollbars>
             <Stack gap="md">
-              <Group justify="space-between" align="center">
-                <Title order={3}>{t("Train.Title")}</Title>
-                <Badge variant="light" color="gray">
-                  {selection.index === null
-                    ? t("Train.Random")
-                    : t("Train.PositionN", { n: selection.index + 1 })}
-                </Badge>
-              </Group>
-
-              <SegmentedControl
-                fullWidth
-                radius="xl"
-                value={selection.drill}
-                onChange={(v) => selectIndex(v as DrillId, 0)}
-                data={[
-                  { value: "kqk", label: t("Train.Drill.KQK") },
-                  { value: "krk", label: t("Train.Drill.KRK") },
-                ]}
-              />
+              <div className={styles.drills}>
+                {(Object.keys(DRILLS) as DrillId[]).map((d) => (
+                  <UnstyledButton
+                    key={d}
+                    className={styles.drill}
+                    data-active={selection.drill === d || undefined}
+                    onClick={() => selection.drill !== d && selectIndex(d, 0)}
+                  >
+                    <div className={styles.drillPieces}>
+                      <PieceComponent piece={{ role: "king", color: "white" }} size={34} />
+                      <PieceComponent piece={{ role: DRILLS[d].piece, color: "white" }} size={34} />
+                    </div>
+                    <div>
+                      <div className={styles.drillTitle}>{t(`Train.Drill.${d}`)}</div>
+                      <div className={styles.drillMeta}>
+                        {t("Train.Solved", {
+                          solved: solvedCount(d),
+                          total: DRILLS[d].positions.length,
+                        })}
+                      </div>
+                    </div>
+                  </UnstyledButton>
+                ))}
+              </div>
 
               {!engine && (
                 <Alert color="yellow" title={t("Train.NoEngine.Title")}>
@@ -388,25 +438,32 @@ function Train({ id }: { id: string }) {
                 </Alert>
               )}
 
-              <Paper withBorder p="sm" radius="md">
-                <Stack gap={4}>
-                  <Group gap="xs">
-                    <Badge color={status.color} variant="dot" size="lg">
-                      {status.title}
-                    </Badge>
-                  </Group>
-                  {status.text && (
-                    <Text size="sm" c="dimmed">
-                      {status.text}
-                    </Text>
-                  )}
-                  {engineError && (
-                    <Text size="sm" c="red">
-                      {engineError}
-                    </Text>
-                  )}
-                </Stack>
-              </Paper>
+              <div
+                className={styles.status}
+                style={{ "--status-color": status.color } as CSSProperties}
+              >
+                <Group justify="space-between" wrap="nowrap" gap="xs">
+                  <div className={styles.statusTitle}>
+                    {status.icon}
+                    {status.title}
+                  </div>
+                  <Text size="xs" c="dimmed" fw={600}>
+                    {selection.index === null
+                      ? t("Train.Random")
+                      : t("Train.PositionN", { n: selection.index + 1 })}
+                  </Text>
+                </Group>
+                {status.text && (
+                  <Text size="sm" c="dimmed" mt={4}>
+                    {status.text}
+                  </Text>
+                )}
+                {engineError && (
+                  <Text size="sm" c="red" mt={4}>
+                    {engineError}
+                  </Text>
+                )}
+              </div>
 
               <Group gap="xs" grow>
                 <Button
@@ -435,8 +492,8 @@ function Train({ id }: { id: string }) {
                 </Button>
               </Group>
 
-              <Paper withBorder p="sm" radius="md">
-                <Stack gap="xs">
+              <div className={styles.help}>
+                <Group justify="space-between" wrap="nowrap">
                   <Switch
                     checked={help}
                     onChange={(e) => setHelp(e.currentTarget.checked)}
@@ -445,64 +502,76 @@ function Train({ id }: { id: string }) {
                     thumbIcon={<IconBulb size={10} />}
                   />
                   {help && !outcome && (
-                    <Group gap="xs">
+                    <Group gap="xs" wrap="nowrap">
                       {hint ? (
                         <>
-                          <Badge variant="light" color="caramel" radius="xl">
-                            {formatScore(hint.score.value, t)}
-                          </Badge>
-                          <Text size="sm">
-                            {t("Train.BestMove")}: <b>{hint.sanMoves[0]}</b>
+                          <Text size="sm" c="dimmed">
+                            {t("Train.BestMove")}{" "}
+                            <Text span fw={700} c="var(--cb-text)">
+                              {hint.sanMoves[0]}
+                            </Text>
                           </Text>
+                          <span className={styles.evalPill}>
+                            {formatScore(hint.score.value, t)}
+                          </span>
                         </>
                       ) : (
-                        <Text size="sm" c="dimmed">
-                          {endTurn === "white" ? t("Train.Analysing") : t("Train.Thinking")}
-                        </Text>
+                        <Loader size={14} color="var(--cb-text-secondary)" />
                       )}
                     </Group>
                   )}
-                </Stack>
-              </Paper>
-
-              <Divider label={t("Train.Positions")} labelPosition="left" />
-              <SimpleGrid cols={5} spacing={6}>
-                {drill.positions.map((fen, i) => (
-                  <UnstyledButton
-                    key={fen}
-                    onClick={() => selectIndex(drill.id, i)}
-                    style={{
-                      borderRadius: 999,
-                      padding: "4px 0",
-                      textAlign: "center",
-                      fontWeight: 600,
-                      fontSize: 14,
-                      background:
-                        selection.index === i ? "var(--cb-surface-high)" : "var(--cb-surface)",
-                      border: `1px solid ${
-                        selection.index === i ? "var(--cb-caramel)" : "var(--cb-divider)"
-                      }`,
-                    }}
-                  >
-                    {i + 1}
-                  </UnstyledButton>
-                ))}
-              </SimpleGrid>
-              <Button
-                variant="default"
-                radius="xl"
-                leftSection={<IconDice5 size={16} />}
-                onClick={() => selectRandom(drill.id)}
-              >
-                {t("Train.RandomPosition")}
-              </Button>
+                </Group>
+              </div>
             </Stack>
           </ScrollArea>
         </Paper>
       </Portal>
       <Portal target="#bottomRight" style={{ height: "100%" }}>
         <Stack h="100%" gap="xs">
-          <Stack flex={1} gap="xs">
+          <Paper withBorder p="md">
+            <Stack gap="sm">
+              <Group justify="space-between">
+                <span className={styles.sectionLabel}>{t("Train.Positions")}</span>
+                <Button
+                  size="compact-sm"
+                  variant="subtle"
+                  radius="xl"
+                  leftSection={<IconDice5 size={16} />}
+                  onClick={() => selectRandom(drill.id)}
+                >
+                  {t("Train.RandomPosition")}
+                </Button>
+              </Group>
+              <div className={styles.positions}>
+                {drill.positions.map((fen, i) => {
+                  const best = solved[`${drill.id}-${i}`];
+                  return (
+                    <Tooltip
+                      key={fen}
+                      label={t("Train.SolvedIn", { count: best })}
+                      disabled={best === undefined}
+                      openDelay={300}
+                    >
+                      <UnstyledButton
+                        className={styles.position}
+                        data-active={selection.index === i || undefined}
+                        data-solved={best !== undefined || undefined}
+                        onClick={() => selectIndex(drill.id, i)}
+                      >
+                        {i + 1}
+                        {best !== undefined && (
+                          <span className={styles.solvedMark}>
+                            <IconCheck size={10} stroke={3} />
+                          </span>
+                        )}
+                      </UnstyledButton>
+                    </Tooltip>
+                  );
+                })}
+              </div>
+            </Stack>
+          </Paper>
+          <Stack flex={1} gap="xs" mih={0}>
             <GameNotation />
             <MoveControls readOnly />
           </Stack>
