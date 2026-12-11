@@ -36,6 +36,8 @@ import { FAVORITE_YELLOW, useFavorites } from "@/utils/accounts/favorites";
 import { gameKey } from "@/utils/accounts/retention";
 import { getDatabases, query_games, type SuccessDatabaseInfo } from "@/utils/db";
 import { accountOwner } from "@/utils/gameDisplay";
+import { ClassificationIcon } from "@/components/icons/classification/ClassificationIcon";
+import { nonZeroCounts, playerSide } from "@/utils/reports/counts";
 import { useGameReportStats } from "@/utils/reports/latest";
 import { createTab } from "@/utils/tabs";
 import classes from "./DatabaseViewer.module.css";
@@ -62,6 +64,37 @@ function AccuracyColumn({ game }: { game: NormalizedGame }) {
         >
           {stats ? stats[color].accuracy.toFixed(1) : null}
         </span>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Move categories of the account owner from the game's newest Stockfish report:
+ * icon + count for each category with moves, in Game Review order. Nothing when
+ * there is no report or the owner did not play this game.
+ */
+function ClassificationStrip({ game, owner }: { game: NormalizedGame; owner: string | null }) {
+  const { t } = useTranslation();
+  const stats = useGameReportStats(game);
+  const side = playerSide(game, owner);
+  if (!stats || !side) return null;
+  const items = nonZeroCounts(stats[side].counts);
+  if (items.length === 0) return null;
+  return (
+    <div className={classes.classifications}>
+      {items.map(({ classification, count }) => (
+        <Tooltip
+          key={classification}
+          label={t(`Classification.${classification}`)}
+          withArrow
+          openDelay={200}
+        >
+          <span className={classes.classification}>
+            <ClassificationIcon classification={classification} size={16} title={false} />
+            {count}
+          </span>
+        </Tooltip>
       ))}
     </div>
   );
@@ -109,12 +142,15 @@ function GameHistoryCard({
           <IconStar size="1rem" />
         )}
       </ActionIcon>
-      <GameFooter
-        opening={opening}
-        plies={game.ply_count}
-        ending={final?.ending}
-        className={classes.meta}
-      />
+      <div className={classes.meta}>
+        <GameFooter
+          opening={opening}
+          plies={game.ply_count}
+          ending={final?.ending}
+          className={classes.footer}
+        />
+        <ClassificationStrip game={game} owner={owner} />
+      </div>
     </UnstyledButton>
   );
 }

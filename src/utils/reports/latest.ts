@@ -1,5 +1,6 @@
 import { BaseDirectory, exists, readDir, readTextFile } from "@tauri-apps/plugin-fs";
 import useSWR from "swr";
+import type { ClassificationCounts } from "@/utils/classification/types";
 import { averageLoss, estimateGameRating } from "@/utils/classification/gameRating";
 import { getMainLine, parsePGN } from "@/utils/chess";
 import { type GameReport, gameHash, parseReport, reportDirectory } from "./format";
@@ -9,6 +10,8 @@ type Side = "white" | "black";
 export interface SideStats {
     accuracy: number;
     gameRating: number | null;
+    /** Moves per category, from the report as reclassified on load. */
+    counts: ClassificationCounts;
 }
 
 /** Game Rating of each side from a report (average loss per move, see gameRating). */
@@ -58,7 +61,7 @@ export async function latestStockfishReportByHash(hash: string): Promise<GameRep
 }
 
 /**
- * Accuracy and Game Rating of both players from the game's newest Stockfish
+ * Accuracy, Game Rating and move counts of both players from the game's newest Stockfish
  * report; undefined while loading, null without one.
  */
 export function useGameReportStats(game: {
@@ -77,8 +80,16 @@ export function useGameReportStats(game: {
                 black: game.black_elo,
             });
             return {
-                white: { accuracy: report.summary.white.accuracy, gameRating: ratings.white },
-                black: { accuracy: report.summary.black.accuracy, gameRating: ratings.black },
+                white: {
+                    accuracy: report.summary.white.accuracy,
+                    gameRating: ratings.white,
+                    counts: report.summary.white.counts,
+                },
+                black: {
+                    accuracy: report.summary.black.accuracy,
+                    gameRating: ratings.black,
+                    counts: report.summary.black.counts,
+                },
             };
         },
         { revalidateOnFocus: false },

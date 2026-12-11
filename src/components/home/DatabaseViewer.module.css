@@ -34,6 +34,32 @@
   left: calc(12px + 96px + 12px + 3.2rem + 12px);
   right: 12px;
   bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: var(--cb-space-3);
+}
+
+.footer {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Owner's move categories from the report: [icon count] pairs, right of the opening. */
+.classifications {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.classification {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--cb-text-secondary);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Report accuracy, one chip per player line (22px rows + 4px gap, like .player). */
