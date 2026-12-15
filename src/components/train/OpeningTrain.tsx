@@ -133,6 +133,8 @@ type Session = {
   picking: boolean;
   opening: string;
   records: Record<number, UserMoveRecord>;
+  /** Classifications of the opponent's moves, by ply (board and move list only). */
+  opponentMarks: Record<number, Classification>;
   /** Engine evaluation (cp, White's view) of the position after `ply` plies. */
   evals: Record<number, number>;
   hints: number;
@@ -148,6 +150,7 @@ const sessionFamily = atomFamily((_tab: string) =>
     picking: true,
     opening: "",
     records: {},
+    opponentMarks: {},
     evals: {},
     hints: 0,
     hintFens: [],
@@ -369,6 +372,7 @@ function OpeningTrain({ id }: { id: string }) {
       picking: false,
       opening: openingId,
       records: {},
+      opponentMarks: {},
       evals: {},
       hints: 0,
       hintFens: [],
@@ -398,7 +402,10 @@ function OpeningTrain({ id }: { id: string }) {
         Object.entries(s.records).filter(([k]) => Number(k) < ply),
       );
       const evals = Object.fromEntries(Object.entries(s.evals).filter(([k]) => Number(k) < ply));
-      return { ...s, records, evals, feedback: null, end: null };
+      const opponentMarks = Object.fromEntries(
+        Object.entries(s.opponentMarks).filter(([k]) => Number(k) < ply),
+      );
+      return { ...s, records, evals, opponentMarks, feedback: null, end: null };
     });
   }
 
@@ -419,11 +426,13 @@ function OpeningTrain({ id }: { id: string }) {
     if (!playing || session.end || outcome || endTurn === userColor || paused) return;
     if (root.fen !== INITIAL_FEN) return;
     if (plies < theory.length) {
-      const move = parseUci(theory[plies].uci);
-      const timer = setTimeout(
-        () => move && appendMove({ payload: move, opponent: true }),
-        THEORY_DELAY_MS,
-      );
+      const expected = theory[plies];
+      const move = parseUci(expected.uci);
+      const timer = setTimeout(() => {
+        if (!move) return;
+        appendMove({ payload: move, opponent: true });
+        markOpponent(plies + 1, expected.fenBefore, expected.uci, "book", expected.san);
+      }, THEORY_DELAY_MS);
       return () => clearTimeout(timer);
     }
     let cancelled = false;
@@ -453,8 +462,24 @@ function OpeningTrain({ id }: { id: string }) {
         }
         const pick = pickOpponentMove(lines, endTurn, selection.level);
         const move = pick ? parseUci(pick.uci) : undefined;
-        if (!move) return;
+        if (!pick || !move) return;
         appendMove({ payload: move, opponent: true });
+        const own = lines.find((l) => l.uciMoves[0] === pick.uci);
+        const graded = own
+          ? classifyGame({
+              initialFen: endFen,
+              moves: [pick.uci],
+              analysis: [
+                { best: lines, novelty: false, is_sacrifice: false },
+                {
+                  best: [{ score: own.score, uciMoves: [], sanMoves: [] }],
+                  novelty: false,
+                  is_sacrifice: false,
+                },
+              ],
+            }).moves[0]?.classification
+          : undefined;
+        markOpponent(plies + 1, endFen, pick.uci, graded ?? "good", pick.san);
       })
       .finally(() => !cancelled && setThinking(false));
     return () => {
@@ -515,17 +540,43 @@ function OpeningTrain({ id }: { id: string }) {
 
   // --- The user's moves ----------------------------------------------------------
 
+  /** Grades an opponent's move for the board and the move list. */
+  function markOpponent(
+    ply: number,
+    fenBefore: string,
+    uci: string,
+    classification: Classification,
+    san: string,
+  ) {
+    const [before] = positionFromFen(fenBefore);
+    const move = parseUci(uci);
+    if (!before || !move) return;
+    before.play(move);
+    const fenAfter = makeFen(before.toSetup());
+    const color: Color = userColor === "white" ? "black" : "white";
+    storeClassification(
+      ply,
+      { ply, san, classification, accuracy: 100, bestSan: null },
+      fenBefore,
+      fenAfter,
+      uci,
+      color,
+    );
+    setSession((s) => ({ ...s, opponentMarks: { ...s.opponentMarks, [ply]: classification } }));
+  }
+
   function storeClassification(
     ply: number,
     record: UserMoveRecord,
     fenBefore: string,
     fenAfter: string,
     uci: string,
+    color: Color = userColor,
   ) {
     setLiveClassification(classificationKey(ply, fenAfter), {
       ply,
       halfMoves: ply,
-      color: userColor,
+      color,
       uci,
       san: record.san,
       fenBefore,
@@ -741,29 +792,24 @@ function OpeningTrain({ id }: { id: string }) {
     const s = arrow(feedback.expectedUci, ENGINE_ARROW_COLORS[0]);
     if (s) shapes.push(s);
   }
-  // The icon of the user's latest move stays on its square after the
-  // opponent answers, unless the opponent moved onto that square.
+  // Icons of the current move and of the one before it (the user's move and
+  // the opponent's answer), unless the later move landed on the earlier square.
+  const markOf = (n: (typeof mainLine)[number]["node"]) =>
+    session.records[n.halfMoves]?.classification ?? session.opponentMarks[n.halfMoves];
   const currentIndex = mainLine.findIndex((n) => n.node === currentNode);
-  const iconNode = [currentIndex, currentIndex - 1]
+  const iconNodes = [currentIndex, currentIndex - 1]
     .filter((i) => i >= 1)
     .map((i) => mainLine[i].node)
-    .find((n) => session.records[n.halfMoves] && n.move && "to" in n.move);
-  const iconRecord = iconNode ? session.records[iconNode.halfMoves] : undefined;
-  const iconTo = iconNode?.move && "to" in iconNode.move ? iconNode.move.to : undefined;
-  const covered =
-    iconNode !== currentNode &&
-    currentNode.move &&
-    "to" in currentNode.move &&
-    currentNode.move.to === iconTo;
-  if (iconRecord && iconTo !== undefined && !covered) {
-    const html = classificationBoardSvg(iconRecord.classification);
-    if (html) {
-      shapes.push({
-        orig: makeSquare(iconTo) as Key,
-        customSvg: { html, center: "orig" },
-      });
-    }
-  } else if (
+    .filter((n) => markOf(n) && n.move && "to" in n.move);
+  const currentTo = currentNode.move && "to" in currentNode.move ? currentNode.move.to : undefined;
+  for (const n of iconNodes) {
+    const to = n.move && "to" in n.move ? n.move.to : undefined;
+    if (to === undefined || (n !== currentNode && to === currentTo)) continue;
+    const html = classificationBoardSvg(markOf(n)!);
+    if (html) shapes.push({ orig: makeSquare(to) as Key, customSvg: { html, center: "orig" } });
+  }
+  if (
+    !markOf(currentNode) &&
     currentNode.move &&
     feedback?.kind === "theory-wrong" &&
     !feedback.undone &&
