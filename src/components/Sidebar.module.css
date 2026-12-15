@@ -110,3 +110,47 @@
   border-radius: 0 4px 4px 0;
   background-color: var(--cb-caramel);
 }
+
+.update {
+  color: var(--cb-caramel-light);
+}
+
+.update:disabled {
+  cursor: default;
+}
+
+.updateBadge {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--cb-radius-full);
+  background-color: var(--cb-caramel);
+  box-shadow: var(--cb-shadow-sm);
+}
+
+.update:hover .updateBadge {
+  background-color: var(--cb-caramel-deep);
+}
+
+.pulse {
+  animation: update-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes update-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 var(--cb-caramel-border);
+  }
+  50% {
+    box-shadow: 0 0 0 6px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse {
+    animation: none;
+  }
+}

@@ -1,11 +1,12 @@
 "use no memo";
-import { AppShellSection, Tooltip, UnstyledButton } from "@mantine/core";
+import { AppShellSection, Loader, Tooltip, UnstyledButton } from "@mantine/core";
 import {
   type Icon,
   IconBarbell,
   IconChess,
   IconCpu,
   IconDatabase,
+  IconDownload,
   IconFiles,
   IconLayoutSidebarLeftCollapse,
   IconLayoutSidebarLeftExpand,
@@ -20,6 +21,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { activeTabAtom, sidebarCollapsedAtom, tabsAtom } from "@/state/atoms";
 import { createTab } from "@/utils/tabs";
+import { useAppUpdate } from "@/utils/useAppUpdate";
 import { CookieBoardLogo } from "./CookieBoardLogo";
 import classes from "./Sidebar.module.css";
 
@@ -91,6 +93,37 @@ function NavAction({
         {!collapsed && <span className={classes.label}>{label}</span>}
       </UnstyledButton>
     </NavTooltip>
+  );
+}
+
+function UpdateButton({ collapsed }: { collapsed: boolean }) {
+  const { t } = useTranslation();
+  const { update, progress, install } = useAppUpdate();
+  if (!update) return null;
+
+  const downloading = progress !== null;
+  const label = downloading
+    ? t("SideBar.Updating", { percent: Math.round(progress * 100) })
+    : t("SideBar.Update", { version: update.version });
+
+  return (
+    <Tooltip label={label} position="right" openDelay={150}>
+      <UnstyledButton
+        aria-label={label}
+        className={cx(classes.link, classes.update)}
+        onClick={install}
+        disabled={downloading}
+      >
+        <span className={cx(classes.updateBadge, { [classes.pulse]: !downloading })}>
+          {downloading ? (
+            <Loader size={14} color="white" />
+          ) : (
+            <IconDownload size={16} stroke={2.4} color="white" />
+          )}
+        </span>
+        {!collapsed && <span className={classes.label}>{label}</span>}
+      </UnstyledButton>
+    </Tooltip>
   );
 }
 
@@ -176,6 +209,7 @@ export function SideBar() {
       </AppShellSection>
 
       <AppShellSection className={classes.footer}>
+        <UpdateButton collapsed={collapsed} />
         <NavLink
           url="/settings"
           icon={IconSettings}

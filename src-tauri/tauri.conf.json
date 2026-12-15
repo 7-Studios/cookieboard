@@ -1,6 +1,7 @@
 {
   "bundle": {
     "active": true,
+    "createUpdaterArtifacts": true,
     "category": "BoardGame",
     "copyright": "",
     "windows": {
@@ -51,6 +52,15 @@
   "mainBinaryName": "cookieboard",
   "identifier": "com.sevencookies.cookieboard",
   "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDMxMUM4RjM2MDkxNDMzMkYKUldRdk14UUpObzhjTVRiK3VSQi9OREM4OEtaaTcwa0RUTUhLQW9PbllVajZTYTZ1RHV6R0xPT2UK",
+      "endpoints": [
+        "https://github.com/7CookiesStudio/CookieBoard/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    },
     "deep-link": {
       "desktop": {
         "schemes": [
