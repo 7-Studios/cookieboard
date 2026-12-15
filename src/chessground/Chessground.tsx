@@ -23,7 +23,7 @@ const BOARD_COORDINATE_COLORS: Record<string, { white: string; black: string }> 
   maple2: { white: "#e2c89f", black: "#963" },
   leather: { white: "#d1d1c9", black: "#c28e16" },
   green: { white: "#ffd", black: "#6d8753" },
-  brown: { white: "#f0d9b5", black: "#946f51" },
+  brown: { white: "#edd6b0", black: "#b88762" },
   "pink-pyramid": { white: "#e8e9b7", black: "#ed7272" },
   marble: { white: "#93ab91", black: "#4f644e" },
   "green-plastic": { white: "#f2f9bb", black: "#59935d" },
