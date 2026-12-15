@@ -56,8 +56,6 @@ export interface TreeStoreState extends TreeState {
     appendMove: (args: { payload: Move; clock?: number; opponent?: boolean }) => void;
 
     makeMoves: (args: { payload: string[]; mainline?: boolean; changeHeaders?: boolean }) => void;
-    /** Brings the main line in step with a game being watched live (see `syncLiveMainline`). */
-    syncLiveMoves: (moves: string[], clocks?: (number | undefined)[]) => void;
     deleteMove: (path?: number[]) => void;
     promoteVariation: (path: number[]) => void;
     promoteToMainline: (path: number[]) => void;
@@ -252,12 +250,6 @@ export const createTreeStore = (id?: string, initialTree?: TreeState) => {
                             changeHeaders,
                         });
                     }
-                }),
-            ),
-        syncLiveMoves: (moves, clocks) =>
-            set(
-                produce((state) => {
-                    syncLiveMainline(state, moves, clocks);
                 }),
             ),
         goToEnd: () =>
@@ -584,66 +576,6 @@ export const createTreeStore = (id?: string, initialTree?: TreeState) => {
 
     return createStore<TreeStoreState>()(stateCreator);
 };
-
-/**
- * Makes the main line match the moves of a game being watched live (SAN or UCI,
- * from the start position), with clocks in milliseconds. Moves already there are
- * kept; a new move goes in front of its siblings, so anything the viewer explored
- * from that position becomes a variation. The board follows the game only when the
- * viewer was at the end of the main line. Returns how many moves were added.
- */
-export function syncLiveMainline(
-    state: Draft<TreeState>,
-    moves: string[],
-    clocks?: (number | undefined)[],
-): number {
-    const endBefore = Array.from(treeIteratorMainLine(state.root)).pop()!.position;
-    const following =
-        state.position.length === endBefore.length && state.position.every((p) => p === 0);
-    const [pos] = positionFromFen(state.root.fen);
-    if (!pos) return 0;
-    let node = state.root;
-    const path: number[] = [];
-    let added = 0;
-    let lastSan: string | null = null;
-    for (const [i, raw] of moves.entries()) {
-        const move = parseSanOrUci(pos, raw);
-        if (!move) break;
-        const san = makeSan(pos, move);
-        pos.play(move);
-        const clock = clocks?.[i];
-        const index = node.children.findIndex((n) => n.san === san);
-        if (index === -1) {
-            node.children.unshift(
-                createNode({
-                    fen: makeFen(pos.toSetup()),
-                    move,
-                    san,
-                    halfMoves: node.halfMoves + 1,
-                    clock,
-                }),
-            );
-            added++;
-            lastSan = san;
-        } else {
-            if (index > 0) {
-                const [existing] = node.children.splice(index, 1);
-                node.children.unshift(existing);
-                added++;
-                lastSan = san;
-            }
-            if (clock !== undefined) node.children[0].clock = clock / 1000;
-        }
-        node = node.children[0];
-        path.push(0);
-    }
-    if (added > 0 && following) {
-        state.position = path;
-        // A burst (the first load, a reconnect) stays quiet; one or two moves play.
-        if (added <= 2 && lastSan) playMoveSound(lastSan, { gameOver: pos.isEnd() });
-    }
-    return added;
-}
 
 function makeMove({
     state,
