@@ -240,9 +240,20 @@ export const defaultPanelTabAtom = atomWithStorage<"analysis" | "database" | "an
     { getOnInit: true },
 );
 export const forcedEnPassantAtom = atomWithStorage<boolean>("forced-ep", false);
+/**
+ * Coordinates are shown inside the edge squares by default (v3, 2026-12-15); a
+ * board that showed them on every square keeps that.
+ */
+function defaultCoordinates(): "edge" | "all" {
+    try {
+        return localStorage.getItem("show-coordinates-v2") === '"all"' ? "all" : "edge";
+    } catch {
+        return "edge";
+    }
+}
 export const showCoordinatesAtom = atomWithStorage<"no" | "edge" | "all">(
-    "show-coordinates-v2",
-    "no",
+    "show-coordinates-v3",
+    defaultCoordinates(),
     undefined,
     { getOnInit: true },
 );
