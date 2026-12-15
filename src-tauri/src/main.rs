@@ -318,7 +318,10 @@ fn main() {
             #[cfg(desktop)]
             app.handle().plugin(tauri_plugin_cli::init())?;
 
-            // CookieBoard: no auto-updater (upstream releases would replace the fork).
+            // Updates come from CookieBoard's own GitHub releases (tauri.conf.json).
+            #[cfg(desktop)]
+            app.handle()
+                .plugin(tauri_plugin_updater::Builder::new().build())?;
 
             log::info!("Finished rust initialization");
 

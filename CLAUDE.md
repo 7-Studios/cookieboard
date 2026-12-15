@@ -1,14 +1,14 @@
 # CookieBoard
 
-Private fork of [En Croissant](https://github.com/franciscoBSalgueiro/en-croissant) (GPL-3.0) for Luka's personal use.
+Fork of [En Croissant](https://github.com/franciscoBSalgueiro/en-croissant) (GPL-3.0) for Luka's personal use.
 
 Goal: a chess desktop app with chess.com-style UX (left navigation, clear game tabs, friendly analysis) dressed in the **Cookie design system** shared with CookieRunner, CookieHouse, CookieFinance and CineCookie.
 
 - Talk to Luka in Portuguese (pt-BR). Code, commits and PRs in English.
-- Remotes: `origin` = 7CookiesStudio/CookieBoard (private), `upstream` = en-croissant. Never push to upstream.
+- Remotes: `origin` = 7CookiesStudio/CookieBoard (public), `upstream` = en-croissant. Never push to upstream.
 - Default branch is `main`. Luka's rule: no pull requests; small commits pushed straight to `main`.
 - Telemetry (PostHog) is removed; do not add analytics.
-- Bundle identifier is `com.sevencookies.cookieboard`. On first launch `src-tauri/src/migration.rs` copies data from the old `org.encroissant.app` folder if the new one is empty (via a `.migrating` staging folder, rewriting engine paths in `engines.json`). On Windows it also copies the WebView2 localStorage (settings, tabs) before the webview starts, and `src/utils/legacyPaths.ts` then points stored paths at the new folder once. The auto-updater is removed on purpose (upstream releases would replace the fork).
+- Bundle identifier is `com.sevencookies.cookieboard`. On first launch `src-tauri/src/migration.rs` copies data from the old `org.encroissant.app` folder if the new one is empty (via a `.migrating` staging folder, rewriting engine paths in `engines.json`). On Windows it also copies the WebView2 localStorage (settings, tabs) before the webview starts, and `src/utils/legacyPaths.ts` then points stored paths at the new folder once. The app updates itself from CookieBoard's own releases: `tauri-plugin-updater` reads `latest.json` from `7CookiesStudio/CookieBoard/releases/latest` (public repo), which `release.yml` uploads (`includeUpdaterJson`) and signs with the `TAURI_PRIVATE_KEY` / `TAURI_KEY_PASSWORD` secrets; the public key is in `tauri.conf.json`. Only a published (non-draft) release counts as latest. When an update exists, `useAppUpdate` shows a caramel download button above Settings in the sidebar.
 
 ## Stack
 
