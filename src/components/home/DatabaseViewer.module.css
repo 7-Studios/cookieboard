@@ -13,7 +13,8 @@
   border-radius: var(--cb-radius-sm);
   border: 1px solid var(--cb-divider);
   background-color: var(--cb-surface);
-  transition: background-color 120ms ease;
+  /* No background transition: WebKit (macOS) repaints the whole row on every
+     frame of it, and the hover felt laggy there. */
 }
 
 .card:hover {

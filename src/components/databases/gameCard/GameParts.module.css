@@ -141,6 +141,9 @@
   border-radius: 8px;
   overflow: hidden;
   box-shadow: var(--cb-shadow-sm);
+  /* Own compositing layer: a hover on the row around it repaints the row's
+     background without repainting 64 squares and the piece SVGs. */
+  transform: translateZ(0);
 }
 
 .light {
