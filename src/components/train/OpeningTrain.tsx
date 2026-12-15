@@ -17,6 +17,7 @@ import {
 import { useElementSize } from "@mantine/hooks";
 import {
   IconArrowBackUp,
+  IconArrowLeft,
   IconArrowRight,
   IconBook,
   IconBulb,
@@ -217,8 +218,28 @@ function formatEval(cp: number | undefined) {
   return `${pawns > 0 ? "+" : ""}${pawns.toFixed(1)}`;
 }
 
-function lineText(opening: TrainOpening) {
-  return opening.line.map((san, i) => (i % 2 === 0 ? `${i / 2 + 1}.${san}` : san)).join(" ");
+/** The theory line as move-pair chips; the user's own moves stand out. */
+function LineChips({ opening }: { opening: TrainOpening }) {
+  const pairs: string[][] = [];
+  opening.line.forEach((san, i) => {
+    if (i % 2 === 0) pairs.push([san]);
+    else pairs[pairs.length - 1].push(san);
+  });
+  const userIndex = opening.side === "white" ? 0 : 1;
+  return (
+    <div className={styles.lineChips}>
+      {pairs.map((pair, n) => (
+        <span key={n} className={styles.lineChip}>
+          <span className={styles.lineNo}>{n + 1}.</span>
+          {pair.map((san, j) => (
+            <span key={j} className={j === userIndex ? styles.lineOwn : undefined}>
+              {san}
+            </span>
+          ))}
+        </span>
+      ))}
+    </div>
+  );
 }
 
 function OpeningTrain({ id }: { id: string }) {
@@ -253,14 +274,17 @@ function OpeningTrain({ id }: { id: string }) {
   const playing = !session.picking;
 
   // A session lives in memory; a tree from elsewhere (mates, an old run) is reset.
+  // While picking, the board must be empty: a tree restored with the tab (an
+  // earlier run) would otherwise show its moves over the starting position.
+  const strayMoves = session.picking && root.children.length > 0;
   useEffect(() => {
-    if (root.fen !== INITIAL_FEN || session.id === 0) {
+    if (root.fen !== INITIAL_FEN || session.id === 0 || strayMoves) {
       setFen(INITIAL_FEN);
       setResult("*");
       if (session.id === 0) setSession((s) => ({ ...s, id: 1, picking: true }));
       else setSession((s) => ({ ...s, picking: true, end: null, feedback: null }));
     }
-  }, [root.fen, session.id, setFen, setResult, setSession]);
+  }, [root.fen, session.id, strayMoves, setFen, setResult, setSession]);
 
   const mainLine = useMemo(() => Array.from(treeIteratorMainLine(root)), [root]);
   const end = mainLine[mainLine.length - 1];
@@ -379,6 +403,9 @@ function OpeningTrain({ id }: { id: string }) {
   }
 
   const feedback = session.feedback;
+  /** A bad move waits for "Try again" or "Continue" (shown in place of Hint / Restart). */
+  const awaitingChoice =
+    feedback?.kind === "classified" && isBadMove(feedback.classification) && !feedback.acknowledged;
   const paused =
     feedback?.kind === "classifying" ||
     (feedback?.kind === "theory-wrong" && !feedback.undone) ||
@@ -627,6 +654,24 @@ function OpeningTrain({ id }: { id: string }) {
     })();
   }
 
+  /** Ply of the user's latest move on the main line, or null. */
+  const lastUserPly = (() => {
+    for (let p = plies; p >= 1; p--) {
+      const mover: Color = mainLine[p - 1].node.fen.split(" ")[1] === "w" ? "white" : "black";
+      if (mover === userColor) return p;
+    }
+    return null;
+  })();
+
+  /** Takes back the user's latest move (and the opponent's answer). */
+  function takeBack() {
+    if (lastUserPly === null) return;
+    cancelAll();
+    setThinking(false);
+    setHint(null);
+    undoFrom(lastUserPly);
+  }
+
   function tryAgain() {
     if (feedback?.kind !== "classified") return;
     undoFrom(feedback.ply);
@@ -696,12 +741,25 @@ function OpeningTrain({ id }: { id: string }) {
     const s = arrow(feedback.expectedUci, ENGINE_ARROW_COLORS[0]);
     if (s) shapes.push(s);
   }
-  const currentRecord = session.records[currentNode.halfMoves];
-  if (currentNode.move && currentRecord && "to" in currentNode.move) {
-    const html = classificationBoardSvg(currentRecord.classification);
+  // The icon of the user's latest move stays on its square after the
+  // opponent answers, unless the opponent moved onto that square.
+  const currentIndex = mainLine.findIndex((n) => n.node === currentNode);
+  const iconNode = [currentIndex, currentIndex - 1]
+    .filter((i) => i >= 1)
+    .map((i) => mainLine[i].node)
+    .find((n) => session.records[n.halfMoves] && n.move && "to" in n.move);
+  const iconRecord = iconNode ? session.records[iconNode.halfMoves] : undefined;
+  const iconTo = iconNode?.move && "to" in iconNode.move ? iconNode.move.to : undefined;
+  const covered =
+    iconNode !== currentNode &&
+    currentNode.move &&
+    "to" in currentNode.move &&
+    currentNode.move.to === iconTo;
+  if (iconRecord && iconTo !== undefined && !covered) {
+    const html = classificationBoardSvg(iconRecord.classification);
     if (html) {
       shapes.push({
-        orig: makeSquare(currentNode.move.to) as Key,
+        orig: makeSquare(iconTo) as Key,
         customSvg: { html, center: "orig" },
       });
     }
@@ -817,7 +875,7 @@ function OpeningTrain({ id }: { id: string }) {
         <div className={styles.drillTitle}>
           {t(`Train.Opening.${o.id}`, { defaultValue: o.name })}
         </div>
-        <div className={styles.drillMeta}>{lineText(o)}</div>
+        <LineChips opening={o} />
       </div>
     </UnstyledButton>
   );
@@ -904,6 +962,17 @@ function OpeningTrain({ id }: { id: string }) {
                 </>
               ) : (
                 <>
+                  <Button
+                    variant="subtle"
+                    color="gray"
+                    radius="xl"
+                    size="compact-sm"
+                    leftSection={<IconArrowLeft size={16} />}
+                    onClick={choose}
+                    style={{ alignSelf: "flex-start" }}
+                  >
+                    {t("Train.Openings.Back")}
+                  </Button>
                   <div className={styles.drill} data-active>
                     <div className={styles.drillPieces}>
                       <PieceComponent piece={{ role: "knight", color: opening.side }} size={34} />
@@ -918,9 +987,6 @@ function OpeningTrain({ id }: { id: string }) {
                         })}
                       </div>
                     </div>
-                    <Button size="compact-sm" variant="subtle" radius="xl" onClick={choose}>
-                      {t("Train.Openings.Change")}
-                    </Button>
                   </div>
 
                   {session.end ? (
@@ -1021,34 +1087,40 @@ function OpeningTrain({ id }: { id: string }) {
                           {engineError}
                         </Text>
                       )}
-                      {feedback?.kind === "classified" &&
-                        isBadMove(feedback.classification) &&
-                        !feedback.acknowledged && (
-                          <Group gap="xs" mt="sm" grow>
-                            <Button
-                              radius="xl"
-                              size="xs"
-                              leftSection={<IconArrowBackUp size={14} />}
-                              onClick={tryAgain}
-                            >
-                              {t("Train.Openings.TryAgain")}
-                            </Button>
-                            <Button
-                              variant="default"
-                              radius="xl"
-                              size="xs"
-                              rightSection={<IconArrowRight size={14} />}
-                              onClick={acknowledge}
-                            >
-                              {t("Train.Openings.Continue")}
-                            </Button>
-                          </Group>
-                        )}
                     </div>
                   )}
 
-                  {!session.end && (
+                  {!session.end && awaitingChoice && (
                     <Group gap="xs" grow>
+                      <Button
+                        radius="xl"
+                        leftSection={<IconArrowBackUp size={16} />}
+                        onClick={tryAgain}
+                      >
+                        {t("Train.Openings.TryAgain")}
+                      </Button>
+                      <Button
+                        variant="default"
+                        radius="xl"
+                        rightSection={<IconArrowRight size={16} />}
+                        onClick={acknowledge}
+                      >
+                        {t("Train.Openings.Continue")}
+                      </Button>
+                    </Group>
+                  )}
+
+                  {!session.end && !awaitingChoice && (
+                    <Group gap="xs" grow>
+                      <Button
+                        variant="default"
+                        radius="xl"
+                        leftSection={<IconArrowBackUp size={16} />}
+                        onClick={takeBack}
+                        disabled={lastUserPly === null}
+                      >
+                        {t("Train.TakeBack")}
+                      </Button>
                       <Button
                         variant="default"
                         radius="xl"
@@ -1071,18 +1143,12 @@ function OpeningTrain({ id }: { id: string }) {
                   )}
 
                   <div className={styles.help}>
-                    <Group justify="space-between" wrap="nowrap">
-                      <Stack gap={2}>
-                        <Text size="sm" fw={600}>
-                          {t("Train.Openings.Level")}:{" "}
-                          {t(`Train.Openings.Level.${selection.level}`)}
-                        </Text>
-                        <Text size="xs" c="dimmed">
-                          {hint && hint.fen === endFen
-                            ? t("Train.Openings.HintShown", { san: hint.san })
-                            : t(`Train.Openings.Level.${selection.level}.Desc`)}
-                        </Text>
-                      </Stack>
+                    <Group justify="space-between" wrap="nowrap" gap="xs">
+                      <Text size="sm" fw={600} truncate>
+                        {hint && hint.fen === endFen
+                          ? t("Train.Openings.HintShown", { san: hint.san })
+                          : `${t("Train.Openings.Level")}: ${t(`Train.Openings.Level.${selection.level}`)}`}
+                      </Text>
                       {lastEval !== undefined && (
                         <span className={styles.evalPill}>{formatEval(lastEval)}</span>
                       )}

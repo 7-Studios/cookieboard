@@ -42,6 +42,13 @@ export const TRAIN_OPENINGS: TrainOpening[] = [
         description: "White offers the c-pawn to pull Black's d-pawn away from the centre.",
     },
     {
+        id: "english",
+        name: "English Opening",
+        side: "white",
+        line: ["c4", "e5", "Nc3"],
+        description: "White controls d5 from the flank, like a Sicilian with an extra tempo.",
+    },
+    {
         id: "sicilian",
         name: "Sicilian Defence",
         side: "black",
@@ -61,6 +68,13 @@ export const TRAIN_OPENINGS: TrainOpening[] = [
         side: "black",
         line: ["e4", "e6", "d4", "d5"],
         description: "Black challenges e4 with d5, backed by the e6 pawn.",
+    },
+    {
+        id: "kings-indian",
+        name: "King's Indian Defence",
+        side: "black",
+        line: ["d4", "Nf6", "c4", "g6", "Nc3", "Bg7"],
+        description: "Black lets White take the centre, castles and strikes back with e5 or c5.",
     },
 ];
 
