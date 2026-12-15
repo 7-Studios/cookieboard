@@ -39,8 +39,7 @@
       "../aixchess.duckdb_extension": "aixchess.duckdb_extension",
       "resources/vision/": "vision/"
     },
-    "targets": "all",
-    "createUpdaterArtifacts": false
+    "targets": "all"
   },
   "build": {
     "beforeDevCommand": "pnpm prepare:aix-extension && pnpm start-vite",
