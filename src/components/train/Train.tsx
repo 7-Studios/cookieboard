@@ -57,7 +57,9 @@ import GameNotation from "../common/GameNotation";
 import MoveControls from "../common/MoveControls";
 import PieceComponent from "../common/Piece";
 import { TreeStateContext } from "../common/TreeStateContext";
+import OpeningTrain from "./OpeningTrain";
 import styles from "./Train.module.css";
+import { TrainModeSwitch, trainModeFamily } from "./TrainModeSwitch";
 
 /** Engine time for the defending king's reply and for the help line. */
 const DEFENCE_MS = 400;
@@ -140,7 +142,7 @@ function formatScore(score: ScoreValue | undefined, t: TFunction) {
   return `${pawns > 0 ? "+" : ""}${pawns.toFixed(2)}`;
 }
 
-function Train({ id }: { id: string }) {
+function MateTrain({ id }: { id: string }) {
   const { t } = useTranslation();
   const store = useContext(TreeStateContext)!;
   const root = useStore(store, (s) => s.root);
@@ -405,6 +407,7 @@ function Train({ id }: { id: string }) {
         <Paper h="100%" withBorder p="md" style={{ overflow: "hidden" }}>
           <ScrollArea h="100%" offsetScrollbars>
             <Stack gap="md">
+              <TrainModeSwitch id={id} />
               <div className={styles.drills}>
                 {(Object.keys(DRILLS) as DrillId[]).map((d) => (
                   <UnstyledButton
@@ -579,6 +582,11 @@ function Train({ id }: { id: string }) {
       </Portal>
     </>
   );
+}
+
+function Train({ id }: { id: string }) {
+  const mode = useAtomValue(trainModeFamily(id));
+  return mode === "openings" ? <OpeningTrain id={id} /> : <MateTrain id={id} />;
 }
 
 export default Train;

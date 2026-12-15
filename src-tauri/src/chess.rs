@@ -476,6 +476,10 @@ pub struct AnalysisOptions {
     #[serde(default)]
     #[specta(optional)]
     pub early_stop: bool,
+    /// Lines per position (default 2). The opening trainer asks for more.
+    #[serde(default)]
+    #[specta(optional)]
+    pub multipv: Option<u16>,
 }
 
 /// Win% of a score (Lichess curve, cp clamped to ±1000), for stability checks.
@@ -582,16 +586,17 @@ pub async fn analyze_game(
             false,
         )?;
 
+        let multipv = options.multipv.unwrap_or(2).max(1).to_string();
         let mut extra_options = uci_options.clone();
         if !extra_options.iter().any(|x| x.name == "MultiPV") {
             extra_options.push(EngineOption {
                 name: "MultiPV".to_string(),
-                value: "2".to_string(),
+                value: multipv.clone(),
             });
         } else {
             extra_options.iter_mut().for_each(|x| {
                 if x.name == "MultiPV" {
-                    x.value = "2".to_string();
+                    x.value = multipv.clone();
                 }
             });
         }
