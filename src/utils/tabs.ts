@@ -56,20 +56,12 @@ const gameOriginSchema = z.discriminatedUnion("kind", [
     }),
 ]);
 
-/** A game being watched while it is played (see `src/utils/live.ts`). */
-export const liveSourceSchema = z.discriminatedUnion("kind", [
-    z.object({ kind: z.literal("lichess"), gameId: z.string() }),
-    z.object({ kind: z.literal("chesscom"), url: z.string(), player: z.string() }),
-]);
-export type LiveSource = z.infer<typeof liveSourceSchema>;
-
 export const tabSchema = z.object({
     name: z.string(),
     value: z.string(),
     // "puzzles" tabs from before the Train section open as Train tabs.
     type: z.enum(["new", "play", "analysis", "train"]),
     gameOrigin: gameOriginSchema,
-    live: liveSourceSchema.optional(),
 });
 
 export type GameOrigin = z.infer<typeof gameOriginSchema>;
