@@ -38,9 +38,9 @@ const LINES = [
 ];
 
 describe("opening data", () => {
-    it("has three openings for each side", () => {
-        expect(TRAIN_OPENINGS.filter((o) => o.side === "white")).toHaveLength(3);
-        expect(TRAIN_OPENINGS.filter((o) => o.side === "black")).toHaveLength(3);
+    it("has four openings for each side", () => {
+        expect(TRAIN_OPENINGS.filter((o) => o.side === "white")).toHaveLength(4);
+        expect(TRAIN_OPENINGS.filter((o) => o.side === "black")).toHaveLength(4);
         expect(new Set(TRAIN_OPENINGS.map((o) => o.id)).size).toBe(TRAIN_OPENINGS.length);
     });
 
