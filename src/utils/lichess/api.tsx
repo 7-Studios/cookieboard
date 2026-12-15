@@ -385,14 +385,15 @@ export async function downloadLichess(
   games: number,
   setProgress: (progress: number) => void,
   token?: string,
+  max: number | null = KEEP_RECENT,
 ) {
   let url = `${baseURL}/games/user/${player}?perfType=ultraBullet,bullet,blitz,rapid,classical,correspondence&rated=true`;
   if (timestamp) {
     // Later syncs: everything since the last stored game.
     url += `&sort=dateAsc&since=${timestamp}`;
-  } else {
-    // First sync: only the most recent games (the account keeps KEEP_RECENT).
-    url += `&max=${KEEP_RECENT}`;
+  } else if (max !== null) {
+    // Full fetch: only the `max` most recent games (null = every game).
+    url += `&max=${max}`;
   }
   const path = await resolve(await getDatabasesDir(), `${player}_lichess.pgn`);
 

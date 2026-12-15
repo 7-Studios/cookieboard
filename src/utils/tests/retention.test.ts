@@ -1,5 +1,15 @@
 import { describe, expect, test } from "vitest";
-import { gameKey, newestArchivesCovering, planRetention } from "@/utils/accounts/retention";
+import {
+    dropKnownGames,
+    estimatedSyncBytes,
+    formatBytes,
+    gameKey,
+    goesDeeper,
+    newestArchivesCovering,
+    pgnGameKey,
+    planRetention,
+    splitPgnGames,
+} from "@/utils/accounts/retention";
 
 /** Game n played on day n (higher n = more recent). */
 const game = (n: number, site = "Chess.com") => ({
@@ -67,5 +77,57 @@ describe("account retention", () => {
             "2020/01",
         ]);
         expect(newestArchivesCovering([], [])).toEqual([]);
+    });
+});
+
+describe("sync limit", () => {
+    test("a custom limit keeps that many recent games plus favorites", () => {
+        const favorites = new Set([game(1)].map(gameKey));
+        const plan = planRetention(games(1, 300), favorites, 250);
+        expect(plan.keep).toHaveLength(251);
+        expect(plan.remove).toHaveLength(49);
+    });
+
+    test("null keeps every game", () => {
+        const plan = planRetention(games(1, 300), new Set(), null);
+        expect(plan.keep).toHaveLength(300);
+        expect(plan.remove).toEqual([]);
+    });
+
+    test("a fetch goes deeper only when the limit grows", () => {
+        expect(goesDeeper(100, 100)).toBe(false);
+        expect(goesDeeper(50, 100)).toBe(false);
+        expect(goesDeeper(250, 100)).toBe(true);
+        expect(goesDeeper(null, 100)).toBe(true);
+        expect(goesDeeper(null, null)).toBe(false);
+        expect(goesDeeper(1000, null)).toBe(false);
+    });
+
+    test("estimated size", () => {
+        expect(formatBytes(estimatedSyncBytes("chesscom", 100))).toBe("270 KB");
+        expect(formatBytes(estimatedSyncBytes("lichess", 10000))).toBe("14.0 MB");
+        expect(formatBytes(estimatedSyncBytes("chesscom", 0))).toBe("1 KB");
+    });
+});
+
+describe("deeper fetch drops games already stored", () => {
+    const pgn = (site: string, date: string, time: string, black: string) =>
+        `[Event "Live Chess"]\n[Site "${site}"]\n[Date "${date}"]\n[White "luk7otemido"]\n[Black "${black}"]\n[UTCDate "${date}"]\n[UTCTime "${time}"]\n\n1. e4 e5 1-0`;
+
+    test("chess.com games by UTC date, time and players", () => {
+        const text = [
+            pgn("Chess.com", "2026.01.02", "12:01:00", "opponent1"),
+            pgn("Chess.com", "2026.01.03", "12:02:00", "opponent2"),
+        ].join("\n\n");
+        expect(splitPgnGames(text)).toHaveLength(2);
+        const fresh = dropKnownGames(text, new Set([gameKey(game(1))]));
+        expect(fresh).toHaveLength(1);
+        expect(fresh[0]).toContain("opponent2");
+    });
+
+    test("lichess games by URL", () => {
+        const text = `${pgn("https://lichess.org/a", "2026.01.02", "12:00:00", "x")}\r\n\r\n${pgn("https://lichess.org/b", "2026.01.02", "12:00:00", "x")}\r\n`;
+        expect(pgnGameKey(splitPgnGames(text)[1])).toBe("https://lichess.org/b");
+        expect(dropKnownGames(text, new Set(["https://lichess.org/a"]))).toHaveLength(1);
     });
 });

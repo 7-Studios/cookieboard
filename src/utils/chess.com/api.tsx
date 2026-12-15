@@ -120,12 +120,16 @@ async function fetchArchiveGames(player: string, archive: string) {
 
 /**
  * Writes the player's games to `<databases dir>/<player>_chesscom.pgn` for conversion.
- * - First sync (`timestamp` null): only the KEEP_RECENT most recent games, reading
- *   monthly archives from the newest back until there are enough.
+ * - Full fetch (`timestamp` null): the `max` most recent games (null = every game),
+ *   reading monthly archives from the newest back until there are enough.
  * - Later syncs: every archive from the month of the last stored game on (games
  *   already in the database are skipped by the conversion).
  */
-export async function downloadChessCom(player: string, timestamp: number | null) {
+export async function downloadChessCom(
+  player: string,
+  timestamp: number | null,
+  max: number | null = KEEP_RECENT,
+) {
   const archives = (await getGameArchives(player)).archives;
   const file = await resolve(await getDatabasesDir(), `${player}_chesscom.pgn`);
   info(`Found ${archives.length} archives for ${player}`);
@@ -136,15 +140,17 @@ export async function downloadChessCom(player: string, timestamp: number | null)
   const collected: Game[] = [];
 
   if (timestamp === null) {
-    for (const archive of [...archives].reverse()) {
+    for (const [i, archive] of [...archives].reverse().entries()) {
       const games = await fetchArchiveGames(player, archive);
       if (!games) return;
       collected.push(...games);
-      progress(Math.min(99, (collected.length / KEEP_RECENT) * 100));
-      if (collected.length >= KEEP_RECENT) break;
+      progress(
+        Math.min(99, max === null ? (i / archives.length) * 100 : (collected.length / max) * 100),
+      );
+      if (max !== null && collected.length >= max) break;
     }
     collected.sort((a, b) => a.end_time - b.end_time);
-    collected.splice(0, Math.max(0, collected.length - KEEP_RECENT));
+    if (max !== null) collected.splice(0, Math.max(0, collected.length - max));
   } else {
     const timestampDate = new Date(timestamp);
     const approximateDate = new Date(timestampDate.getFullYear(), timestampDate.getMonth(), 1);
