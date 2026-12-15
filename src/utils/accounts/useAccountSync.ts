@@ -1,7 +1,7 @@
 import { notifications } from "@mantine/notifications";
 import { basename, resolve } from "@tauri-apps/api/path";
 import { info } from "@tauri-apps/plugin-log";
-import { useAtomValue, useSetAtom } from "jotai";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useTranslation } from "react-i18next";
 import { commands, type DatabaseInfo, events } from "@/bindings";
 import { databaseConversionStateAtom, storedDatabasesDirAtom } from "@/state/atoms";
@@ -9,8 +9,9 @@ import { downloadChessCom } from "@/utils/chess.com/api";
 import { query_games } from "@/utils/db";
 import { downloadLichess } from "@/utils/lichess/api";
 import { unwrap } from "@/utils/unwrap";
-import { KEEP_RECENT } from "./retention";
-import { applyAccountRetention, syncAccountAvatars } from "./sync";
+import { goesDeeper } from "./retention";
+import { applyAccountRetention, dropStoredGames, syncAccountAvatars } from "./sync";
+import { accountSyncKey, accountSyncSettingsAtom, DEFAULT_SYNC_SETTING } from "./syncSettings";
 
 export interface AccountSyncParams {
     type: "lichess" | "chesscom";
@@ -38,13 +39,15 @@ async function lastGameDate(database: DatabaseInfo | null): Promise<number | nul
 
 /**
  * Account sync (Accounts card and the Home database viewer): downloads the new
- * games, converts them into the account database, keeps the most recent games and
- * the favorites, and refreshes chess.com avatars.
+ * games, converts them into the account database, keeps the most recent games (as
+ * many as the account's sync setting says, 100 by default) and the favorites, and
+ * refreshes chess.com avatars.
  */
 export function useAccountSync() {
     const { t } = useTranslation();
     const databaseDir = useAtomValue(storedDatabasesDirAtom);
     const setConversionState = useSetAtom(databaseConversionStateAtom);
+    const [settings, setSettings] = useAtom(accountSyncSettingsAtom);
 
     return async function syncAccount({
         type,
@@ -54,22 +57,37 @@ export function useAccountSync() {
         token,
         setProgress,
     }: AccountSyncParams): Promise<void> {
-        const since = await lastGameDate(database);
+        const settingKey = accountSyncKey(type, title);
+        const { keep, fetched } = settings[settingKey] ?? DEFAULT_SYNC_SETTING;
+        const last = await lastGameDate(database);
+        // The limit grew past what was fetched before: fetch the newest `keep`
+        // games again (the ones already stored are dropped before converting).
+        const deeper = last !== null && goesDeeper(keep, fetched);
+        const since = deeper ? null : last;
         const downloaded = database?.type === "success" ? database.game_count : 0;
         if (type === "lichess") {
-            const known = total ?? downloaded + KEEP_RECENT;
+            const known = total ?? downloaded + (keep ?? 0);
             await downloadLichess(
                 title,
                 since,
-                since ? Math.max(0, known - downloaded) : Math.min(known, KEEP_RECENT),
+                since
+                    ? Math.max(0, known - downloaded)
+                    : keep === null
+                      ? known
+                      : Math.min(known, keep),
                 setProgress ?? (() => {}),
                 token,
+                keep,
             );
         } else {
-            await downloadChessCom(title, since);
+            await downloadChessCom(title, since, keep);
         }
         const pgn = await resolve(databaseDir, `${title}_${type}.pgn`);
         const dbPath = pgn.replace(".pgn", ".duckdb");
+        if (deeper) {
+            const fresh = await dropStoredGames(pgn, dbPath);
+            info(`deeper sync of ${dbPath} (keep ${keep ?? "all"}): ${fresh} games not stored yet`);
+        }
         try {
             info(`converting ${pgn} ${since}`);
             setConversionState((prev) => ({
@@ -93,7 +111,8 @@ export function useAccountSync() {
             events.progressEvent.emit({ id: `${type}_${title}`, progress: 100, finished: true });
             await commands.deleteEmptyGames(dbPath);
             // Keep the most recent games and the favorites (see utils/accounts).
-            const result = await applyAccountRetention(dbPath);
+            const result = await applyAccountRetention(dbPath, keep);
+            setSettings((prev) => ({ ...prev, [settingKey]: { keep, fetched: keep } }));
             if (type === "chesscom") {
                 syncAccountAvatars(dbPath, title).catch((e) => console.error(e));
             }

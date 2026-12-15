@@ -1,5 +1,5 @@
 import { info, warn } from "@tauri-apps/plugin-log";
-import { BaseDirectory, exists, remove } from "@tauri-apps/plugin-fs";
+import { BaseDirectory, exists, readTextFile, remove, writeTextFile } from "@tauri-apps/plugin-fs";
 import { commands, type NormalizedGame } from "@/bindings";
 import { getMainLine, parsePGN } from "@/utils/chess";
 import { query_games } from "@/utils/db";
@@ -9,9 +9,9 @@ import { getDatabases } from "@/utils/db";
 import { accountOwner } from "@/utils/gameDisplay";
 import { syncAvatars } from "./avatars";
 import { loadFavorites } from "./favorites";
-import { gameKey, KEEP_RECENT, planRetention } from "./retention";
+import { dropKnownGames, gameKey, type KeepLimit, planRetention } from "./retention";
 
-/** Every game of a database (account databases are small: ~100 games). */
+/** Every game of a database. */
 async function allGames(databaseFile: string): Promise<NormalizedGame[]> {
     const games: NormalizedGame[] = [];
     for (let page = 1; ; page++) {
@@ -40,14 +40,17 @@ export interface RetentionResult {
 }
 
 /**
- * Applies the account rule after a sync: keep the KEEP_RECENT most recent games and
- * every favorite, delete the rest along with their saved reports (reports of
- * favorites and of games still kept are never touched).
+ * Applies the account rule after a sync: keep the `keep` most recent games (null =
+ * all) and every favorite, delete the rest along with their saved reports (reports
+ * of favorites and of games still kept are never touched).
  */
-export async function applyAccountRetention(databaseFile: string): Promise<RetentionResult> {
+export async function applyAccountRetention(
+    databaseFile: string,
+    keep: KeepLimit,
+): Promise<RetentionResult> {
     const games = await allGames(databaseFile);
     const favorites = await loadFavorites(databaseFile);
-    const plan = planRetention(games, favorites, KEEP_RECENT);
+    const plan = planRetention(games, favorites, keep);
     if (plan.remove.length === 0) {
         return { kept: plan.keep.length, removed: 0, reportsRemoved: 0 };
     }
@@ -88,6 +91,18 @@ export async function applyAccountRetention(databaseFile: string): Promise<Reten
         `Sync retention for ${databaseFile}: kept ${plan.keep.length}, removed ${plan.remove.length} games and ${reportsRemoved} report folders`,
     );
     return { kept: plan.keep.length, removed: plan.remove.length, reportsRemoved };
+}
+
+/**
+ * Before converting a deeper fetch into an existing account database: removes from
+ * the downloaded PGN the games the database already has (the conversion only skips
+ * games by date, so they would be stored twice).
+ */
+export async function dropStoredGames(pgnPath: string, databaseFile: string): Promise<number> {
+    const known = new Set((await allGames(databaseFile)).map(gameKey));
+    const fresh = dropKnownGames(await readTextFile(pgnPath), known);
+    await writeTextFile(pgnPath, fresh.join("\n\n"));
+    return fresh.length;
 }
 
 const playersOf = (games: NormalizedGame[]) => games.flatMap((g) => [g.white, g.black]);

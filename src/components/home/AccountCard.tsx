@@ -3,7 +3,9 @@ import {
   Badge,
   Card,
   Group,
+  Popover,
   Progress,
+  Select,
   SimpleGrid,
   Stack,
   Text,
@@ -13,12 +15,14 @@ import {
   IconArrowDownRight,
   IconArrowRight,
   IconArrowUpRight,
+  IconAdjustmentsHorizontal,
   IconCircleCheckFilled,
   IconCloudDownload,
   type IconProps,
   IconRefresh,
   IconTrash,
 } from "@tabler/icons-react";
+import { useAtom } from "jotai";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { DatabaseInfo } from "@/bindings";
@@ -26,6 +30,17 @@ import { events } from "@/bindings";
 import { getDatabases } from "@/utils/db";
 import { capitalize } from "@/utils/format";
 import { useAvatar } from "@/utils/accounts/avatars";
+import {
+  estimatedSyncBytes,
+  formatBytes,
+  KEEP_CHOICES,
+  type KeepLimit,
+} from "@/utils/accounts/retention";
+import {
+  accountSyncKey,
+  accountSyncSettingsAtom,
+  DEFAULT_SYNC_SETTING,
+} from "@/utils/accounts/syncSettings";
 import { useAccountSync } from "@/utils/accounts/useAccountSync";
 import LichessLogo from "./LichessLogo";
 
@@ -118,6 +133,22 @@ export function AccountCard({
 
   const avatar = useAvatar(title, type === "chesscom");
 
+  const [syncSettings, setSyncSettings] = useAtom(accountSyncSettingsAtom);
+  const syncKey = accountSyncKey(type, title);
+  const syncSetting = syncSettings[syncKey] ?? DEFAULT_SYNC_SETTING;
+  const keepValue = (keep: KeepLimit) => (keep === null ? "all" : String(keep));
+  const keepOptions = KEEP_CHOICES.map((keep) => {
+    const games = keep === null ? effectiveTotal : Math.min(keep, effectiveTotal || keep);
+    const size = formatBytes(estimatedSyncBytes(type, games));
+    return {
+      value: keepValue(keep),
+      label:
+        keep === null
+          ? t("Home.Accounts.SyncKeepAll", { games: effectiveTotal, size })
+          : t("Home.Accounts.SyncKeepRecent", { games: keep, size }),
+    };
+  });
+
   return (
     <Card withBorder radius="md" padding="lg">
       <Card.Section withBorder inheritPadding py="xs">
@@ -154,6 +185,37 @@ export function AccountCard({
                 <IconRefresh size="1rem" />
               </ActionIcon>
             </Tooltip>
+            <Popover width={300} position="bottom-end" withArrow shadow="md">
+              <Popover.Target>
+                <Tooltip label={t("Home.Accounts.SyncSettings")}>
+                  <ActionIcon variant="subtle" color="gray" disabled={loading}>
+                    <IconAdjustmentsHorizontal size="1rem" />
+                  </ActionIcon>
+                </Tooltip>
+              </Popover.Target>
+              <Popover.Dropdown>
+                <Stack gap="xs">
+                  <Select
+                    label={t("Home.Accounts.SyncKeep")}
+                    data={keepOptions}
+                    value={keepValue(syncSetting.keep)}
+                    allowDeselect={false}
+                    comboboxProps={{ withinPortal: false }}
+                    onChange={(value) => {
+                      if (!value) return;
+                      const keep = value === "all" ? null : Number(value);
+                      setSyncSettings((prev) => ({
+                        ...prev,
+                        [syncKey]: { ...(prev[syncKey] ?? DEFAULT_SYNC_SETTING), keep },
+                      }));
+                    }}
+                  />
+                  <Text size="xs" c="dimmed">
+                    {t("Home.Accounts.SyncKeepDesc")}
+                  </Text>
+                </Stack>
+              </Popover.Dropdown>
+            </Popover>
             <Tooltip label={t("Home.Accounts.SyncGames")} multiline w={260}>
               <ActionIcon
                 variant="subtle"
