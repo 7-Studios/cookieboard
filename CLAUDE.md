@@ -45,6 +45,7 @@ In the browser (`start-vite`) the app needs a mocked `window.__TAURI_INTERNALS__
 - `src/styles/theme.ts` — Mantine theme (`createCookieTheme`, `cookieCssVariablesResolver`)
 - `src/styles/global.css` — `--cb-*` tokens, Outfit `@font-face`
 - `src/assets/fonts/Outfit-Variable.ttf` — bundled font (OFL 1.1), no CDN
+- `src/components/train/` — Train tab: mates (`Train.tsx`) and openings (`OpeningTrain.tsx`). Openings are listed in `src/utils/trainOpenings.ts`; the opponent's move choice per level and session rules are in `src/utils/openingTrainer.ts`. `src/data/openingBook/<id>.json` is a precomputed Stockfish book (lazy-loaded, used before the live engine): after adding or changing an opening, rebuild it with `node scripts/build-opening-book.ts <stockfish path> [id]` (~2 min per opening at depth 18, 4 plies past the line).
 
 ## Design system (Cookie, CookieRunner base)
 
