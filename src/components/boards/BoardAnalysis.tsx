@@ -47,6 +47,7 @@ import Board from "./Board";
 import BoardControls from "./BoardControls";
 import EditingCard from "./EditingCard";
 import EvalListener from "./EvalListener";
+import { LiveGameBar, useLiveGame } from "./LiveGame";
 
 function BoardAnalysis() {
   const { t } = useTranslation();
@@ -70,6 +71,8 @@ function BoardAnalysis() {
   const store = useContext(TreeStateContext)!;
   useAutoOpenReport();
   useLiveClassification();
+  const live = currentTab?.live;
+  const liveStatus = useLiveGame(store, live);
 
   const dirty = useStore(store, (s) => s.dirty);
 
@@ -195,6 +198,7 @@ function BoardAnalysis() {
     />
   ) : (
     <Stack h="100%" gap="xs">
+      {live && <LiveGameBar live={live} status={liveStatus} />}
       <DetachedEval />
       <GameNotation
         topBar

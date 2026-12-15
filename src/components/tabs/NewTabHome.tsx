@@ -28,12 +28,14 @@ import { DatabaseViewer } from "@/components/home/DatabaseViewer";
 import { unwrap } from "@/utils/unwrap";
 import CreateRepertoireModal from "./CreateRepertoireModal";
 import ImportModal from "./ImportModal";
+import LiveGameModal from "./LiveGameModal";
 import classes from "./NewTabHome.module.css";
 import {
   IconChess,
   IconClock,
   IconFileImport,
   IconBarbell,
+  IconBroadcast,
   IconTarget,
   IconTargetArrow,
 } from "@tabler/icons-react";
@@ -117,6 +119,7 @@ export default function NewTabHome({ id }: { id: string }) {
 
   const [openModal, setOpenModal] = useState(false);
   const [openRepertoireModal, setOpenRepertoireModal] = useState(false);
+  const [openLiveModal, setOpenLiveModal] = useState(false);
   const [, setTabs] = useAtom(tabsAtom);
   const setActiveTab = useSetAtom(activeTabAtom);
 
@@ -235,6 +238,15 @@ export default function NewTabHome({ id }: { id: string }) {
       },
     },
     {
+      icon: <IconBroadcast size={60} />,
+      title: t("Live.Card.Title"),
+      description: t("Live.Card.Desc"),
+      label: t("Live.Card.Button"),
+      onClick: () => {
+        setOpenLiveModal(true);
+      },
+    },
+    {
       icon: <IconBarbell size={60} />,
       title: t("Home.Card.Train.Title"),
       description: t("Home.Card.Train.Desc"),
@@ -260,8 +272,18 @@ export default function NewTabHome({ id }: { id: string }) {
         setActiveTab={setActiveTab}
       />
       <CreateRepertoireModal opened={openRepertoireModal} setOpened={setOpenRepertoireModal} />
+      <LiveGameModal
+        opened={openLiveModal}
+        onClose={() => setOpenLiveModal(false)}
+        onWatch={(live, name) => {
+          setOpenLiveModal(false);
+          setTabs((prev) =>
+            prev.map((tab) => (tab.value === id ? { ...tab, name, type: "analysis", live } : tab)),
+          );
+        }}
+      />
       <Stack gap="lg" pt="sm">
-        <SimpleGrid cols={{ base: 1, sm: 2, lg: 5 }}>
+        <SimpleGrid cols={{ base: 1, sm: 2, md: 3, xl: 6 }}>
           {cards.map((card) => (
             <Card shadow="sm" p="lg" radius="md" withBorder key={card.title}>
               <Stack align="center" h="100%" justify="space-between">
