@@ -1,34 +1,57 @@
 name: Release
 on:
-  push:
-    tags:
-      - "v*"
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to upload to (e.g. v0.16.1); created as a draft if missing"
+        required: true
+      ref:
+        description: "Commit to build (default: the branch the workflow runs on)"
+        required: false
+      platforms:
+        description: "Platforms to build"
+        required: true
+        default: "windows"
+        type: choice
+        options:
+          - windows
+          - macos
+          - linux
+          - all
 
 jobs:
+  matrix:
+    runs-on: ubuntu-latest
+    outputs:
+      include: ${{ steps.pick.outputs.include }}
+    steps:
+      - id: pick
+        env:
+          PLATFORMS: ${{ inputs.platforms }}
+        run: |
+          all='[
+            {"os":"windows","platform":"windows-latest","args":"--bundles nsis","aix_target":"windows_amd64"},
+            {"os":"macos","platform":"macos-latest","args":"--target aarch64-apple-darwin --bundles app,dmg","aix_target":"osx_arm64"},
+            {"os":"macos","platform":"macos-latest","args":"--target x86_64-apple-darwin --bundles app,dmg","aix_target":"osx_amd64"},
+            {"os":"linux","platform":"ubuntu-24.04","args":"","aix_target":"linux_amd64"}
+          ]'
+          if [ "$PLATFORMS" = "all" ]; then pick="$all"; else pick=$(echo "$all" | jq -c --arg os "$PLATFORMS" '[.[] | select(.os == $os)]'); fi
+          echo "include=$(echo "$pick" | jq -c .)" >> "$GITHUB_OUTPUT"
+
   release:
+    needs: matrix
     permissions:
       contents: write
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - platform: "macos-latest" # for Arm based macs (M1 and above).
-            args: "--target aarch64-apple-darwin --bundles app,dmg"
-            aix_target: "osx_arm64"
-          - platform: "macos-latest" # for Intel based macs.
-            args: "--target x86_64-apple-darwin --bundles app,dmg"
-            aix_target: "osx_amd64"
-          - platform: "ubuntu-24.04"
-            args: ""
-            aix_target: "linux_amd64"
-          - platform: "windows-latest"
-            args: "--bundles nsis"
-            aix_target: "windows_amd64"
+        include: ${{ fromJSON(needs.matrix.outputs.include) }}
     runs-on: ${{ matrix.platform }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
 
       - name: Install dependencies (ubuntu only)
         if: matrix.platform == 'ubuntu-24.04'
@@ -79,9 +102,9 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_KEY_PASSWORD }}
           CI: false
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: "v__VERSION__"
-          releaseBody: "See the assets to download and install this version."
+          tagName: ${{ inputs.tag }}
+          releaseName: "CookieBoard ${{ inputs.tag }}"
+          releaseBody: "Baixe o instalador da sua plataforma nos assets abaixo."
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}
