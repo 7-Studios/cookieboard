@@ -1,0 +1,307 @@
+.page {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: clamp(320px, 26%, 420px) minmax(0, 1fr);
+  gap: 22px;
+  height: 100%;
+  padding: 14px 22px 20px;
+  overflow: hidden;
+}
+.dashboard {
+  --accent: var(--mantine-primary-color-4);
+  --win: var(--mantine-color-teal-5);
+  --draw: var(--mantine-color-gray-6);
+  --loss: var(--mantine-color-red-4);
+  container-type: inline-size;
+  height: 100%;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  padding: 0 10px 20px 0;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard header {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+.dashboard h2,
+.heading {
+  margin: 0;
+  line-height: 1.35;
+  font-weight: 650;
+}
+.dashboard h2 {
+  font-size: 1.55rem;
+}
+.heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1rem;
+  flex-wrap: wrap;
+}
+.heading > svg:first-child {
+  color: var(--accent);
+  width: 20px;
+  height: 20px;
+}
+.dashboard small,
+.meta {
+  font-size: 0.8rem;
+  font-weight: 450;
+  color: var(--mantine-color-dimmed);
+  line-height: 1.45;
+}
+.filters {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.filters > div {
+  flex: 1 1 145px;
+  min-width: 0;
+}
+.filters > div:last-child {
+  flex: 1.4 0 auto;
+}
+.card,
+.tile {
+  border-radius: 18px;
+  min-width: 0;
+  background: color-mix(in srgb, var(--mantine-color-text) 3%, var(--mantine-color-body));
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  justify-content: space-between;
+}
+.pair,
+.trio,
+.split,
+.metrics {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.pair {
+  grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.2fr);
+}
+.trio {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.tile {
+  display: flex;
+  align-items: center;
+  padding: 15px;
+  gap: 12px;
+}
+.tile:first-child {
+  background: linear-gradient(
+    110deg,
+    color-mix(in srgb, var(--accent) 14%, var(--mantine-color-body)),
+    transparent
+  );
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.tile strong,
+.metrics strong {
+  display: block;
+  line-height: 1.25;
+  font-size: 1.4rem;
+}
+.emblem {
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: var(--mantine-color-default-hover);
+  width: 42px;
+  height: 42px;
+  color: var(--accent);
+}
+.count {
+  margin-left: auto;
+}
+.results {
+  display: flex;
+  align-items: center;
+  gap: 6%;
+}
+.ring {
+  width: 38%;
+  max-width: 148px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.ring > div {
+  display: grid;
+  align-content: center;
+  text-align: center;
+  background: var(--mantine-color-body);
+  border-radius: 50%;
+  width: 81%;
+  height: 81%;
+}
+.ring strong {
+  font-size: clamp(1rem, 2.2cqw, 1.6rem);
+}
+.legend {
+  flex: 1;
+  display: grid;
+  gap: 12px;
+}
+.legend > div {
+  display: grid;
+  grid-template-columns: 8px 1fr auto 3.6em;
+  align-items: center;
+  font-size: 0.9rem;
+  gap: 7px;
+}
+.legend i {
+  height: 8px;
+  border-radius: 50%;
+}
+.legend small,
+.table {
+  text-align: right;
+}
+.split > div {
+  display: grid;
+  gap: 6px;
+  font-size: 0.85rem;
+}
+.metrics {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.metrics small {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.positive {
+  color: var(--win);
+}
+.negative {
+  color: var(--loss);
+}
+.tableWrap {
+  overflow-x: auto;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+.table th {
+  font-weight: 500;
+  font-size: 0.79rem;
+  color: var(--mantine-color-dimmed);
+}
+.table :is(th, td) {
+  padding: 9px 10px;
+}
+.table td {
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+.table :is(th, td):first-child {
+  text-align: left;
+  padding-left: 0;
+  white-space: normal;
+  min-width: 140px;
+  font-weight: 600;
+}
+.table :is(th, td):nth-child(6) {
+  width: 24%;
+  min-width: 100px;
+  text-align: left;
+}
+.table tbody tr:hover {
+  background: var(--mantine-color-default-hover);
+}
+.heat {
+  min-width: 500px;
+  display: grid;
+  gap: 4px;
+}
+.heat > div {
+  display: grid;
+  grid-template-columns: 3.2rem repeat(24, minmax(0, 1fr));
+  gap: 4px;
+  align-items: center;
+}
+.heat span {
+  height: clamp(18px, 2.35cqw, 32px);
+  border-radius: 4px;
+  background: var(--mantine-color-default-hover);
+}
+.heat span[tabindex]:hover {
+  outline: 1px solid var(--mantine-color-text);
+}
+.heat small:not(:first-child) {
+  text-align: center;
+}
+@container (max-width:890px) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .results {
+    justify-content: center;
+  }
+  .legend {
+    max-width: 360px;
+  }
+  .count {
+    display: none;
+  }
+}
+@container (max-width:590px) {
+  .emblem {
+    display: none;
+  }
+  .tile {
+    padding: 9px;
+  }
+  .trio {
+    gap: 6px;
+  }
+  .metrics {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .card {
+    padding: 12px;
+  }
+  .ring small {
+    display: none;
+  }
+  .split {
+    grid-template-columns: 1fr;
+  }
+  .results {
+    gap: 12px;
+  }
+  .legend > div {
+    gap: 4px;
+  }
+}
+@media (max-width: 950px) {
+  .page {
+    display: block;
+    overflow: auto;
+    padding: 10px;
+  }
+  .page > div:first-child {
+    height: auto !important;
+    margin-bottom: 20px;
+  }
+  .dashboard {
+    height: auto;
+    overflow: visible;
+    padding-right: 0;
+  }
+}

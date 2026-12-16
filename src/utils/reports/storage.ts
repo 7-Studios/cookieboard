@@ -1,3 +1,4 @@
+import { mutate } from "swr";
 import {
     BaseDirectory,
     exists,
@@ -28,6 +29,7 @@ export async function saveReport(report: GameReport): Promise<void> {
     const dir = reportDirectory(report.gameHash);
     await mkdir(dir, { ...options, recursive: true });
     await writeTextFile(`${dir}/${reportFileName(report)}`, serializeReport(report), options);
+    void mutate((key) => Array.isArray(key) && key[0] === "accountAccuracy");
 }
 
 export async function loadReport(gameHash: string, id: string): Promise<GameReport> {
@@ -37,6 +39,7 @@ export async function loadReport(gameHash: string, id: string): Promise<GameRepo
 
 export async function deleteReport(gameHash: string, id: string): Promise<void> {
     await remove(`${reportDirectory(gameHash)}/${id}.json`, options);
+    void mutate((key) => Array.isArray(key) && key[0] === "accountAccuracy");
 }
 
 /** Saved reports for one game, newest first. Unreadable files are skipped. */

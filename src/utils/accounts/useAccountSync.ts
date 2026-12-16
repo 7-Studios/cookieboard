@@ -1,3 +1,4 @@
+import { mutate } from "swr";
 import { notifications } from "@mantine/notifications";
 import { basename, resolve } from "@tauri-apps/api/path";
 import { info } from "@tauri-apps/plugin-log";
@@ -108,11 +109,13 @@ export function useAccountSync() {
                     null,
                 ),
             );
-            events.progressEvent.emit({ id: `${type}_${title}`, progress: 100, finished: true });
             await commands.deleteEmptyGames(dbPath);
             // Keep the most recent games and the favorites (see utils/accounts).
             const result = await applyAccountRetention(dbPath, keep);
             setSettings((prev) => ({ ...prev, [settingKey]: { keep, fetched: keep } }));
+            events.progressEvent.emit({ id: `${type}_${title}`, progress: 100, finished: true });
+            // Retention can replace games without changing the total count.
+            void mutate((key) => Array.isArray(key) && key[0] === "accountStats");
             if (type === "chesscom") {
                 syncAccountAvatars(dbPath, title).catch((e) => console.error(e));
             }

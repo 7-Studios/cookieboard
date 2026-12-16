@@ -120,9 +120,9 @@ async getOpeningFromName(name: string) : Promise<Result<string, string>> {
     else return { status: "error", error: e  as any };
 }
 },
-async getPlayersGameInfo(file: string, player: string) : Promise<Result<PlayerGameInfo, string>> {
+async getPlayersGameInfo(file: string, player: string, includeOpenings: boolean) : Promise<Result<PlayerGameInfo, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("get_players_game_info", { file, player }) };
+    return { status: "ok", data: await TAURI_INVOKE("get_players_game_info", { file, player, includeOpenings }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -577,7 +577,7 @@ export type ScoreValue =
 export type Sides = "BlackWhite" | "WhiteBlack" | "Any"
 export type SiteStatsData = { site: string; player: string; data: StatsData[] }
 export type SortDirection = "asc" | "desc"
-export type StatsData = { date: string; is_player_white: boolean; player_elo: number; result: GameOutcome; time_control: string }
+export type StatsData = { report_hash?: string | null; utc_time?: string | null; opening?: string | null; opponent_elo?: number | null; date: string; is_player_white: boolean; player_elo: number; result: GameOutcome; time_control: string }
 export type TimeControl = { initialTime: bigint; increment: bigint }
 export type Token = { type: "ParenOpen" } | { type: "ParenClose" } | { type: "Comment"; value: string } | { type: "San"; value: string } | { type: "Header"; value: { tag: string; value: string } } | { type: "Nag"; value: string } | { type: "Outcome"; value: string }
 export type TournamentQuery = { options: QueryOptions<TournamentSort>; name: string | null }

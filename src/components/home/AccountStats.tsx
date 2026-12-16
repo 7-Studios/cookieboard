@@ -1,0 +1,309 @@
+import {
+  Group,
+  NumberInput,
+  Paper,
+  SegmentedControl,
+  Select,
+  Stack,
+  TextInput,
+  Tooltip,
+} from "@mantine/core";
+import { IconChessKing, IconInfoCircle } from "@tabler/icons-react";
+import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import {
+  accountGames,
+  groups,
+  recentGames,
+  type AccountSource,
+  type Game,
+} from "@/utils/accounts/stats";
+import { Heading } from "./PersonalCardPanels/StatsHeading";
+import { StatsAccuracy } from "./PersonalCardPanels/StatsAccuracy";
+import { Activity } from "./PersonalCardPanels/StatsActivity";
+import { Ratings, Performance } from "./PersonalCardPanels/StatsRatings";
+import { Results, Ranking, TimeControls } from "./PersonalCardPanels/StatsResults";
+import OpeningsPanel from "./PersonalCardPanels/OpeningsPanel";
+import css from "./AccountStats.module.css";
+
+export default function AccountStats({
+  sources,
+  name,
+  players,
+  setName,
+}: {
+  sources: AccountSource[];
+  name: string;
+  players: string[];
+  setName: (name: string) => void;
+}) {
+  const { t } = useTranslation();
+  const [account, setAccount] = useState("all");
+  const [speed, setSpeed] = useState("all");
+  const [period, setPeriod] = useState("all");
+  const [quantity, setQuantity] = useState("all");
+  const [custom, setCustom] = useState<number | string>(100);
+  const limit = quantity === "all" ? null : Number(quantity === "custom" ? custom : quantity);
+  const [side, setSide] = useState("all");
+  const [tab, setTab] = useState("overview");
+  const [pool, setPool] = useState("");
+  const all = useMemo(() => accountGames(sources), [sources]);
+  const file = sources.some((s) => s.file === account) ? account : "all";
+  const available = useMemo(
+    () => all.filter((g) => file === "all" || g.file === file),
+    [all, file],
+  );
+  const speeds = useMemo(() => groups(available, (g) => g.speed), [available]);
+  const control = speeds.some((s) => s.name === speed) ? speed : "all";
+  const [today] = useState(() => Date.now());
+  const since = new Date(today);
+  since.setHours(0, 0, 0, 0);
+  if (period !== "all") since.setDate(since.getDate() - Number(period) + 1);
+  const cutoff = since.getTime();
+  const [start, setStart] = useState("");
+  const [end, setEnd] = useState("");
+  const from = tab === "ratings" && start ? Date.parse(start + "T00:00:00") : null;
+  const to = tab === "ratings" && end ? Date.parse(end + "T23:59:59") : null;
+  const periodGames = useMemo(
+    () =>
+      available.filter(
+        (g) =>
+          (control === "all" || control === g.speed) &&
+          (period === "all" || g.at >= cutoff) &&
+          (from === null || g.at >= from) &&
+          (to === null || g.at <= to),
+      ),
+    [available, control, period, cutoff, from, to],
+  );
+  const games = useMemo(() => recentGames(periodGames, side, limit), [periodGames, side, limit]);
+  const pools = useMemo(() => groups(games, (g) => JSON.stringify([g.file, g.speed])), [games]);
+  const selected = pools.find((p) => p.name === pool) ?? pools[0];
+  const speedLabel = (s: string) =>
+    ({
+      blitz: t("TimeControl.Blitz"),
+      rapid: t("TimeControl.Rapid"),
+      bullet: t("TimeControl.Bullet"),
+      ultra_bullet: t("TimeControl.UltraBullet"),
+      classical: t("TimeControl.Classical"),
+      correspondence: t("TimeControl.Correspondence"),
+      daily: t("Home.Personal.Daily"),
+    })[s] ?? t("Common.Unknown");
+  const poolLabel = (g: Game) => [g.site, g.player, speedLabel(g.speed)].join(" · ");
+  const ratingPanel = selected && (
+    <Stack gap="sm">
+      <Group justify="space-between">
+        <Heading icon={<IconChessKing />}>
+          {t("Stats.Performance")}
+          <Tooltip multiline w={300} label={t("Stats.PerformanceHint")}>
+            <IconInfoCircle size={16} tabIndex={0} />
+          </Tooltip>
+        </Heading>
+        {pools.length > 1 ? (
+          <Select
+            aria-label={t("Home.Personal.Ratings")}
+            size="xs"
+            w={285}
+            allowDeselect={false}
+            data={pools.map((p) => ({ value: p.name, label: poolLabel(p.games[0]) }))}
+            value={selected.name}
+            onChange={(v) => setPool(v ?? "")}
+          />
+        ) : (
+          <small>{poolLabel(selected.games[0])}</small>
+        )}
+      </Group>
+      <Performance games={selected.games} side={side} />
+    </Stack>
+  );
+  return (
+    <div className={css.dashboard}>
+      <header>
+        <Group justify="space-between" gap="xs">
+          {players.length > 1 ? (
+            <Select
+              aria-label={t("Home.Accounts.PlayerName")}
+              data={players}
+              value={name}
+              onChange={(v) => v && setName(v)}
+              allowDeselect={false}
+            />
+          ) : (
+            <h2>{name}</h2>
+          )}
+          <SegmentedControl
+            size="sm"
+            value={tab}
+            onChange={setTab}
+            data={["overview", "ratings", "openings", "activity"].map((value, i) => ({
+              value,
+              label: [
+                t("Home.Personal.Overview"),
+                t("Home.Personal.Ratings"),
+                t("Home.Personal.Openings"),
+                t("Home.Personal.Activity"),
+              ][i],
+            }))}
+          />
+        </Group>
+        <div className={css.filters}>
+          {sources.length > 1 && (
+            <Select
+              size="xs"
+              aria-label={t("Home.Personal.Account")}
+              allowDeselect={false}
+              value={file}
+              onChange={(v) => {
+                setAccount(v ?? "all");
+                setSpeed("all");
+              }}
+              data={[
+                { value: "all", label: t("Home.Personal.AllAccounts") },
+                ...sources.map((s) => ({ value: s.file, label: s.site + " · " + s.player })),
+              ]}
+            />
+          )}
+          <Select
+            size="xs"
+            aria-label={t("Board.Database.TimeControl")}
+            allowDeselect={false}
+            value={control}
+            onChange={(v) => setSpeed(v ?? "all")}
+            data={[
+              { value: "all", label: t("Stats.AllSpeeds") },
+              ...speeds.map((s) => ({
+                value: s.name,
+                label: speedLabel(s.name) + " · " + s.total,
+              })),
+            ]}
+          />
+          <Select
+            size="xs"
+            aria-label={t("Common.Date")}
+            value={period}
+            allowDeselect={false}
+            onChange={(v) => setPeriod(v ?? "all")}
+            data={[
+              { value: "all", label: t("Home.Personal.AllTime") },
+              ...[7, 30, 90].map((count) => ({
+                value: String(count),
+                label: t("Home.Personal.Days", { count }),
+              })),
+              { value: "365", label: t("Home.Personal.OneYear") },
+            ]}
+          />
+          <Select
+            size="xs"
+            aria-label={t("Stats.GameLimit")}
+            value={quantity}
+            allowDeselect={false}
+            onChange={(v) => setQuantity(v ?? "all")}
+            data={[
+              { value: "all", label: t("Stats.AllGames") },
+              ...[50, 100, 200, 300, 500, 1000].map((n) => ({
+                value: String(n),
+                label: t("Stats.LastGames", { n }),
+              })),
+              { value: "custom", label: t("Stats.CustomLimit") },
+            ]}
+          />
+          {quantity === "custom" && (
+            <NumberInput
+              size="xs"
+              aria-label={t("Stats.GameLimit")}
+              min={1}
+              max={Number.MAX_SAFE_INTEGER}
+              allowDecimal={false}
+              allowNegative={false}
+              allowLeadingZeros={false}
+              value={custom}
+              onChange={setCustom}
+              onBlur={() => {
+                if (!Number(custom)) setCustom(100);
+              }}
+            />
+          )}
+          <SegmentedControl
+            size="xs"
+            value={side}
+            onChange={setSide}
+            data={[
+              { value: "all", label: t("Stats.Both") },
+              { value: "white", label: t("Home.Personal.AsWhite") },
+              { value: "black", label: t("Home.Personal.AsBlack") },
+            ]}
+          />
+        </div>
+        {tab === "ratings" && (
+          <Group grow>
+            <TextInput
+              type="date"
+              label={t("Common.StartDate")}
+              value={start}
+              max={end || undefined}
+              onChange={(e) => setStart(e.currentTarget.value)}
+            />
+            <TextInput
+              type="date"
+              label={t("Common.EndDate")}
+              value={end}
+              min={start || undefined}
+              onChange={(e) => setEnd(e.currentTarget.value)}
+            />
+          </Group>
+        )}
+      </header>
+      {!games.length ? (
+        <Paper withBorder className={css.card}>
+          {t("Common.NoResults")}
+        </Paper>
+      ) : (
+        <Stack gap="md" key={tab}>
+          {tab === "overview" && (
+            <>
+              <div className={css.pair}>
+                <Results games={games} />
+                <Ratings games={selected.games} source={poolLabel(selected.games[0])} />
+              </div>
+              <StatsAccuracy all={all} games={games} side={side} />
+              {ratingPanel}
+              <Ranking games={games} detail={false} onMore={() => setTab("openings")} />
+              <Activity games={games} />
+            </>
+          )}
+          {tab === "ratings" && (
+            <>
+              <StatsAccuracy all={all} games={games} side={side} />
+              {ratingPanel}
+              <Ratings games={selected.games} source={poolLabel(selected.games[0])} />
+              <div className={css.pair}>
+                {pools.map((p) => (
+                  <Stack key={p.name} gap={4}>
+                    <small>{poolLabel(p.games[0])}</small>
+                    <Results games={p.games} />
+                  </Stack>
+                ))}
+              </div>
+            </>
+          )}
+          {tab === "openings" && (
+            <>
+              <Ranking games={games} detail onMore={() => setTab("overview")} />
+              <OpeningsPanel
+                key={file + side}
+                playerName={name}
+                openingSources={sources.filter((s) => file === "all" || s.file === file)}
+                initialColor={side === "black" ? "black" : "white"}
+              />
+            </>
+          )}
+          {tab === "activity" && (
+            <>
+              <Activity games={games} />
+              <TimeControls games={games} />
+            </>
+          )}
+        </Stack>
+      )}
+    </div>
+  );
+}
