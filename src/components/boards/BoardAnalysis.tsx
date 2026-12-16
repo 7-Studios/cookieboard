@@ -10,9 +10,8 @@ import {
 } from "@tabler/icons-react";
 import { useLoaderData } from "@tanstack/react-router";
 import { writeTextFile } from "@tauri-apps/plugin-fs";
-import type { Piece } from "chessops";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
-import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
 import {
@@ -45,20 +44,24 @@ import InfoPanel from "../panels/info/InfoPanel";
 import PracticePanel from "../panels/practice/PracticePanel";
 import Board from "./Board";
 import BoardControls from "./BoardControls";
-import EditingCard from "./EditingCard";
+import AnalysisPositionEditor from "./AnalysisPositionEditor";
 import EvalListener from "./EvalListener";
 
 function BoardAnalysis() {
+  const editing = useAtomValue(currentBoardEditingAtom);
+  return editing ? <AnalysisPositionEditor /> : <AnalysisWorkspace />;
+}
+
+function AnalysisWorkspace() {
   const { t } = useTranslation();
 
-  const [editingMode, setEditingMode] = useAtom(currentBoardEditingAtom);
+  const setEditingMode = useSetAtom(currentBoardEditingAtom);
   const toggleEditingMode = useCallback(
     (value?: boolean) => {
       setEditingMode((current) => value ?? !current);
     },
     [setEditingMode],
   );
-  const [selectedPiece, setSelectedPiece] = useState<Piece | null>(null);
   const [currentTab, setCurrentTab] = useAtom(currentTabAtom);
   const setTabs = useSetAtom(tabsAtom);
   const tabFile = getTabFile(currentTab);
@@ -159,7 +162,7 @@ function BoardAnalysis() {
     [
       keyMap.PRACTICE_TAB.keys,
       () => {
-        isRepertoire && setCurrentTabSelected("practice");
+        if (isRepertoire) setCurrentTabSelected("practice");
       },
     ],
     [keyMap.ANALYSIS_TAB.keys, () => setCurrentTabSelected("analysis")],
@@ -186,14 +189,7 @@ function BoardAnalysis() {
 
   const isCompact = useAtomValue(isCompactLayoutAtom);
 
-  const notationPanel = editingMode ? (
-    <EditingCard
-      boardRef={boardRef}
-      setEditingMode={toggleEditingMode}
-      selectedPiece={selectedPiece}
-      setSelectedPiece={setSelectedPiece}
-    />
-  ) : (
+  const notationPanel = (
     <Stack h="100%" gap="xs">
       <DetachedEval />
       <GameNotation
@@ -201,7 +197,7 @@ function BoardAnalysis() {
         topBar
         controls={
           <BoardControls
-            editingMode={editingMode}
+            editingMode={false}
             toggleEditingMode={toggleEditingMode}
             dirty={dirty}
             saveFile={userSaveFile}
@@ -216,13 +212,7 @@ function BoardAnalysis() {
     <>
       <EvalListener />
       <Portal target="#left" style={{ height: "100%" }}>
-        <Board
-          analysisBoard
-          practicing={practicing}
-          editingMode={editingMode}
-          boardRef={boardRef}
-          selectedPiece={selectedPiece}
-        />
+        <Board analysisBoard practicing={practicing} editingMode={false} boardRef={boardRef} />
       </Portal>
       <Portal target="#topRight" style={{ height: "100%" }}>
         <Paper

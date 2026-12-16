@@ -221,7 +221,10 @@ function BoardControls({
       )}
       {(!disableVariations || allowEditing) && (
         <Tooltip position="right" label={t("Board.Action.EditPosition")}>
-          <ActionIcon onClick={() => toggleEditingMode()}>
+          <ActionIcon
+            aria-label={t("Board.Action.EditPosition")}
+            onClick={() => toggleEditingMode()}
+          >
             {editingMode ? <IconEditOff size="1.2rem" /> : <IconEdit size="1.2rem" />}
           </ActionIcon>
         </Tooltip>
