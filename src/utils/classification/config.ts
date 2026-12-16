@@ -30,7 +30,7 @@ export const CLASSIFICATION_CONFIG = {
 
     /** Minimum advantage offered by the opponent to detect a non-material opportunity. */
     missOpponentErrorMin: 10,
-    /** Minimum total loss before separating a missed opportunity from independent damage. */
+    /** Minimum loss for a positional Miss. Material gains and forks use the Good cutoff. */
     missMinLoss: 10,
 
     /** Miss (material): the engine's line wins at least this many pawns of material... */
