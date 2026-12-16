@@ -4,7 +4,7 @@ version = "1.0.3"
 description = "CookieBoard, a personal fork of En Croissant"
 authors = ["Francisco Salgueiro <fgcdbs@gmail.com>"]
 license = "GPL-3.0-only"
-repository = "https://github.com/7CookiesStudio/CookieBoard"
+repository = "https://github.com/7-Studios/cookieboard"
 edition = "2021"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html

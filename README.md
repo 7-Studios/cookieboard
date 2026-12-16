@@ -48,7 +48,7 @@ If you find this software useful, please consider supporting the original projec
 ## Download
 
 Installers for Windows and macOS are published on the
-[Releases](https://github.com/7CookiesStudio/CookieBoard/releases) page. Once installed, the app
+[Releases](https://github.com/7-Studios/cookieboard/releases) page. Once installed, the app
 updates itself when a new release is available.
 
 The macOS build is not signed or notarized with an Apple Developer ID. After moving CookieBoard to
@@ -69,8 +69,8 @@ See the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your p
 project uses pnpm; the required version is set in the `packageManager` field of `package.json`.
 
 ```bash
-git clone https://github.com/7CookiesStudio/CookieBoard
-cd CookieBoard
+git clone https://github.com/7-Studios/cookieboard
+cd cookieboard
 pnpm install
 pnpm tauri build
 ```
