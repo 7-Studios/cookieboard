@@ -57,10 +57,7 @@ export default function ErrorComponent({ error }: { error: unknown }) {
           i18nKey="Error.ReportIssue"
           components={{
             github: (
-              <Anchor
-                href="https://github.com/7CookiesStudio/CookieBoard/issues/new"
-                target="_blank"
-              />
+              <Anchor href="https://github.com/7-Studios/cookieboard/issues/new" target="_blank" />
             ),
             discord: <Anchor href="https://discord.com/invite/tdYzfDbSSW" target="_blank" />,
           }}
