@@ -68,42 +68,6 @@ export function isKnightJump(dx: number, dy: number): boolean {
 
 const f = (n: number) => Number(n.toFixed(1));
 
-/** Arrow polygon along +x from `start` to `tip`, rotated by `angle` (radians) around (ox, oy). */
-function straight(
-    ox: number,
-    oy: number,
-    angle: number,
-    start: number,
-    tip: number,
-    g: (typeof GEOMETRY)[ArrowWeight],
-    withHead = true,
-): string {
-    const neck = withHead ? tip - g.headLength : tip;
-    const b = g.body / 2;
-    const h = g.head / 2;
-    const local: [number, number][] = withHead
-        ? [
-              [start, -b],
-              [neck, -b],
-              [neck, -h],
-              [tip, 0],
-              [neck, h],
-              [neck, b],
-              [start, b],
-          ]
-        : [
-              [start, -b],
-              [tip, -b],
-              [tip, b],
-              [start, b],
-          ];
-    const cos = Math.cos(angle);
-    const sin = Math.sin(angle);
-    return local
-        .map(([x, y]) => `${f(ox + x * cos - y * sin)},${f(oy + x * sin + y * cos)}`)
-        .join(" ");
-}
-
 /** SVG markup for a chess.com-style arrow from the origin square to (dx, dy). */
 export function arrowSvg(
     dx: number,
@@ -112,25 +76,50 @@ export function arrowSvg(
     weight: ArrowWeight = "primary",
     opacity?: number,
 ): string {
-    const g = { ...GEOMETRY[weight], ...(opacity !== undefined && { opacity }) };
-    const polys: string[] = [];
+    const g = GEOMETRY[weight];
+    const b = g.body / 2;
+    const h = g.head / 2;
+    let points: [number, number][];
     if (isKnightJump(dx, dy)) {
-        // L-shape: long leg first, then a short leg ending in the head.
-        const [cx, cy] = Math.abs(dx) > Math.abs(dy) ? [dx, 0] : [0, dy];
-        const leg1 = Math.hypot(cx, cy);
-        const a1 = Math.atan2(cy, cx);
-        polys.push(straight(0, 0, a1, START_OFFSET, leg1 + g.body / 2, g, false));
-        const a2 = Math.atan2(dy - cy, dx - cx);
-        const leg2 = Math.hypot(dx - cx, dy - cy);
-        polys.push(straight(cx, cy, a2, g.body / 2, leg2 + TIP_OVERSHOOT, g, true));
+        // Draw the long leg to the right and turn down, then orient the whole outline.
+        const horizontal = Math.abs(dx) > Math.abs(dy);
+        const elbow = Math.max(Math.abs(dx), Math.abs(dy));
+        const tip = Math.min(Math.abs(dx), Math.abs(dy)) + TIP_OVERSHOOT;
+        const neck = tip - g.headLength;
+        const outline = [
+            [START_OFFSET, -b],
+            [elbow + b, -b],
+            [elbow + b, neck],
+            [elbow + h, neck],
+            [elbow, tip],
+            [elbow - h, neck],
+            [elbow - b, neck],
+            [elbow - b, b],
+            [START_OFFSET, b],
+        ];
+        points = outline.map(([x, y]) => [
+            Math.sign(dx) * (horizontal ? x : y),
+            Math.sign(dy) * (horizontal ? y : x),
+        ]);
     } else {
-        const len = Math.hypot(dx, dy);
-        polys.push(straight(0, 0, Math.atan2(dy, dx), START_OFFSET, len + TIP_OVERSHOOT, g, true));
+        const angle = Math.atan2(dy, dx);
+        const cos = Math.cos(angle);
+        const sin = Math.sin(angle);
+        const tip = Math.hypot(dx, dy) + TIP_OVERSHOOT;
+        const neck = tip - g.headLength;
+        points = [
+            [START_OFFSET, -b],
+            [neck, -b],
+            [neck, -h],
+            [tip, 0],
+            [neck, h],
+            [neck, b],
+            [START_OFFSET, b],
+        ].map(([x, y]) => [x * cos - y * sin, x * sin + y * cos]);
     }
-    // Opacity on the group so overlapping legs do not get darker at the joint.
-    return `<g transform="translate(50 50)" opacity="${g.opacity}" fill="${color}">${polys
-        .map((p) => `<polygon points="${p}"/>`)
-        .join("")}</g>`;
+    // Group opacity can leave a compositing seam in WebKit outside the origin square.
+    const coords = points.map(([x, y]) => `${f(50 + x)},${f(50 + y)}`).join(" ");
+    return `<polygon points="${coords}" fill="${color}" fill-opacity="${opacity ?? g.opacity}"/>`;
 }
 
 /** Full-square highlight (right-click on a square). */

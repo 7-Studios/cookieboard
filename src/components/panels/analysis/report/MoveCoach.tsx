@@ -1,5 +1,5 @@
 import { ActionIcon, Button, Group, Paper, Stack, Text } from "@mantine/core";
-import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
+import { IconArrowBackUp, IconBulb, IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
 import { useAtom } from "jotai";
 import { useContext, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -118,7 +118,9 @@ export function MoveCoach({ report }: { report: GameReport }) {
         </Text>
         {tactic && (
           <Button
-            size="compact-sm"
+            size="md"
+            radius={16}
+            leftSection={showing ? <IconArrowBackUp size={19} /> : <IconBulb size={19} />}
             color="orange"
             variant={showing ? "filled" : "light"}
             aria-pressed={showing}
