@@ -75,6 +75,7 @@ import { updateCardPerformance } from "../files/opening";
 import { arrowColors } from "../panels/analysis/BestMoves";
 import AnnotationHint from "./AnnotationHint";
 import { BadgeAnimation } from "./BadgeAnimation";
+import { BoardBadge } from "./BoardBadge";
 import { BoardBar } from "./BoardBar";
 import Clock from "./Clock";
 import EvalBar from "./EvalBar";
@@ -397,7 +398,10 @@ function Board({
     reportState.livePending === classificationKey(currentNode.halfMoves, currentNode.fen);
   const classificationSquare =
     badgeClassification || analysingCurrent ? getMoveDestination(currentNode) : undefined;
+  // The badge is an image over the board (BoardBadge); the 3D board keeps it as a shape.
+  const showBadge = !awaitingMove && !!badgeClassification && !badgeAnimating;
   if (
+    is3d &&
     !awaitingMove &&
     badgeClassification &&
     !badgeAnimating &&
@@ -410,7 +414,7 @@ function Board({
         center: "orig",
       },
     });
-  } else if (!awaitingMove && analysingCurrent && classificationSquare !== undefined) {
+  } else if (is3d && !awaitingMove && analysingCurrent && classificationSquare !== undefined) {
     shapes = shapes.concat({
       orig: makeSquare(classificationSquare)!,
       customSvg: { html: badgeOnTop(analysingBoardSvg(), shapes), center: "orig" },
@@ -706,6 +710,15 @@ function Board({
                   },
                 }}
               />
+              {!is3d && (
+                <BoardBadge
+                  classification={showBadge ? badgeClassification : null}
+                  analysing={!awaitingMove && analysingCurrent}
+                  square={classificationSquare}
+                  orientation={orientation}
+                  containerRef={boardRef}
+                />
+              )}
               <BadgeAnimation
                 classification={awaitingMove ? null : badgeClassification}
                 square={classificationSquare}

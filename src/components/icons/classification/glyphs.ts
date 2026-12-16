@@ -39,6 +39,19 @@ export const BOARD_BADGE_SIZE = 39;
 export const BOARD_BADGE_CENTER = { x: 95, y: 5 } as const;
 
 /**
+ * The badge's center for a square at column `col` (0 = left) and row `row`
+ * (0 = top) as the board is shown. On the top row and the right column it moves
+ * inside the square so it isn't cut off at the board's edge.
+ */
+export function boardBadgeCenter(col: number, row: number): { x: number; y: number } {
+    const inside = BOARD_BADGE_SIZE / 2 + 1;
+    return {
+        x: col === 7 ? 100 - inside : BOARD_BADGE_CENTER.x,
+        y: row === 0 ? inside : BOARD_BADGE_CENTER.y,
+    };
+}
+
+/**
  * Overlay for chessground's `customSvg`, drawn in the square's 100×100 space so it
  * scales with the board: the icon in the top-right corner of the destination
  * square, slightly outside it, over the piece, with a soft shadow.

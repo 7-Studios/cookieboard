@@ -1,6 +1,6 @@
 import type { Color, Square } from "chessops";
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { BOARD_BADGE_CENTER, BOARD_BADGE_SIZE } from "@/components/icons/classification/glyphs";
+import { BOARD_BADGE_SIZE, boardBadgeCenter } from "@/components/icons/classification/glyphs";
 
 /** When the video's own badge starts forming in the square's corner (both videos). */
 const BADGE_SWITCH_S = 1.08;
@@ -110,8 +110,9 @@ export function BadgeAnimation({
   const top = board.y + (8 - rank) * cell - ANIMATION_FRAME.squareY * scale;
   // Static badge geometry (glyphs.ts: centre and size in % of the square).
   const badgeSize = (BOARD_BADGE_SIZE / 100) * cell;
-  const badgeX = board.x + (file - 1) * cell + (BOARD_BADGE_CENTER.x / 100) * cell;
-  const badgeY = board.y + (8 - rank) * cell + (BOARD_BADGE_CENTER.y / 100) * cell;
+  const center = boardBadgeCenter(file - 1, 8 - rank);
+  const badgeX = board.x + (file - 1) * cell + (center.x / 100) * cell;
+  const badgeY = board.y + (8 - rank) * cell + (center.y / 100) * cell;
   // Hole in the video around its corner badge, in the video element's pixels.
   const holeX = badgeX - left;
   const holeY = badgeY - top;
