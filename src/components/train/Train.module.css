@@ -228,3 +228,21 @@
 .lineOwn {
   color: var(--cb-caramel-light, var(--cb-text));
 }
+
+.randomIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--cb-caramel) 14%, transparent);
+  color: var(--cb-caramel);
+}
+
+.variationName {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--cb-caramel);
+  margin-top: 2px;
+}

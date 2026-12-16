@@ -152,3 +152,13 @@ cg-container svg.cg-shapes-below {
 .cg-wrap piece.cb-snapback {
   transition: transform 0.08s ease-out;
 }
+
+/* Opening training, test mode: the board is lightened (out of the trained line). */
+[data-explore] cg-board::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.22);
+  pointer-events: none;
+  z-index: 1;
+}

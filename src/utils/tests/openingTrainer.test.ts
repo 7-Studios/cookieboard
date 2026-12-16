@@ -19,7 +19,14 @@ import {
     summarize,
     theoryMoves,
 } from "../openingTrainer";
-import { TRAIN_OPENINGS } from "../trainOpenings";
+import enUS from "../../translation/en-US.json";
+import ptPT from "../../translation/pt-PT.json";
+import {
+    BASE_VARIATION,
+    pickTrainVariation,
+    RANDOM_VARIATION,
+    TRAIN_OPENINGS,
+} from "../trainOpenings";
 
 function line(uci: string, cp: number): EngineLine {
     return { score: { value: { type: "cp", value: cp } }, uciMoves: [uci], sanMoves: [uci] };
@@ -57,6 +64,37 @@ describe("opening data", () => {
         // move with the user to move next.
         const last = moves[moves.length - 1];
         expect([last.color, pos.turn]).toContain(opening.side);
+    });
+
+    it.each(TRAIN_OPENINGS)("$name: the prelude ends with the user's defining move", (opening) => {
+        expect(opening.prelude).toBeGreaterThanOrEqual(1);
+        expect(opening.prelude).toBeLessThanOrEqual(opening.line.length);
+        expect(theoryMoves(opening)[opening.prelude - 1].color).toBe(opening.side);
+    });
+
+    it.each(TRAIN_OPENINGS)("$name: variations extend the line", (opening) => {
+        expect(opening.variations.length).toBeGreaterThanOrEqual(3);
+        expect(new Set(opening.variations.map((v) => v.id)).size).toBe(opening.variations.length);
+        for (const v of opening.variations) {
+            expect([RANDOM_VARIATION, BASE_VARIATION]).not.toContain(v.id);
+            expect(v.line.slice(0, opening.line.length)).toEqual(opening.line);
+            expect(v.line.length).toBeGreaterThan(opening.line.length);
+            expect(theoryMoves(v)).toHaveLength(v.line.length);
+            expect(enUS.translation).toHaveProperty([`Train.Variation.${opening.id}.${v.id}`]);
+            expect(ptPT.translation).toHaveProperty([`Train.Variation.${opening.id}.${v.id}.Desc`]);
+        }
+    });
+
+    it("picks the asked variation, the original mode, or a random one other than the last", () => {
+        const opening = TRAIN_OPENINGS[0];
+        const [a, b] = opening.variations;
+        expect(pickTrainVariation(opening, b.id)?.id).toBe(b.id);
+        expect(pickTrainVariation(opening, BASE_VARIATION)).toBeUndefined();
+        for (let i = 0; i < 20; i++) {
+            const v = pickTrainVariation(opening, RANDOM_VARIATION, a.id);
+            expect(v?.id).not.toBe(a.id);
+        }
+        expect(pickTrainVariation(opening, RANDOM_VARIATION, undefined, () => 0)?.id).toBe(a.id);
     });
 
     it("rejects an illegal line", () => {
@@ -180,12 +218,15 @@ describe("precomputed opening books", () => {
         const book = books[`../../data/openingBook/${opening.id}.json`];
         expect(book?.positions).toBeTypeOf("object");
         if (!book) return;
-        const pos = Chess.default();
-        for (const m of theoryMoves(opening)) pos.play(parseUci(m.uci)!);
+        const ends = [opening.line, ...opening.variations.map((v) => v.line)].map((line) => {
+            const pos = Chess.default();
+            for (const m of theoryMoves({ line })) pos.play(parseUci(m.uci)!);
+            return pos;
+        });
 
-        // Walk the book from the end of the theory line along its expansion.
+        // Walk the book from the end of the theory line (and of each variation) along its expansion.
         const seen = new Set<string>();
-        const stack = [pos];
+        const stack = [...ends];
         while (stack.length > 0) {
             const p = stack.pop()!;
             const fen = bookKey(makeFen(p.toSetup()))!;
@@ -211,7 +252,7 @@ describe("precomputed opening books", () => {
             for (const [uci] of entry) {
                 expect(p.unwrap().isLegal(parseUci(uci)!)).toBe(true);
             }
-            // Every stored position is reachable from the theory line.
+            // Every stored position is reachable from the theory lines.
             expect(seen.has(key)).toBe(true);
         }
     });

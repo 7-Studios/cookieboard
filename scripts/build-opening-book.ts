@@ -5,14 +5,18 @@
  *
  *   node scripts/build-opening-book.ts /path/to/stockfish [opening-id ...]
  *
- * From the end of each opening's theory line the tree is expanded for
- * PLIES half-moves: on the opponent's turn every move it may pick (any level),
+ * From the end of each opening's theory line, and of each of its
+ * variations, the tree is expanded for
+ * PLIES half-moves (VARIATION_PLIES from a variation): on the opponent's turn every move it may pick (any level),
  * on the user's turn its good moves. Every position reached, leaves included,
  * is analysed with MultiPV LINES to depth DEPTH. Runs with plain Node (type
  * stripping); it imports only files whose app imports are type-only.
+ *
+ * With BOOK_REUSE=1 positions already in the existing book file are kept
+ * instead of analysed again (same depth and lines assumed).
  */
 import { spawn } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
@@ -35,6 +39,8 @@ import { TRAIN_OPENINGS } from "../src/utils/trainOpenings.ts";
 const DEPTH = Number(process.env.BOOK_DEPTH ?? 18);
 const LINES = Number(process.env.BOOK_LINES ?? 6);
 const PLIES = Number(process.env.BOOK_PLIES ?? 4);
+/** Variations go deeper into theory, so their trees are shallower. */
+const VARIATION_PLIES = Number(process.env.BOOK_VARIATION_PLIES ?? 3);
 const WORKERS = Number(process.env.BOOK_WORKERS ?? Math.max(1, availableParallelism() - 2));
 
 const outDir =
@@ -112,42 +118,64 @@ class Engine {
 async function buildOpening(engines: Engine[], id: string) {
     const opening = TRAIN_OPENINGS.find((o) => o.id === id);
     if (!opening) throw new Error(`Unknown opening ${id}`);
-    const start = Chess.default();
-    for (const m of theoryMoves(opening)) start.play(parseUci(m.uci)!);
+    const lineEnd = (line: string[]) => {
+        const pos = Chess.default();
+        for (const m of theoryMoves({ line })) pos.play(parseUci(m.uci)!);
+        return makeFen(pos.toSetup());
+    };
+    // [fen, plies still to expand below it]
+    const starts: [string, number][] = [
+        [lineEnd(opening.line), PLIES],
+        ...opening.variations.map((v): [string, number] => [lineEnd(v.line), VARIATION_PLIES]),
+    ];
 
+    const file = join(outDir, `${id}.json`);
+    const known: Record<string, BookEntry> =
+        process.env.BOOK_REUSE === "1" && existsSync(file)
+            ? (JSON.parse(readFileSync(file, "utf8")) as OpeningBook).positions
+            : {};
     const positions: Record<string, BookEntry> = {};
-    let frontier = [makeFen(start.toSetup())];
-    for (let ply = 0; ply <= PLIES && frontier.length > 0; ply++) {
-        const unique = [...new Map(frontier.map((f) => [bookKey(f)!, f])).entries()].filter(
-            ([key]) => !(key in positions),
-        );
-        const next: string[] = [];
+    let frontier = starts;
+    let analysed = 0;
+    for (let ply = 0; frontier.length > 0; ply++) {
+        const byKey = new Map<string, [string, number]>();
+        for (const [fen, left] of frontier) {
+            const key = bookKey(fen)!;
+            if (key in positions) continue;
+            if ((byKey.get(key)?.[1] ?? -1) < left) byKey.set(key, [fen, left]);
+        }
+        const unique = [...byKey.entries()];
+        const next: [string, number][] = [];
         let cursor = 0;
         await Promise.all(
             engines.map(async (engine) => {
                 while (cursor < unique.length) {
-                    const [key, fen] = unique[cursor++];
-                    const entry = await engine.analyse(fen);
+                    const [key, [fen, left]] = unique[cursor++];
+                    let entry = known[key];
+                    if (!entry) {
+                        entry = await engine.analyse(fen);
+                        analysed++;
+                    }
                     positions[key] = entry;
-                    if (ply === PLIES) continue;
+                    if (left === 0) continue;
                     const pos = Chess.fromSetup(parseFen(fen).unwrap()).unwrap();
                     if (pos.isEnd()) continue;
                     const opponent = pos.turn !== opening.side;
                     for (const uci of bookExpansion(bookLines(entry, fen), pos.turn, opponent)) {
                         const child = pos.clone();
                         child.play(parseUci(uci)!);
-                        next.push(makeFen(child.toSetup()));
+                        next.push([makeFen(child.toSetup()), left - 1]);
                     }
                 }
             }),
         );
-        console.log(`${id}: ply ${ply}, ${unique.length} positions`);
+        console.log(`${id}: ply ${ply}, ${unique.length} positions (${analysed} analysed so far)`);
         frontier = next;
     }
 
     const book: OpeningBook = { depth: DEPTH, positions };
     mkdirSync(outDir, { recursive: true });
-    writeFileSync(join(outDir, `${id}.json`), `${JSON.stringify(book)}\n`);
+    writeFileSync(file, `${JSON.stringify(book)}\n`);
     console.log(`${id}: ${Object.keys(positions).length} positions written`);
 }
 
