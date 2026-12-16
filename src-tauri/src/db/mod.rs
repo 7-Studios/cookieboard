@@ -1059,6 +1059,10 @@ pub struct SiteStatsData {
 
 #[derive(Debug, Clone, Serialize, Type, Default)]
 pub struct StatsData {
+    pub report_hash: Option<String>,
+    pub utc_time: Option<String>,
+    pub opening: Option<String>,
+    pub opponent_elo: Option<i32>,
     pub date: String,
     pub is_player_white: bool,
     pub player_elo: i32,
@@ -1085,13 +1089,14 @@ fn normalize_site_name(site: &str) -> String {
 pub async fn get_players_game_info(
     file: PathBuf,
     player: String,
+    include_openings: bool,
     state: tauri::State<'_, AppState>,
     app: tauri::AppHandle,
 ) -> Result<PlayerGameInfo, Error> {
     let db_pool = get_duckdb_pool(&state, &file)?;
     let db = db_pool.get()?;
 
-    read_player_game_info(&db, &player, |progress| {
+    read_player_game_info(&db, &player, include_openings, |progress| {
         let _ = DatabaseProgress {
             id: player.clone(),
             progress,
@@ -1103,17 +1108,18 @@ pub async fn get_players_game_info(
 fn read_player_game_info(
     db: &Connection,
     player: &str,
+    include_openings: bool,
     mut emit_progress: impl FnMut(f64),
 ) -> Result<PlayerGameInfo, Error> {
     let count_sql = "
         WITH filtered_games AS (
             SELECT
                 *,
-                white = ? AS is_player_white
+                lower(white) = lower(?) AS is_player_white
             FROM games
             WHERE movedata IS NOT NULL
               AND result IN ('1-0', '0-1', '1/2-1/2')
-              AND (white = ? OR black = ?)
+              AND (lower(white) = lower(?) OR lower(black) = lower(?))
         )
         SELECT COUNT(*)
         FROM filtered_games;
@@ -1132,14 +1138,16 @@ fn read_player_game_info(
         WITH filtered_games AS (
             SELECT
                 *,
-                white = ? AS is_player_white
+                lower(white) = lower(?) AS is_player_white
             FROM games
             WHERE movedata IS NOT NULL
               AND result IN ('1-0', '0-1', '1/2-1/2')
-              AND (white = ? OR black = ?)
+              AND (lower(white) = lower(?) OR lower(black) = lower(?))
         )
         SELECT
-            site,
+            site, fen, CASE WHEN ? THEN movedata END AS opening_moves,
+            strftime(utc_timestamp, '%H:%M:%S') AS utc_time,
+            CAST(CASE WHEN is_player_white THEN black_rating ELSE white_rating END AS INTEGER) AS opponent_elo,
             COALESCE(CASE WHEN is_player_white THEN white ELSE black END, '') AS player,
             COALESCE(strftime(utc_timestamp, '%Y-%m-%d'), '') AS date,
             is_player_white,
@@ -1147,11 +1155,11 @@ fn read_player_game_info(
             result AS game_result,
             COALESCE(time_control, '') AS time_control
         FROM filtered_games
-        ORDER BY utc_timestamp;
+        ORDER BY utc_timestamp, id;
     ";
 
     let mut statement = db.prepare(sql)?;
-    let mut rows = statement.query(params![player, player, player])?;
+    let mut rows = statement.query(params![player, player, player, include_openings])?;
 
     let mut grouped: HashMap<(String, String), Vec<StatsData>> = HashMap::new();
     let mut processed = 0usize;
@@ -1169,6 +1177,17 @@ fn read_player_game_info(
             continue;
         };
 
+        let mainline = if include_openings {
+            crate::opening::account_mainline(
+                &row.get::<_, Vec<u8>>("opening_moves")?,
+                row.get::<_, Option<String>>("fen")?.as_deref(),
+            )
+        } else {
+            None
+        };
+        let (opening, report_hash) = mainline
+            .map(|(opening, hash)| (opening, Some(hash)))
+            .unwrap_or_default();
         let site = normalize_site_name(site.as_str());
 
         grouped
@@ -1176,6 +1195,10 @@ fn read_player_game_info(
             .or_default()
             .push(StatsData {
                 date,
+                report_hash,
+                utc_time: row.get("utc_time")?,
+                opponent_elo: row.get("opponent_elo")?,
+                opening,
                 is_player_white,
                 player_elo,
                 result,
@@ -1680,6 +1703,44 @@ mod tests {
         strftime(utc_timestamp, '%Y.%m.%d') AS date,
         strftime(utc_timestamp, '%H:%M:%S') AS time,
         movedata, annotations FROM games WHERE id = 0";
+
+    #[test]
+    fn account_stats_keep_utc_time_color_and_mainline_opening() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch(include_str!("init-database.sql")).unwrap();
+        let input = r#"[Event "Test"]
+[Site "Chess.com"]
+[White "Opponent"]
+[Black "Player"]
+[UTCDate "2026.10.15"]
+[UTCTime "01:32:54"]
+[WhiteElo "1200"]
+[BlackElo "1250"]
+[Result "0-1"]
+
+1. e4 (1. d4 d5 2. c4) c5 0-1"#;
+        let game = pgn::parse_single_game(input).unwrap();
+        {
+            let mut appender = game_appender(&db).unwrap();
+            appender
+                .append_row(duckdb::appender_params_from_iter(game.database_values()))
+                .unwrap();
+            appender.flush().unwrap();
+        }
+        let info = read_player_game_info(&db, "player", true, |_| {}).unwrap();
+        let stats = &info.site_stats_data[0].data[0];
+        assert_eq!(stats.utc_time.as_deref(), Some("01:32:54"));
+        assert_eq!(stats.opening.as_deref(), Some("Sicilian Defense"));
+        assert_eq!(
+            stats.report_hash.as_deref(),
+            Some("3c2e6e543ab7010be88a33c593af80047dfabd0695c3a67991589e5e7d84b445")
+        );
+        assert_eq!(stats.opponent_elo, Some(1200));
+        assert!(!stats.is_player_white);
+        assert!(matches!(stats.result, GameOutcome::Won));
+        let basic = read_player_game_info(&db, "Player", false, |_| {}).unwrap();
+        assert!(basic.site_stats_data[0].data[0].opening.is_none());
+    }
 
     #[test]
     fn supported_headers_export_from_columns_and_utc_timestamp() {

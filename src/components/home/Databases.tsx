@@ -13,20 +13,15 @@ import { IconDatabaseOff } from "@tabler/icons-react";
 import { useAtomValue } from "jotai";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import useSWRImmutable from "swr/immutable";
-import type { DatabaseInfo as PlainDatabaseInfo, PlayerGameInfo } from "@/bindings";
+import useSWR from "swr";
+import type { PlayerGameInfo } from "@/bindings";
 import { commands, events } from "@/bindings";
 import { sessionsAtom } from "@/state/atoms";
-import { activeDatabaseViewStore } from "@/state/store/database";
-import { getDatabases, query_players } from "@/utils/db";
+
+import { getDatabases } from "@/utils/db";
 import type { Session } from "@/utils/session";
 import { unwrap } from "@/utils/unwrap";
-import { DatabaseViewStateContext } from "../databases/DatabaseViewStateContext";
-import PersonalPlayerCard from "./PersonalCard";
-
-type DatabaseInfo = PlainDatabaseInfo & {
-  username?: string;
-};
+import AccountStats from "./AccountStats";
 
 function getSessionUsername(session: Session): string {
   const username = session.lichess?.account.username || session.chessCom?.username;
@@ -36,74 +31,39 @@ function getSessionUsername(session: Session): string {
   return username;
 }
 
-function isDatabaseFromSession(db: DatabaseInfo, sessions: Session[]) {
-  const session = sessions.find((session) => db.filename.includes(getSessionUsername(session)));
-
-  if (session !== undefined) {
-    db.username = getSessionUsername(session);
-  }
-  return session !== undefined;
-}
-
-interface PersonalInfo {
-  db: DatabaseInfo;
-  info: PlayerGameInfo;
-}
-
 function Databases() {
   const { t } = useTranslation();
   const sessions = useAtomValue(sessionsAtom);
-
-  const players = Array.from(
-    new Set(sessions.map((s) => s.player || s.lichess?.username || s.chessCom?.username || "")),
-  );
-  const playerDbNames = players.map((name) => ({
-    name,
-    databases: sessions
-      .filter(
-        (s) => s.player === name || s.lichess?.username === name || s.chessCom?.username === name,
-      )
-      .map((s) =>
-        s.chessCom ? `${s.chessCom.username} Chess.com` : `${s.lichess?.username} Lichess`,
-      ),
-  }));
-
-  const [name, setName] = useState("");
-  useEffect(() => {
-    if (sessions.length > 0) {
-      setName(sessions[0].player || getSessionUsername(sessions[0]));
-    }
-  }, [sessions]);
-
-  const { data: databases } = useSWRImmutable<DatabaseInfo[]>(
-    sessions.length === 0 ? null : ["personalDatabases", sessions],
-    async () => {
-      const dbs = (await getDatabases()).filter((db) => db.type === "success");
-      return dbs.filter((db) => isDatabaseFromSession(db, sessions));
-    },
-  );
-
+  const owner = (session: Session) => session.player || getSessionUsername(session);
+  const players = Array.from(new Set(sessions.map(owner)));
+  const [selection, setName] = useState("");
+  const name = players.includes(selection) ? selection : players[0];
+  const { data: databases, error: dbError } = useSWR("databases", getDatabases);
+  const sources = sessions
+    .filter((s) => owner(s) === name)
+    .flatMap((session) => {
+      const player = getSessionUsername(session);
+      const site = session.chessCom ? "Chess.com" : "Lichess";
+      const filename = player + (session.chessCom ? "_chesscom.duckdb" : "_lichess.duckdb");
+      const db = databases?.find((d) => d.filename.toLowerCase() === filename.toLowerCase());
+      return db?.type === "success" ? [{ file: db.file, player, site, count: db.game_count }] : [];
+    });
   const {
     data: personalInfo,
     isLoading,
     error,
-  } = useSWRImmutable<PersonalInfo[]>(
-    databases && name ? ["personalInfo", name, databases] : null,
-    async () => {
-      const playerDbs = playerDbNames.find((p) => p.name === name)?.databases;
-      if (!databases || !playerDbs) return [];
-      const results = await Promise.allSettled(
-        databases
-          .filter((db) => playerDbs.includes((db.type === "success" && db.title) || ""))
-          .map(async (db) => {
-            const info = unwrap(await commands.getPlayersGameInfo(db.file, db.username!));
-            return { db, info };
-          }),
-      );
-      return results
-        .filter((r) => r.status === "fulfilled")
-        .map((r) => (r as PromiseFulfilledResult<PersonalInfo>).value);
-    },
+  } = useSWR(
+    databases && name ? ["accountStats", name, sources] : null,
+    () =>
+      Promise.all(
+        sources.map(async (source) => {
+          const info: PlayerGameInfo = unwrap(
+            await commands.getPlayersGameInfo(source.file, source.player, true),
+          );
+          return { ...source, games: info.site_stats_data.flatMap((group) => group.data) };
+        }),
+      ),
+    { revalidateOnFocus: false },
   );
 
   const [progress, setProgress] = useState(0);
@@ -119,7 +79,7 @@ function Databases() {
 
   return (
     <>
-      {isLoading && databases && (
+      {(isLoading || (!databases && !dbError)) && (
         <Paper
           h="100%"
           shadow="sm"
@@ -145,7 +105,11 @@ function Databases() {
           </Center>
         </Paper>
       )}
-      {error && <Text ta="center">{t("Home.Databases.ErrorLoading", { error })}</Text>}
+      {(error || dbError) && (
+        <Text ta="center">
+          {t("Home.Databases.ErrorLoading", { error: String(error || dbError) })}
+        </Text>
+      )}
       {personalInfo &&
         (personalInfo.length === 0 ? (
           <Paper
@@ -188,19 +152,13 @@ function Databases() {
             </Center>
           </Paper>
         ) : (
-          <DatabaseViewStateContext.Provider value={activeDatabaseViewStore}>
-            <PersonalPlayerCard
-              name={name}
-              setName={setName}
-              info={{
-                site_stats_data: personalInfo.flatMap((i) => i.info.site_stats_data),
-              }}
-              openingSources={personalInfo.map((i) => ({
-                file: i.db.file,
-                player: i.db.username || name,
-              }))}
-            />
-          </DatabaseViewStateContext.Provider>
+          <AccountStats
+            key={name}
+            name={name}
+            players={players}
+            setName={setName}
+            sources={personalInfo}
+          />
         ))}
     </>
   );

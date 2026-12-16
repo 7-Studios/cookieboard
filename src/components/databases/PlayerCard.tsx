@@ -13,7 +13,7 @@ function PlayerCard({ player, file }: { player: Player; file: string }) {
     error,
   } = useSWRImmutable(["player-game-info", file, player.name], async ([_key, file, player]) => {
     if (!player) return null;
-    const games = await commands.getPlayersGameInfo(file, player);
+    const games = await commands.getPlayersGameInfo(file, player, false);
     return unwrap(games);
   });
 

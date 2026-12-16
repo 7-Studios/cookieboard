@@ -25,9 +25,11 @@ export interface OpeningSource {
 function OpeningsPanel({
   playerName,
   openingSources,
+  initialColor = "white",
 }: {
   playerName: string;
   openingSources?: OpeningSource[];
+  initialColor?: "white" | "black";
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -35,7 +37,7 @@ function OpeningsPanel({
   const [, setTabs] = useAtom(tabsAtom);
   const [, setActiveTab] = useAtom(activeTabAtom);
   const setReferenceDatabase = useSetAtom(storedReferenceDbAtom);
-  const [color, setColor] = useState<"white" | "black">("white");
+  const [color, setColor] = useState<"white" | "black">(initialColor);
   const sources = openingSources ?? [];
 
   const openDatabaseInTabs = async () => {

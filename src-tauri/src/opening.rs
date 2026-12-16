@@ -1,6 +1,9 @@
+use aix_chess_compression::{Decode, Decoder, EncodedGame};
 use log::info;
 use serde::{Deserialize, Serialize};
 use shakmaty::{fen::Fen, san::San, Chess, EnPassantMode, Position, Setup};
+use shakmaty::{CastlingMode, FromSetup};
+use std::collections::HashMap;
 
 use lazy_static::lazy_static;
 use specta::Type;
@@ -114,7 +117,52 @@ pub async fn search_opening_name(query: String) -> Result<Vec<OutOpening>, Error
     Ok(best_matches_names)
 }
 
+/// Match the report key in reports/format.ts in the same pass as the opening
+/// lookup. Chess960 UCI encodes castling as king-to-rook, including in standard chess.
+pub fn account_mainline(bytes: &[u8], fen: Option<&str>) -> Option<(Option<String>, String)> {
+    use sha2::{Digest, Sha256};
+    use shakmaty::uci::UciMove;
+    use std::fmt::Write;
+    let game = EncodedGame::from_bytes(bytes).ok()?;
+    let Decoder::Naive(mut decoder) = Decoder::new_with_initial_fen(&game, fen).ok()? else {
+        return None;
+    };
+    let standard = decoder.position() == &Chess::default();
+    let mut key = fen
+        .map(|s| s.trim().to_owned())
+        .unwrap_or_else(|| Fen::default().to_string());
+    let mut name = None;
+    let mut ply = 0;
+    key.push('\n');
+    while let Some(mv) = decoder.next_move() {
+        if ply > 0 {
+            key.push(' ');
+        }
+        write!(key, "{}", UciMove::from_chess960(mv.ok()?)).ok()?;
+        ply += 1;
+        if standard && ply <= OPENING_INDEX.1 {
+            if let Some(found) = OPENING_INDEX.0.get(decoder.position()) {
+                name = Some(found.clone());
+            }
+        }
+    }
+    Some((name, format!("{:x}", Sha256::digest(key.as_bytes()))))
+}
+
 lazy_static! {
+    static ref OPENING_INDEX: (HashMap<Chess, String>, usize) = {
+        let mut index = HashMap::new();
+        let mut depth = 0;
+        for opening in OPENINGS.iter().filter(|o| o.pgn.is_some()) {
+            if let Ok(pos) = Chess::from_setup(opening.setup.clone(), CastlingMode::Standard) {
+                let ply =
+                    2 * (pos.fullmoves().get() as usize - 1) + usize::from(pos.turn().is_black());
+                depth = depth.max(ply);
+                index.entry(pos).or_insert_with(|| opening.name.clone());
+            }
+        }
+        (index, depth)
+    };
     static ref OPENINGS: Vec<Opening> = {
         info!("Initializing openings table...");
 
