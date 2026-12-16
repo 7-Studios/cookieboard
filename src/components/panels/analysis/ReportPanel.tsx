@@ -13,6 +13,7 @@ import { getGameStats, getMainLine } from "@/utils/chess";
 import { resolveReportHash } from "@/utils/reports/storage";
 import ReportModal from "./ReportModal";
 import { AccuracyTiles, ReportSummary } from "./report/ReportSummary";
+import { MoveCoach } from "./report/MoveCoach";
 import { SavedReports } from "./report/SavedReports";
 
 function ReportPanel() {
@@ -84,9 +85,7 @@ function ReportPanel() {
           setInProgress={setInProgress}
         />
 
-        {activeReport && (
-          <ReportSummary report={activeReport} onClose={() => setActiveReport(null)} />
-        )}
+        {activeReport && <MoveCoach report={activeReport} />}
 
         {!activeReport && stats.whiteAccuracy > 0 && stats.blackAccuracy > 0 && (
           <Paper withBorder p="md">
@@ -110,6 +109,10 @@ function ReportPanel() {
         <Paper withBorder p="md">
           <EvalChart isAnalysing={inProgress} startAnalysis={openReportingMode} />
         </Paper>
+
+        {activeReport && (
+          <ReportSummary report={activeReport} onClose={() => setActiveReport(null)} />
+        )}
 
         <SavedReports
           gameHash={currentHash}
