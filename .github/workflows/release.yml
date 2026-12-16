@@ -17,7 +17,13 @@ on:
           - windows
           - macos
           - linux
+          - desktop
           - all
+      publish:
+        description: "Publish the release once every Windows and macOS build, signature and latest.json entry is uploaded (default: keep it as a draft)"
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   matrix:
@@ -35,7 +41,9 @@ jobs:
             {"os":"macos","platform":"macos-latest","args":"--target x86_64-apple-darwin --bundles app,dmg","aix_target":"osx_amd64"},
             {"os":"linux","platform":"ubuntu-24.04","args":"","aix_target":"linux_amd64"}
           ]'
-          if [ "$PLATFORMS" = "all" ]; then pick="$all"; else pick=$(echo "$all" | jq -c --arg os "$PLATFORMS" '[.[] | select(.os == $os)]'); fi
+          if [ "$PLATFORMS" = "all" ]; then pick="$all"
+          elif [ "$PLATFORMS" = "desktop" ]; then pick=$(echo "$all" | jq -c '[.[] | select(.os != "linux")]')
+          else pick=$(echo "$all" | jq -c --arg os "$PLATFORMS" '[.[] | select(.os == $os)]'); fi
           echo "include=$(echo "$pick" | jq -c .)" >> "$GITHUB_OUTPUT"
 
   release:
@@ -114,3 +122,41 @@ jobs:
           includeUpdaterJson: true
           prerelease: false
           args: ${{ matrix.args }}
+
+  publish:
+    needs: release
+    if: inputs.publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Check the uploaded builds
+        run: |
+          version="${TAG#v}"
+          assets=$(gh release view "$TAG" --json assets -q '.assets[].name')
+          missing=0
+          for name in \
+            "CookieBoard_${version}_x64-setup.exe" "CookieBoard_${version}_x64-setup.exe.sig" \
+            "CookieBoard_${version}_aarch64.dmg" "CookieBoard_aarch64.app.tar.gz" "CookieBoard_aarch64.app.tar.gz.sig" \
+            "CookieBoard_${version}_x64.dmg" "CookieBoard_x64.app.tar.gz" "CookieBoard_x64.app.tar.gz.sig" \
+            "latest.json"; do
+            if ! grep -qxF "$name" <<< "$assets"; then echo "::error::Missing release asset $name"; missing=1; fi
+          done
+          [ "$missing" = 0 ] || exit 1
+
+          gh release download "$TAG" --pattern latest.json --dir "$RUNNER_TEMP"
+          jq -e --arg v "$version" '(.version | ltrimstr("v")) == $v' "$RUNNER_TEMP/latest.json" > /dev/null \
+            || { echo "::error::latest.json is not for version $version"; exit 1; }
+          for platform in windows-x86_64 darwin-aarch64 darwin-x86_64; do
+            jq -e --arg p "$platform" --arg v "$version" '
+              .platforms[$p] as $e
+              | $e != null and ($e.signature | length) > 0 and ($e.url | test("/download/v?" + $v + "/"))
+            ' "$RUNNER_TEMP/latest.json" > /dev/null || { echo "::error::latest.json has no signed $platform entry for $version"; exit 1; }
+          done
+
+      - name: Publish the release
+        run: gh release edit "$TAG" --draft=false --latest
