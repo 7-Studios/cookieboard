@@ -6,7 +6,7 @@
 export const CLASSIFICATION_CONFIG = {
     /** Loss below this is "Excellent" (and the ceiling for Brilliant). */
     excellent: 2,
-    /** Loss below this is "Good". */
+    /** Loss below this is "Good". A missed opportunity is "Miss" only below this own loss. */
     good: 5,
     /** Loss below this is "Inaccuracy". */
     inaccuracy: 10,
@@ -28,19 +28,10 @@ export const CLASSIFICATION_CONFIG = {
     /** Brilliant: the resulting position must keep at least this win%. */
     brilliantMinWinAfter: 50,
 
-    /**
-     * Miss: a missed chance, not a move that loses something on its own. The
-     * opponent's previous move gave away at least this much (e.g. hung a piece)...
-     */
+    /** Minimum advantage offered by the opponent to detect a non-material opportunity. */
     missOpponentErrorMin: 10,
-    /** ...the move lets at least this much of that gift slip away... */
+    /** Minimum total loss before separating a missed opportunity from independent damage. */
     missMinLoss: 10,
-    /**
-     * ...and the mover ends up at most this much below where they stood before the
-     * gift. Dropping further means the move also cost something by itself
-     * (material, a tactic against you), so it is graded as Mistake/Blunder instead.
-     */
-    missMaxOwnLoss: 5,
 
     /** Miss (material): the engine's line wins at least this many pawns of material... */
     missMinMaterial: 1,
