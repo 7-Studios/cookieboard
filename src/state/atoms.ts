@@ -439,6 +439,10 @@ export const scoreTypeFamily = atomFamily((_engine: string) => atom<"cp" | "wdl"
 
 export const boardEditingFamily = atomFamily((_tab: string) => atom(false));
 export const currentBoardEditingAtom = tabValue(boardEditingFamily);
+const draftFamily = atomFamily((_tab: string) =>
+    atom<import("@/utils/positionEditor").PositionDraft | null>(null),
+);
+export const currentPositionDraftAtom = tabValue(draftFamily);
 
 const threatFamily = atomFamily((_tab: string) => atom(false));
 export const currentThreatAtom = tabValue(threatFamily);

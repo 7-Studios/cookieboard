@@ -1,5 +1,5 @@
 import { Combobox, Group, InputBase, Loader, ScrollArea, Text, useCombobox } from "@mantine/core";
-import { type FenError, parseFen } from "chessops/fen";
+import { type FenError, makeFen, parseFen } from "chessops/fen";
 import { use, useEffect, useRef, useState } from "react";
 import useSWRImmutable from "swr/immutable";
 import { useStore } from "zustand";
@@ -8,7 +8,13 @@ import { commands } from "@/bindings";
 import { TreeStateContext } from "@/components/common/TreeStateContext";
 import { chessopsError } from "@/utils/chessops";
 
-export default function FenSearch({ currentFen: currentFenInput }: { currentFen?: string }) {
+export default function FenSearch({
+  currentFen: currentFenInput,
+  onPosition,
+}: {
+  currentFen?: string;
+  onPosition?: (fen: string) => void;
+}) {
   const combobox = useCombobox({
     onDropdownClose: () => combobox.resetSelectedOption(),
   });
@@ -27,11 +33,13 @@ export default function FenSearch({ currentFen: currentFenInput }: { currentFen?
       if (res.isErr) {
         setError(res.error);
       } else {
-        setHeaders({
-          ...headers,
-          fen,
-          variant: chess960 ? "Chess960" : undefined,
-        });
+        if (onPosition) onPosition(makeFen(res.value));
+        else
+          setHeaders({
+            ...headers,
+            fen,
+            variant: chess960 ? "Chess960" : undefined,
+          });
         setError(undefined);
       }
     }
