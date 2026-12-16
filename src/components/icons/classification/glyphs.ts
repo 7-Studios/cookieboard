@@ -77,3 +77,19 @@ export function analysingBoardSvg(): string {
         `</circle></g>`
     );
 }
+
+/**
+ * Keeps a board badge above every other shape. Chessground paints shapes in
+ * DOM order and keeps the elements it already drew, so an arrow added after
+ * the badge would cover it. Tagging the badge with the other shapes changes
+ * its hash whenever they change, so it is drawn again, last, on top.
+ */
+export function badgeOnTop(
+    html: string,
+    others: { orig: string; dest?: string; customSvg?: { html: string } }[],
+): string {
+    const tag = others
+        .map((s) => `${s.orig}${s.dest ?? ""}${s.customSvg ? s.customSvg.html.length : ""}`)
+        .join(",");
+    return tag ? `${html}<!--${tag}-->` : html;
+}

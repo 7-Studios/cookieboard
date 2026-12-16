@@ -60,6 +60,7 @@ import {
 } from "@/chessground/arrows";
 import {
   analysingBoardSvg,
+  badgeOnTop,
   classificationBoardSvg,
   classificationSquareColor,
   LAST_MOVE_COLOR,
@@ -404,12 +405,15 @@ function Board({
   ) {
     shapes = shapes.concat({
       orig: makeSquare(classificationSquare)!,
-      customSvg: { html: classificationBoardSvg(badgeClassification), center: "orig" },
+      customSvg: {
+        html: badgeOnTop(classificationBoardSvg(badgeClassification), shapes),
+        center: "orig",
+      },
     });
   } else if (!awaitingMove && analysingCurrent && classificationSquare !== undefined) {
     shapes = shapes.concat({
       orig: makeSquare(classificationSquare)!,
-      customSvg: { html: analysingBoardSvg(), center: "orig" },
+      customSvg: { html: badgeOnTop(analysingBoardSvg(), shapes), center: "orig" },
     });
   }
 
