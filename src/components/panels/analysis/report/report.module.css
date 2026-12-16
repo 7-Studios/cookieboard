@@ -185,3 +185,30 @@
   text-align: center;
   cursor: help;
 }
+
+.coach {
+  border-inline-start-width: 3px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.coachDetails summary {
+  width: fit-content;
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 600;
+  color: var(--cb-text-secondary);
+  cursor: pointer;
+}
+
+.coachDetails summary:hover {
+  color: var(--cb-text);
+}
+
+.coachLine {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  border-top: 1px solid var(--cb-divider);
+  padding-top: 6px;
+  margin-top: 6px;
+}

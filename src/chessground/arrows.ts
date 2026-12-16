@@ -1,5 +1,6 @@
 import type { DrawShape } from "@lichess-org/chessground/draw";
 import type { Color, Key } from "@lichess-org/chessground/types";
+import type { Tactic } from "@/utils/reports/tactics";
 import { ENGINE_ARROW } from "@/styles/boardColors";
 
 /**
@@ -133,8 +134,51 @@ export function arrowSvg(
 }
 
 /** Full-square highlight (right-click on a square). */
-export function squareHighlightSvg(color: string): string {
-    return `<rect x="0" y="0" width="100" height="100" fill="${color}" opacity="0.8"/>`;
+export function squareHighlightSvg(color: string, opacity = 0.8): string {
+    return `<rect x="0" y="0" width="100" height="100" fill="${color}" opacity="${opacity}"/>`;
+}
+
+// Measured sRGB blend on light and dark wood: #EC7A64 and #E16953.
+function redSquare(orig: Key): DrawShape {
+    return {
+        orig,
+        below: true,
+        customSvg: { html: squareHighlightSvg("#EC614F", 0.788), center: "orig" },
+    };
+}
+
+export function tacticShapes(tactic: Tactic, orientation: Color): DrawShape[] {
+    const [front, back] = tactic.targets;
+    const shapes = [
+        redSquare(front.square),
+        redSquare(back.square),
+        styledArrow(tactic.from, tactic.to, orientation, ARROW_COLORS.orange),
+        styledArrow(tactic.to, front.square, orientation, ARROW_COLORS.orange, "secondary", 0.85),
+    ];
+    if (tactic.kind === "fork") {
+        shapes.push(
+            styledArrow(
+                tactic.to,
+                back.square,
+                orientation,
+                ARROW_COLORS.orange,
+                "secondary",
+                0.85,
+            ),
+        );
+    } else {
+        // A dashed ray shows the piece behind the blocker without suggesting
+        // that the pinned piece can attack its own king.
+        const [dx, dy] = screenDelta(front.square, back.square, orientation);
+        shapes.push({
+            orig: front.square,
+            customSvg: {
+                center: "orig",
+                html: `<line x1="50" y1="50" x2="${50 + dx}" y2="${50 + dy}" stroke="${ARROW_COLORS.orange}" stroke-width="8" stroke-dasharray="14 10" opacity="0.9"/>`,
+            },
+        });
+    }
+    return shapes;
 }
 
 /** Engine arrow colors by engine slot (first engine = chess.com's light blue; user arrows stay orange). */
@@ -194,6 +238,10 @@ export function stylizeShapes(shapes: DrawShape[], orientation: Color): DrawShap
         seen.add(key);
         const color = brushColor(s.brush);
         if (!s.dest || s.dest === s.orig) {
+            if (s.brush === "green" || s.brush === "red") {
+                out.push(redSquare(s.orig));
+                continue;
+            }
             out.push({
                 orig: s.orig,
                 customSvg: { html: squareHighlightSvg(color), center: "orig" },

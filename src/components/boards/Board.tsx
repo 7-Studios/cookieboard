@@ -46,6 +46,7 @@ import {
   showVariationArrowsAtom,
   snapArrowsAtom,
 } from "@/state/atoms";
+import { tacticPreviewAtom } from "@/state/tacticPreview";
 import { keyMapAtom } from "@/state/keybinds";
 import classes from "@/styles/Chessboard.module.css";
 import { getMoveDestination, getVariationLine } from "@/utils/chess";
@@ -57,6 +58,7 @@ import {
   ENGINE_ARROW_OPACITY,
   styledArrow,
   stylizeShapes,
+  tacticShapes,
 } from "@/chessground/arrows";
 import {
   analysingBoardSvg,
@@ -272,6 +274,21 @@ function Board({
   // the move the engine preferred in the position before (only report moves). It
   // replaces the live engine arrows on that position, so it is the only blue arrow.
   const reportMove = findClassifiedMove(reportState.active, currentNode.halfMoves, currentNode.fen);
+  const [preview, setPreview] = useAtom(tacticPreviewAtom);
+  const tactic =
+    analysisBoard &&
+    !editingMode &&
+    !practicing &&
+    !inVariation &&
+    preview &&
+    preview.move === reportMove
+      ? preview.tactic
+      : null;
+  const boardFen = tactic?.fen ?? currentNode.fen;
+  const boardScore =
+    tactic && reportMove
+      ? reportState.active?.analysis[reportMove.ply - 1]?.best[0]?.score
+      : currentNode.score;
   const missedBest =
     reportMove?.bestUci &&
     reportMove.classification &&
@@ -425,6 +442,8 @@ function Board({
     });
   }
 
+  if (tactic) shapes = tacticShapes(tactic, orientation);
+
   const hasClock =
     whiteTime !== undefined ||
     blackTime !== undefined ||
@@ -515,7 +534,7 @@ function Board({
             height={BAR_HEIGHT}
           >
             <ShowMaterial
-              fen={currentNode.fen}
+              fen={boardFen}
               color={orientation === "white" ? "black" : "white"}
               mode={materialDisplay}
             />
@@ -537,7 +556,8 @@ function Board({
             }}
             gap="sm"
           >
-            {showComments &&
+            {!tactic &&
+              showComments &&
               !badgeClassification &&
               currentNode.annotations.length > 0 &&
               currentNode.move &&
@@ -572,7 +592,7 @@ function Board({
                   </ActionIcon>
                 </Center>
               )}
-              {evalOpen && <EvalBar score={currentNode.score || null} orientation={orientation} />}
+              {evalOpen && <EvalBar score={boardScore ?? null} orientation={orientation} />}
             </Box>
             <Box
               style={{
@@ -588,6 +608,10 @@ function Board({
               }
               ref={boardRef}
               onClick={() => {
+                if (tactic) {
+                  setPreview(null);
+                  return;
+                }
                 // A left click on the board clears the user's arrows and highlights
                 // (engine arrows are auto shapes and stay).
                 clearShapes();
@@ -619,10 +643,12 @@ function Board({
               />
 
               <Chessground
+                key={tactic ? "preview" : "position"}
+                viewOnly={!!tactic}
                 ref={cgRef}
                 setBoardFen={setBoardFen}
                 orientation={orientation}
-                fen={currentNode.fen}
+                fen={boardFen}
                 animation={{ enabled: !editingMode }}
                 coordinates={showCoordinates !== "no"}
                 coordinatesOnSquares={showCoordinates === "all"}
@@ -685,7 +711,7 @@ function Board({
                 }}
                 turnColor={turn}
                 check={false}
-                lastMove={moveHighlight && !editingMode ? lastMove : undefined}
+                lastMove={moveHighlight && !editingMode && !tactic ? lastMove : undefined}
                 premovable={{
                   enabled: enablePremoves && !editingMode && !viewOnly,
                 }}
@@ -694,7 +720,7 @@ function Board({
                   deleteOnDropOff: editingMode,
                 }}
                 drawable={{
-                  enabled: true,
+                  enabled: !tactic,
                   visible: true,
                   defaultSnapToValidMove: snapArrows,
                   autoShapes: shapes,
@@ -717,7 +743,7 @@ function Board({
                   },
                 }}
               />
-              {!is3d && (
+              {!is3d && !tactic && (
                 <BoardBadge
                   classification={showBadge ? badgeClassification : null}
                   analysing={!awaitingMove && analysingCurrent}
@@ -727,7 +753,7 @@ function Board({
                 />
               )}
               <BadgeAnimation
-                classification={awaitingMove ? null : badgeClassification}
+                classification={awaitingMove || tactic ? null : badgeClassification}
                 square={classificationSquare}
                 orientation={orientation}
                 nodeKey={`${currentNode.halfMoves}|${currentNode.fen}`}
@@ -754,9 +780,9 @@ function Board({
               </Text>
             )}
 
-            {moveInput && <MoveInput currentNode={currentNode} />}
+            {!tactic && moveInput && <MoveInput currentNode={currentNode} />}
 
-            <ShowMaterial fen={currentNode.fen} color={orientation} mode={materialDisplay} />
+            <ShowMaterial fen={boardFen} color={orientation} mode={materialDisplay} />
             {hasClock && (
               <Clock color={orientation} turn={turn} whiteTime={whiteTime} blackTime={blackTime} />
             )}
