@@ -1,5 +1,5 @@
 import type { Color, Square } from "chessops";
-import { type RefObject, useLayoutEffect, useState } from "react";
+import { type RefObject, useEffect, useState } from "react";
 import { BOARD_BADGE_SIZE, boardBadgeCenter } from "@/components/icons/classification/glyphs";
 import type { Classification } from "@/utils/classification/types";
 import { squareToCoordinates } from "@/utils/chessops";
@@ -8,7 +8,8 @@ import { classificationIconUrl } from "@/utils/packs/classification";
 /** cg-board's box inside `containerRef` (which must be positioned), kept current on resize. */
 export function useBoardBox(containerRef: RefObject<HTMLElement | null>, active: boolean) {
   const [box, setBox] = useState<{ x: number; y: number; size: number } | null>(null);
-  useLayoutEffect(() => {
+  // Chessground creates cg-board in its passive effect, including on return from Explain.
+  useEffect(() => {
     const container = containerRef.current;
     const cgBoard = container?.querySelector("cg-board");
     if (!active || !container || !cgBoard) return;

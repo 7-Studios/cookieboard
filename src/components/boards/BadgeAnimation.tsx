@@ -1,5 +1,6 @@
+import { useBoardBox } from "./BoardBadge";
 import type { Color, Square } from "chessops";
-import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { BOARD_BADGE_SIZE, boardBadgeCenter } from "@/components/icons/classification/glyphs";
 
 /** When the video's own badge starts forming in the square's corner (both videos). */
@@ -59,26 +60,7 @@ export function BadgeAnimation({
     if (classification === "brilliant") playSoundEvent("brilliant", { exact: true, force: true });
   }, [nodeKey, classification]);
 
-  // cg-board's box relative to the positioned container, kept current on resize.
-  const [board, setBoard] = useState<{ x: number; y: number; size: number } | null>(null);
-  useLayoutEffect(() => {
-    const container = boardRef.current;
-    const cgBoard = container?.querySelector("cg-board");
-    if (!playing || !container || !cgBoard) return;
-    const measure = () => {
-      const c = container.getBoundingClientRect();
-      const b = cgBoard.getBoundingClientRect();
-      // Absolute positions start inside the container's border.
-      const x = b.left - c.left - container.clientLeft;
-      const y = b.top - c.top - container.clientTop;
-      setBoard({ x, y, size: b.width });
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(cgBoard);
-    observer.observe(container);
-    return () => observer.disconnect();
-  }, [playing, boardRef]);
+  const board = useBoardBox(boardRef, playing);
 
   useEffect(() => {
     setSwitched(false);

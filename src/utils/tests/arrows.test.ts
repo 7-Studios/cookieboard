@@ -15,10 +15,22 @@ describe("chess.com-style arrows", () => {
         expect(screenDelta("g1", "f3", "white")).toEqual([-100, -200]);
     });
 
-    test("knight jumps become L-shaped arrows (two polygons)", () => {
+    test("knight jumps use a single L-shaped fill in all eight directions", () => {
         expect(isKnightJump(-100, -200)).toBe(true);
         expect(isKnightJump(0, -200)).toBe(false);
-        expect(arrowSvg(-100, -200, "#FFAA00").match(/<polygon/g)).toHaveLength(2);
+        for (const dx of [-200, -100, 100, 200]) {
+            for (const dy of [300 - Math.abs(dx), Math.abs(dx) - 300]) {
+                const svg = arrowSvg(dx, dy, "#48C1F9", "primary", 0.64);
+                expect(svg.match(/<polygon/g)).toHaveLength(1);
+                expect(svg).not.toContain("<g");
+                expect(svg).toContain('fill-opacity="0.64"');
+                const points = svg.match(/points="([^"]+)"/)?.[1].split(" ");
+                expect(points).toHaveLength(9);
+                const x = dx + (Math.abs(dx) === 100 ? 14 * Math.sign(dx) : 0);
+                const y = dy + (Math.abs(dy) === 100 ? 14 * Math.sign(dy) : 0);
+                expect(points?.[4]).toBe(`${50 + x},${50 + y}`);
+            }
+        }
         expect(arrowSvg(0, -200, "#FFAA00").match(/<polygon/g)).toHaveLength(1);
     });
 

@@ -1,4 +1,6 @@
 import type { Api } from "@lichess-org/chessground/api";
+import { createRef } from "react";
+import { BoardBadge } from "@/components/boards/BoardBadge";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { expect, test, vi } from "vitest";
@@ -6,7 +8,12 @@ import { Chessground } from "@/chessground/Chessground";
 
 vi.mock("@mantine/core", () => ({ Box: "div" }));
 const api = vi.hoisted(() => ({ set: vi.fn<Api["set"]>(), destroy: vi.fn<Api["destroy"]>() }));
-vi.mock("@lichess-org/chessground", () => ({ Chessground: () => api }));
+vi.mock("@lichess-org/chessground", () => ({
+  Chessground: (element: HTMLElement) => {
+    element.appendChild(document.createElement("cg-board"));
+    return api;
+  },
+}));
 vi.mock("@/utils/sound", () => ({ playSoundEvent: vi.fn<() => void>() }));
 
 test("stepping forward and back sends one update per position", () => {
@@ -25,4 +32,37 @@ test("stepping forward and back sends one update per position", () => {
     root.unmount();
   }
   expect(api.destroy).toHaveBeenCalledTimes(1);
+});
+
+test("returning from Explain restores the badge on the recreated board", async () => {
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  const ref = createRef<HTMLDivElement>();
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const render = (preview: boolean) =>
+    flushSync(() =>
+      root.render(
+        <div ref={ref}>
+          <Chessground key={preview ? "preview" : "position"} viewOnly={preview} />
+          {!preview && (
+            <BoardBadge classification="miss" square={18} orientation="white" containerRef={ref} />
+          )}
+        </div>,
+      ),
+    );
+  try {
+    render(true);
+    expect(host.querySelector(".cb-board-badge")).toBeNull();
+    render(false);
+    await vi.waitFor(() => expect(host.querySelector(".cb-board-badge")).not.toBeNull());
+  } finally {
+    root.unmount();
+    vi.unstubAllGlobals();
+  }
 });
