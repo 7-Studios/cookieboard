@@ -159,14 +159,44 @@ describe("classifyMove thresholds", () => {
             "miss",
         );
         // No upper bound on the give-back while the move itself loses nothing.
-        expect(classifyMove({ ...miss, loss: 30, winAfter: 55 }, cfg)).toBe("miss");
+        expect(classifyMove({ ...miss, loss: 25, winAfter: 60 }, cfg)).toBe("miss");
+        expect(classifyMove({ ...miss, loss: 30, winAfter: 55 }, cfg)).toBe("inaccuracy");
         // Ending well below the pre-gift position: the move cost something by itself.
-        expect(classifyMove({ ...miss, loss: 30, winAfter: 55, baselineWin: 70 }, cfg)).toBe(
-            "blunder",
-        );
+        expect(
+            classifyMove(
+                { ...miss, loss: 30, winAfter: 55, baselineWin: 70, opponentPrevLoss: 15 },
+                cfg,
+            ),
+        ).toBe("mistake");
     });
 
-    test("miss: missed material is a miss even when the drop is blunder-sized", () => {
+    test.each([
+        [0, "miss"],
+        [4.99, "miss"],
+        [5, "inaccuracy"],
+        [10, "mistake"],
+        [20, "blunder"],
+    ] as const)("grades the independent loss of %d points as %s", (ownLoss, expected) => {
+        const move = {
+            ...facts,
+            baselineWin: 50,
+            opponentPrevLoss: 35,
+            winBefore: 85,
+            winAfter: 50 - ownLoss,
+            loss: 35 + ownLoss,
+        };
+        expect(classifyMove(move, cfg)).toBe(expected);
+        expect(classifyMove({ ...move, missedMaterial: 5 }, cfg)).toBe(expected);
+        expect(classifyMove({ ...move, missedFork: true }, cfg)).toBe(expected);
+    });
+
+    test("missing material or a fork cannot hide a loss without an opponent error", () => {
+        const move = { ...facts, baselineWin: 50, opponentPrevLoss: 0, winAfter: 25, loss: 25 };
+        expect(classifyMove({ ...move, missedMaterial: 1 }, cfg)).toBe("blunder");
+        expect(classifyMove({ ...move, missedFork: true }, cfg)).toBe("blunder");
+    });
+
+    test("isolated positions still recognize tactical misses without a baseline", () => {
         const missed = { ...facts, loss: 40, winBefore: 55, winAfter: 15, missedMaterial: 1 };
         expect(classifyMove(missed, cfg)).toBe("miss");
         expect(classifyMove({ ...missed, missedMaterial: 0 }, cfg)).toBe("blunder");
@@ -212,6 +242,21 @@ describe("lineMaterialGain", () => {
 });
 
 describe("classifyGame", () => {
+    test("26.Kxb2 misses Rxd2 and independently hangs the queen on f3", () => {
+        const before = pos([[cp(662), "d1d2", "Rxd2"]]);
+        before.best[0].uciMoves.push("b2f6", "c2c3");
+        const result = classifyGame({
+            initialFen: "r3k3/pp2p3/2p1N1pp/q7/2n5/5Q2/PbP2PPP/1K1R3R b - - 2 25",
+            moves: ["c4d2", "b1b2"],
+            analysis: [pos([[cp(0), "b2f6", "Bf6"]]), before, pos([[cp(-903), "d2f3", "Nxf3"]])],
+        });
+        expect(result.moves[1].classification).toBe("blunder");
+        expect(result.moves[1].bestSan).toBe("Rxd2");
+        expect(result.moves[1].loss).toBeGreaterThan(88);
+        expect(result.white.counts.blunder).toBe(1);
+        expect(result.white.counts.miss).toBe(0);
+    });
+
     test("classifies a short game and attaches node keys", () => {
         // 1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6?? 4. Qxf7#
         const moves = ["e2e4", "e7e5", "d1h5", "b8c6", "f1c4", "g8f6", "h5f7"];

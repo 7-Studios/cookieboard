@@ -146,29 +146,24 @@ export function classifyMove(f: MoveFacts, cfg: ClassificationConfig): Classific
     if (f.loss < cfg.excellent) return "excellent";
     if (f.loss < cfg.good) return "good";
 
-    // Miss: the engine's line won material (a free piece, a hanging piece) or its best
-    // move was a fork, and the move let it go. Luka: the situation decides, even when
-    // the drop is blunder-sized, and missing a fork is a Miss even if the opponent could
-    // bail out with an exchange.
-    if (f.loss >= cfg.missMinLoss && (f.missedMaterial >= cfg.missMinMaterial || f.missedFork)) {
-        return "miss";
+    const missedTactic = f.missedMaterial >= cfg.missMinMaterial || f.missedFork;
+    const opponentError =
+        f.opponentPrevLoss !== null && f.opponentPrevLoss >= cfg.missOpponentErrorMin;
+    let penalty = f.loss;
+    if (f.loss >= cfg.missMinLoss && (missedTactic || opponentError)) {
+        // An isolated position has no pre-opportunity evaluation to compare against.
+        if (f.baselineWin === null) {
+            if (missedTactic) return "miss";
+        } else {
+            // Discount only the advantage just offered. A higher baseline estimate
+            // must never make the penalty larger than the actual move loss.
+            penalty = Math.min(f.loss, Math.max(0, f.baselineWin - f.winAfter));
+            if (penalty < cfg.good) return "miss";
+        }
     }
 
-    // Miss: the opponent just gave something away and the move does not take it,
-    // but does not lose anything by itself either: the mover ends up about where
-    // they were before the gift (chess.com: a missed free piece or winning tactic).
-    if (
-        f.loss >= cfg.missMinLoss &&
-        f.opponentPrevLoss !== null &&
-        f.opponentPrevLoss >= cfg.missOpponentErrorMin &&
-        f.baselineWin !== null &&
-        f.winAfter >= f.baselineWin - cfg.missMaxOwnLoss
-    ) {
-        return "miss";
-    }
-
-    if (f.loss < cfg.inaccuracy) return "inaccuracy";
-    if (f.loss < cfg.mistake) return "mistake";
+    if (penalty < cfg.inaccuracy) return "inaccuracy";
+    if (penalty < cfg.mistake) return "mistake";
     return "blunder";
 }
 
