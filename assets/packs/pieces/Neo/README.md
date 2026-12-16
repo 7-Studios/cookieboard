@@ -14,8 +14,8 @@ Settings › Appearance › Piece set as **Neo**.
 
 One file per piece, `.svg` (preferred) or `.png`, names are case-insensitive:
 
-| White | Black |
-|---|---|
+| White           | Black           |
+| --------------- | --------------- |
 | `wK.svg` king   | `bK.svg` king   |
 | `wQ.svg` queen  | `bQ.svg` queen  |
 | `wR.svg` rook   | `bR.svg` rook   |
