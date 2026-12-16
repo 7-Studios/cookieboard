@@ -20,6 +20,8 @@ export interface ReportOptions {
     reversed: boolean;
     annotateNovelties: boolean;
     multiPv: number;
+    adaptive?: boolean;
+    showVariations?: boolean;
 }
 
 /** Raw per-position analysis as produced by `commands.analyzeGame`. */
@@ -58,6 +60,7 @@ export interface ReportListEntry {
     createdAt: string;
     engineName: string;
     goMode: GoMode;
+    adaptive?: boolean;
     whiteAccuracy: number;
     blackAccuracy: number;
 }
@@ -109,12 +112,15 @@ export function mainLinePgn(classified: Pick<ClassifiedMove, "san" | "halfMoves"
         .join(" ");
 }
 
-export function formatGoMode(goMode: GoMode): string {
+export function formatGoMode(goMode: GoMode, adaptive = false): string {
     switch (goMode.t) {
         case "Depth":
             return `depth ${goMode.c}`;
         case "Time":
-            return goMode.c >= 1000 ? `${goMode.c / 1000}s/move` : `${goMode.c}ms/move`;
+            return (
+                (adaptive ? "≤ " : "") +
+                (goMode.c >= 1000 ? `${goMode.c / 1000}s/move` : `${goMode.c}ms/move`)
+            );
         case "Nodes":
             return `${goMode.c.toLocaleString("en")} nodes`;
         case "PlayersTime":
@@ -241,6 +247,7 @@ export function toListEntry(report: GameReport): ReportListEntry {
         createdAt: report.createdAt,
         engineName: report.engine.name,
         goMode: report.goMode,
+        adaptive: report.options?.adaptive,
         whiteAccuracy: report.summary.white.accuracy,
         blackAccuracy: report.summary.black.accuracy,
     };

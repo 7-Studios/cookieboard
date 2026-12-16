@@ -197,6 +197,7 @@ function BoardAnalysis() {
     <Stack h="100%" gap="xs">
       <DetachedEval />
       <GameNotation
+        analysisBoard
         topBar
         controls={
           <BoardControls
@@ -216,6 +217,7 @@ function BoardAnalysis() {
       <EvalListener />
       <Portal target="#left" style={{ height: "100%" }}>
         <Board
+          analysisBoard
           practicing={practicing}
           editingMode={editingMode}
           boardRef={boardRef}

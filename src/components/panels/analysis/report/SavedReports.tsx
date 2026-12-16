@@ -90,8 +90,9 @@ export function SavedReports({
                     {r.engineName}
                   </Text>
                   <Text size="xs" c="dimmed" truncate>
-                    {dayjs(r.createdAt).format("DD/MM/YYYY HH:mm")} · {formatGoMode(r.goMode)} ·{" "}
-                    {r.whiteAccuracy.toFixed(1)} / {r.blackAccuracy.toFixed(1)}
+                    {dayjs(r.createdAt).format("DD/MM/YYYY HH:mm")} ·{" "}
+                    {formatGoMode(r.goMode, r.adaptive)} · {r.whiteAccuracy.toFixed(1)} /{" "}
+                    {r.blackAccuracy.toFixed(1)}
                   </Text>
                 </Stack>
                 <Tooltip label={t("Report.Open")}>

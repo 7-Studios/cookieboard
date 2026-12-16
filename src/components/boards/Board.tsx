@@ -90,6 +90,7 @@ const SMALL_BRUSH = 4;
 const BAR_HEIGHT = "1.9rem";
 
 interface ChessboardProps {
+  analysisBoard?: boolean;
   editingMode: boolean;
   viewOnly?: boolean;
   disableVariations?: boolean;
@@ -105,6 +106,7 @@ interface ChessboardProps {
 }
 
 function Board({
+  analysisBoard,
   editingMode,
   viewOnly,
   disableVariations,
@@ -132,6 +134,7 @@ function Board({
   );
   const headers = useStore(store, (s) => s.headers);
   const currentNode = useStore(store, (s) => s.currentNode());
+  const inVariation = useStore(store, (s) => s.position.some((index) => index !== 0));
   const reportState = useStore(store, (s) => s.report);
   const currentClassification = findMoveClassification(
     reportState,
@@ -254,6 +257,7 @@ function Board({
     } else {
       storeMakeMove({
         payload: move,
+        exploratory: analysisBoard && !practicing,
         clock: pos.turn === "white" ? whiteTime : blackTime,
       });
       setPendingMove(null);
@@ -579,6 +583,9 @@ function Board({
                   : LAST_MOVE_COLOR,
               }}
               className={`${classes.chessboard} ${is3d ? "is3d" : ""}`}
+              data-explore={
+                (analysisBoard && !practicing && !editingMode && inVariation) || undefined
+              }
               ref={boardRef}
               onClick={() => {
                 // A left click on the board clears the user's arrows and highlights
