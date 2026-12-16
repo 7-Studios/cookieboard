@@ -1,5 +1,4 @@
 import type { Classification } from "@/utils/classification/types";
-import { CLASSIFICATION_SQUARE, LAST_MOVE_DEFAULT } from "@/styles/boardColors";
 import { classificationIconUrl } from "@/utils/packs/classification";
 
 /**
@@ -19,14 +18,6 @@ export const CLASSIFICATION_COLORS: Record<Classification, string> = {
     miss: "#EE6B55",
     blunder: "#CA3431",
 };
-
-/** Last move without a report classification (see src/styles/boardColors.ts). */
-export const LAST_MOVE_COLOR = LAST_MOVE_DEFAULT;
-
-/** Translucent last-move overlay for a classified move (src/styles/boardColors.ts). */
-export function classificationSquareColor(classification: Classification): string {
-    return CLASSIFICATION_SQUARE[classification];
-}
 
 const escapeAttr = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
 

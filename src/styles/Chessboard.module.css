@@ -11,18 +11,6 @@
   aspect-ratio: auto;
 }
 
-/*
- * Last move: a translucent overlay (classification color or yellow, set as
- * --cb-last-move by Board.tsx), so light and dark squares keep distinct tones.
- */
-.chessboard
-  > :global(.cg-wrap)
-  > :global(cg-container)
-  > :global(cg-board)
-  > :global(square.last-move) {
-  background-color: var(--cb-last-move, rgba(255, 255, 52, 0.5));
-}
-
 .chessboard
   > :global(.cg-wrap)
   > :global(cg-container)

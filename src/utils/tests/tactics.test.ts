@@ -18,13 +18,12 @@ test("Nxf7 previews both targets from the original position in both orientations
     const white = tacticShapes(fork, "white"),
         black = tacticShapes(fork, "black");
     expect(white.slice(2).map((x) => [x.orig, x.dest])).toEqual([
-        ["g5", "f7"],
         ["f7", "d8"],
         ["f7", "h8"],
     ]);
     expect(white[2].customSvg?.html).not.toBe(black[2].customSvg?.html);
     expect(white.slice(2).every((x) => x.customSvg?.html.includes(ARROW_COLORS.orange))).toBe(true);
-    expect(white.slice(0, 2).every((x) => x.below)).toBe(true);
+    expect(white.filter((x) => x.below).map((x) => x.orig)).toEqual(["d8", "h8"]);
 });
 test("a bishop pin ends at the king and a rook pin can end at a queen", () => {
     const pin = preview("4k3/8/2n5/8/8/8/8/4KB2 w - - 0 1", "f1b5", "Bb5")!;
@@ -33,7 +32,10 @@ test("a bishop pin ends at the king and a rook pin can end at a queen", () => {
         { square: "c6", role: "knight" },
         { square: "e8", role: "king" },
     ]);
-    expect(tacticShapes(pin, "white").at(-1)?.customSvg?.html).toContain("stroke-dasharray");
+    expect(tacticShapes(pin, "white")).toMatchObject([
+        { orig: "c6", below: true },
+        { orig: "b5", dest: "c6" },
+    ]);
     const relative = preview("3q3k/8/8/8/3n4/8/8/R5K1 w - - 0 1", "a1d1", "Rd1")!;
     expect(relative.kind).toBe("pin");
     expect(relative.targets[1]).toEqual({ square: "d8", role: "queen" });
