@@ -3,7 +3,7 @@ import type { Api } from "@lichess-org/chessground/api";
 import type { Config } from "@lichess-org/chessground/config";
 import { Box } from "@mantine/core";
 import { useAtomValue } from "jotai";
-import { type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { type Ref, useEffect, useImperativeHandle, useRef } from "react";
 import { boardImageAtom, is3dAtom, moveMethodAtom, pieceAnimationAtom } from "@/state/atoms";
 import { playSoundEvent } from "@/utils/sound";
 import { syncBoardBounds } from "./syncBoardBounds";
@@ -126,7 +126,7 @@ interface ChessgroundProps extends Config {
 }
 
 export function Chessground({ ref, ...props }: ChessgroundProps) {
-  const [api, setApi] = useState<Api | null>(null);
+  const apiRef = useRef<Api | null>(null);
 
   const boardRef = useRef<HTMLDivElement>(null);
 
@@ -146,22 +146,65 @@ export function Chessground({ ref, ...props }: ChessgroundProps) {
     },
   };
 
+  useEffect(() => {
+    const element = boardRef.current;
+    if (!element) return;
+    const config: Config = {
+      ...props,
+      premovable,
+      events: {
+        ...props.events,
+        change: () => {
+          const api = apiRef.current;
+          if (props.setBoardFen && api) {
+            props.setBoardFen(api.getFen());
+          }
+        },
+      },
+      draggable: {
+        ...props.draggable,
+        enabled: moveMethod !== "select",
+      },
+      selectable: {
+        ...props.selectable,
+        enabled: moveMethod !== "drag",
+      },
+      addPieceZIndex: is3d,
+      animation: pieceAnimation(animationSpeed, props.animation),
+    };
+    if (apiRef.current) {
+      apiRef.current.set(config);
+    } else {
+      apiRef.current = NativeChessground(element, { ...config, addDimensionsCssVarsTo: element });
+    }
+  });
+
+  useEffect(
+    () => () => {
+      apiRef.current?.destroy();
+      apiRef.current = null;
+    },
+    [],
+  );
+
   useImperativeHandle(
     ref,
     () => ({
-      playPremove: () => api?.playPremove() ?? false,
-      cancelPremove: () => api?.cancelPremove(),
+      playPremove: () => apiRef.current?.playPremove() ?? false,
+      cancelPremove: () => apiRef.current?.cancelPremove(),
     }),
-    [api],
+    [],
   );
 
   useEffect(() => {
+    const api = apiRef.current;
     if (!api || !boardRef.current) return;
     return syncBoardBounds(boardRef.current, api);
-  }, [api]);
+  }, []);
 
   // chess.com-style cursor: open hand over pieces that can move, closed hand while dragging.
   useEffect(() => {
+    const api = apiRef.current;
     const el = boardRef.current;
     if (!api || !el) return;
     const update = (e: PointerEvent) => {
@@ -190,75 +233,7 @@ export function Chessground({ ref, ...props }: ChessgroundProps) {
       el.removeEventListener("pointerup", drop);
       el.removeEventListener("pointerleave", reset);
     };
-  }, [api]);
-
-  useEffect(() => {
-    if (boardRef?.current == null) return;
-    if (api) {
-      api.set({
-        ...props,
-        premovable,
-        events: {
-          ...props.events,
-          change: () => {
-            if (props.setBoardFen && api) {
-              props.setBoardFen(api.getFen());
-            }
-          },
-        },
-      });
-    } else {
-      const chessgroundApi = NativeChessground(boardRef.current, {
-        ...props,
-        premovable,
-        addDimensionsCssVarsTo: boardRef.current,
-        events: {
-          ...props.events,
-          change: () => {
-            if (props.setBoardFen && chessgroundApi) {
-              props.setBoardFen(chessgroundApi.getFen());
-            }
-          },
-        },
-        draggable: {
-          ...props.draggable,
-          enabled: moveMethod !== "select",
-        },
-        selectable: {
-          ...props.selectable,
-          enabled: moveMethod !== "drag",
-        },
-        addPieceZIndex: is3d,
-        animation: pieceAnimation(animationSpeed, props.animation),
-      });
-      setApi(chessgroundApi);
-    }
-  }, [api, props, boardRef]);
-
-  useEffect(() => {
-    api?.set({
-      ...props,
-      premovable,
-      events: {
-        ...props.events,
-        change: () => {
-          if (props.setBoardFen && api) {
-            props.setBoardFen(api.getFen());
-          }
-        },
-      },
-      draggable: {
-        ...props.draggable,
-        enabled: moveMethod !== "select",
-      },
-      selectable: {
-        ...props.selectable,
-        enabled: moveMethod !== "drag",
-      },
-      addPieceZIndex: is3d,
-      animation: pieceAnimation(animationSpeed, props.animation),
-    });
-  }, [api, props, moveMethod, is3d, animationSpeed]);
+  }, []);
 
   const boardImage = useAtomValue(boardImageAtom);
   const boardCoordColors = getBoardCoordinateColors(boardImage);
