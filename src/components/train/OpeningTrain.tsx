@@ -53,11 +53,8 @@ import {
   stylizeShapes,
 } from "@/chessground/arrows";
 import { Chessground, type ChessgroundRef } from "@/chessground/Chessground";
-import {
-  CLASSIFICATION_COLORS,
-  badgeOnTop,
-  classificationBoardSvg,
-} from "@/components/icons/classification/glyphs";
+import { BoardBadge } from "@/components/boards/BoardBadge";
+import { CLASSIFICATION_COLORS } from "@/components/icons/classification/glyphs";
 import { ClassificationIcon } from "@/components/icons/classification/ClassificationIcon";
 import {
   activeTabAtom,
@@ -982,30 +979,13 @@ function OpeningTrain({ id }: { id: string }) {
   const markOf = (n: (typeof mainLine)[number]["node"]) =>
     session.records[n.halfMoves]?.classification ?? session.opponentMarks[n.halfMoves];
   const currentMark = markOf(currentNode);
-  if (currentMark && currentNode.move && "to" in currentNode.move) {
-    const html = classificationBoardSvg(currentMark);
-    if (html) {
-      shapes.push({
-        orig: makeSquare(currentNode.move.to) as Key,
-        customSvg: { html: badgeOnTop(html, shapes), center: "orig" },
-      });
-    }
-  }
-  if (
-    !markOf(currentNode) &&
-    currentNode.move &&
-    feedback?.kind === "theory-wrong" &&
-    !feedback.undone &&
-    "to" in currentNode.move
-  ) {
-    const html = classificationBoardSvg("mistake");
-    if (html) {
-      shapes.push({
-        orig: makeSquare(currentNode.move.to) as Key,
-        customSvg: { html: badgeOnTop(html, shapes), center: "orig" },
-      });
-    }
-  }
+  // A wrong theory move shows a Mistake until it is taken back.
+  const badge: Classification | null =
+    currentMark ??
+    (feedback?.kind === "theory-wrong" && !feedback.undone && currentNode.move ? "mistake" : null);
+  const badgeSquare =
+    badge && currentNode.move && "to" in currentNode.move ? currentNode.move.to : undefined;
+  const boardBoxRef = useRef<HTMLDivElement>(null);
 
   const userTurn = endTurn === userColor;
   /** Test mode, the opponent's turn: the user picks its move. */
@@ -1297,6 +1277,7 @@ function OpeningTrain({ id }: { id: string }) {
       <Portal target="#left" style={{ height: "100%" }}>
         <Box w="100%" h="100%" ref={parentRef}>
           <Box
+            ref={boardBoxRef}
             className={classes.chessboard}
             style={{ maxWidth: parentHeight }}
             data-explore={explore !== null || undefined}
@@ -1335,6 +1316,12 @@ function OpeningTrain({ id }: { id: string }) {
               turnColor={pos?.turn ?? "white"}
               fen={currentNode.fen}
               check={pos?.isCheck() ? pos.turn : false}
+            />
+            <BoardBadge
+              classification={badge}
+              square={badgeSquare}
+              orientation={orientation}
+              containerRef={boardBoxRef}
             />
           </Box>
         </Box>
