@@ -190,6 +190,26 @@ describe("classifyMove thresholds", () => {
         expect(classifyMove({ ...move, missedFork: true }, cfg)).toBe(expected);
     });
 
+    test("only concrete tactics qualify for Miss between 5 and 10 points", () => {
+        const move = {
+            ...facts,
+            baselineWin: 84,
+            opponentPrevLoss: 10,
+            winBefore: 94,
+            winAfter: 89,
+            loss: 5,
+        };
+        expect(classifyMove(move, cfg)).toBe("inaccuracy");
+        expect(classifyMove({ ...move, missedMaterial: 1 }, cfg)).toBe("miss");
+        expect(classifyMove({ ...move, missedFork: true }, cfg)).toBe("miss");
+        expect(classifyMove({ ...move, missedFork: true, loss: 4.99, winAfter: 89.01 }, cfg)).toBe(
+            "good",
+        );
+        expect(
+            classifyMove({ ...move, missedMaterial: 3, baselineWin: 94, opponentPrevLoss: 0 }, cfg),
+        ).toBe("inaccuracy");
+    });
+
     test("missing material or a fork cannot hide a loss without an opponent error", () => {
         const move = { ...facts, baselineWin: 50, opponentPrevLoss: 0, winAfter: 25, loss: 25 };
         expect(classifyMove({ ...move, missedMaterial: 1 }, cfg)).toBe("blunder");

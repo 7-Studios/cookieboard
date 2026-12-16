@@ -150,7 +150,8 @@ export function classifyMove(f: MoveFacts, cfg: ClassificationConfig): Classific
     const opponentError =
         f.opponentPrevLoss !== null && f.opponentPrevLoss >= cfg.missOpponentErrorMin;
     let penalty = f.loss;
-    if (f.loss >= cfg.missMinLoss && (missedTactic || opponentError)) {
+    // Concrete tactics qualify from the inaccuracy threshold (cfg.good) above.
+    if (missedTactic || (opponentError && f.loss >= cfg.missMinLoss)) {
         // An isolated position has no pre-opportunity evaluation to compare against.
         if (f.baselineWin === null) {
             if (missedTactic) return "miss";
