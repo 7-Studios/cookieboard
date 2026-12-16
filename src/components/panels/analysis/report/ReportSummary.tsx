@@ -200,7 +200,7 @@ export function ReportSummary({ report, onClose }: { report: GameReport; onClose
           <div>
             <Text fw={700}>{t("Report.Summary")}</Text>
             <Text size="xs" c="dimmed">
-              {report.engine.name} · {formatGoMode(report.goMode)} ·{" "}
+              {report.engine.name} · {formatGoMode(report.goMode, report.options?.adaptive)} ·{" "}
               {dayjs(report.createdAt).format("DD/MM/YYYY HH:mm")}
             </Text>
           </div>

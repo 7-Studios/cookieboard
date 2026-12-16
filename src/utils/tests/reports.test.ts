@@ -1,3 +1,5 @@
+import { createTreeStore } from "@/state/store/tree";
+import { notationSegments, visibleVariations } from "@/utils/reports/variations";
 import { describe, expect, test } from "vitest";
 import {
     buildReport,
@@ -115,4 +117,65 @@ describe("report format", () => {
             ]),
         ).toBe("1... e5 2. Nf3");
     });
+});
+
+test("adaptive reports keep the time cap when saved and listed", () => {
+    const report = sampleReport();
+    report.goMode = { t: "Time", c: 5000 };
+    report.options.adaptive = true;
+    const entry = toListEntry(parseReport(serializeReport(report)));
+    expect(formatGoMode(entry.goMode, entry.adaptive)).toBe("≤ 5s/move");
+    expect(formatGoMode({ t: "Depth", c: 15 }, true)).toBe("depth 15");
+});
+
+test("only a Miss adds a permanent line, preserving the actual branch indices", () => {
+    const store = createTreeStore();
+    const report = sampleReport();
+    store.getState().makeMoves({ payload: ["e4", "e5"] });
+    store.getState().goToStart();
+    store.getState().makeMove({ payload: "c4", exploratory: true });
+    const { root, position } = store.getState();
+    expect(visibleVariations(root, [], position).map((v) => v.index)).toEqual([1]);
+    store.getState().goToStart();
+    expect(visibleVariations(root, [], store.getState().position)).toEqual([]);
+
+    const move = report.classified[0];
+    move.bestSan = "d4";
+    move.bestUci = "d2d4";
+    const line = report.analysis[0].best[0];
+    line.sanMoves = ["d4", "d5"];
+    line.uciMoves = ["d2d4", "d7d5"];
+    const apply = () =>
+        store.getState().addAnalysis(report.analysis, {
+            showVariations: true,
+            classified: report.classified,
+        });
+    move.classification = "mistake";
+    apply();
+    expect(store.getState().root.children).toHaveLength(2);
+    move.classification = "miss";
+    apply();
+    apply();
+    const updated = store.getState().root;
+    expect(updated.children.map((c) => c.san)).toEqual(["e4", "c4", "d4"]);
+    expect(updated.children[2].children[0].san).toBe("d5");
+    expect(visibleVariations(updated, [], [0], report).map((v) => v.index)).toEqual([2]);
+    expect(visibleVariations(updated, [], [1], report).map((v) => v.index)).toEqual([1, 2]);
+    const other = sampleReport();
+    expect(visibleVariations(updated, [], [0], other)).toEqual([]);
+});
+
+test("a fork goes below the full move pair and a final white move stays unpaired", () => {
+    const store = createTreeStore();
+    store.getState().makeMoves({ payload: ["e4", "e5", "Nf3"] });
+    store.getState().goToStart();
+    store.getState().makeMove({ payload: "d4", exploratory: true });
+    const { root, position } = store.getState();
+    const rows = notationSegments(root, position, null, true, true);
+    expect(rows).toMatchObject([
+        { type: "row", moveNumber: 1, whitePath: [0], blackPath: [0, 0] },
+        { type: "variations", parentPath: [], variations: [{ index: 1 }] },
+        { type: "row", moveNumber: 2, whitePath: [0, 0, 0], blackPath: [] },
+    ]);
+    expect(notationSegments(root, [0], null, true, true)).toEqual([rows[0], rows[2]]);
 });

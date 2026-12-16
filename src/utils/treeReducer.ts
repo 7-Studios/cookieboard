@@ -16,6 +16,7 @@ export interface TreeState {
 }
 
 export interface TreeNode {
+    exploratory?: boolean;
     fen: string;
     move: Move | null;
     san: string | null;

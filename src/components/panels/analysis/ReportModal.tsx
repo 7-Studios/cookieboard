@@ -88,12 +88,14 @@ function ReportModal({
       value: s.value?.toString() ?? "",
     }));
 
+    const earlyStop = form.values.goMode.t === "Time";
     commands
       .analyzeGame(
         `report_${tab}`,
         engine?.path ?? "",
         form.values.goMode,
         {
+          earlyStop,
           annotateNovelties: form.values.novelty,
           fen: initialFen,
           referenceDb,
@@ -106,11 +108,6 @@ function ReportModal({
         if (analysis.status !== "ok") return;
         // The report can take minutes: let the user know it is ready.
         playSoundEvent("notify", { exact: true, force: true });
-        if (form.values.applyToTree) {
-          addAnalysis(analysis.data, {
-            showVariations: form.values.variations,
-          });
-        }
         if (!engine) return;
         try {
           const report = buildReport({
@@ -129,10 +126,18 @@ function ReportModal({
               reversed: form.values.reversed,
               annotateNovelties: form.values.novelty,
               multiPv: 2,
+              adaptive: earlyStop,
+              showVariations: form.values.applyToTree && form.values.variations,
             },
             bookPlies: await computeBookPlies(initialFen, moves, analysis.data),
             players: { white: headers.white || null, black: headers.black || null },
           });
+          if (form.values.applyToTree) {
+            addAnalysis(analysis.data, {
+              showVariations: form.values.variations,
+              classified: report.classified,
+            });
+          }
           setActiveReport(report);
           await saveReport(report);
           await mutate(reportsKey(report.gameHash));
@@ -179,7 +184,7 @@ function ReportModal({
               }}
               data={[
                 { label: t("GoMode.Depth"), value: "Depth" },
-                { label: t("Board.Analysis.Time"), value: "Time" },
+                { label: t("Report.TimeLimit"), value: "Time" },
                 { label: t("GoMode.Nodes"), value: "Nodes" },
               ]}
               value={form.values.goMode.t}
@@ -231,7 +236,7 @@ function ReportModal({
           <Checkbox
             disabled={!form.values.applyToTree}
             label={t("Board.Analysis.ShowVariations")}
-            description={t("Board.Analysis.ShowVariations.Desc")}
+            description={t("Report.MissVariations")}
             {...form.getInputProps("variations", { type: "checkbox" })}
           />
 

@@ -196,6 +196,7 @@ export const enginesAtom = unwrap(
 
 // Settings
 
+export const analysisTableViewAtom = atomWithStorage<boolean>("analysis-table-view", true);
 export const tableViewAtom = atomWithStorage<boolean>("table-view", false);
 
 export const fontSizeAtom = atomWithStorage(

@@ -51,7 +51,8 @@ function ReportHeader({ report }: { report: GameReport }) {
           {report.engine.name}
         </Text>
         <Text size="xs" c="dimmed">
-          {formatGoMode(report.goMode)} · {dayjs(report.createdAt).format("DD/MM/YYYY HH:mm")}
+          {formatGoMode(report.goMode, report.options?.adaptive)} ·{" "}
+          {dayjs(report.createdAt).format("DD/MM/YYYY HH:mm")}
         </Text>
       </div>
       <AccuracyTiles

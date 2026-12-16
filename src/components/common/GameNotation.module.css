@@ -37,3 +37,17 @@
   overflow: hidden;
   min-width: 0;
 }
+
+.pairs {
+  font-variant-numeric: tabular-nums;
+}
+
+.pairs tr[data-even] {
+  background: light-dark(rgba(0, 0, 0, 0.035), rgba(255, 255, 255, 0.045));
+}
+
+.pairs .variationBorder {
+  margin: 2px 0 4px 2rem;
+  border-color: var(--mantine-color-dimmed);
+  padding-left: 8px;
+}
