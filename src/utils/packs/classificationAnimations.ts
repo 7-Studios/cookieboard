@@ -11,11 +11,14 @@ import type { Classification } from "@/utils/classification/types";
  * alpha channel, so the clip shows on a black box there. macOS gets the HEVC
  * with alpha `.mov` (hvc1) instead; WebView2/Chromium keeps the WebM.
  */
-const MODULES = import.meta.glob("/assets/packs/classification-animations/*/*.{webm,WEBM,mov,MOV}", {
-    eager: true,
-    query: "?url",
-    import: "default",
-}) as Record<string, string>;
+const MODULES = import.meta.glob(
+    "/assets/packs/classification-animations/*/*.{webm,WEBM,mov,MOV}",
+    {
+        eager: true,
+        query: "?url",
+        import: "default",
+    },
+) as Record<string, string>;
 
 const PREFERRED_EXT = (() => {
     try {

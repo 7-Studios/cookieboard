@@ -51,18 +51,18 @@ In the browser (`start-vite`) the app needs a mocked `window.__TAURI_INTERNALS__
 
 Dark only: Mantine `forceColorScheme="dark"`; there is no light theme. Single caramel accent, Outfit font, rounded cards, pill actions, soft shadows. Prefer `--cb-*` variables in CSS modules and Mantine props in TSX; do not hardcode new hex values.
 
-| Token (`--cb-*`) | Value | Use |
-|---|---|---|
-| `bg` | `#0C0D11` | app background (Mantine body, dark-9) |
-| `bg-elevated` | `#101116` | sidebar (dark-8) |
-| `surface` | `#15161B` | cards, panels (dark-7) |
-| `surface-high` | `#1D1E24` | inputs, default buttons, active nav item (dark-6) |
-| `hover` | `#24252B` | hover (dark-5) |
-| `divider` | `#29282A` | borders (dark-4) |
-| `caramel` | `#DCA574` | primary (`caramel.5`), active markers |
-| `caramel-deep` / `caramel-light` | `#A96E3F` / `#F1C99D` | pressed / highlight |
-| `text` / `text-secondary` / `text-muted` | `#F7F2EC` / `#BDB5AB` / `#77736E` | dark-0 / dark-2 (dimmed) / dark-3 (placeholder) |
-| `success` / `warning` / `error` | `#7FC79A` / `#E5AD63` / `#E5484D` | states |
+| Token (`--cb-*`)                         | Value                             | Use                                               |
+| ---------------------------------------- | --------------------------------- | ------------------------------------------------- |
+| `bg`                                     | `#0C0D11`                         | app background (Mantine body, dark-9)             |
+| `bg-elevated`                            | `#101116`                         | sidebar (dark-8)                                  |
+| `surface`                                | `#15161B`                         | cards, panels (dark-7)                            |
+| `surface-high`                           | `#1D1E24`                         | inputs, default buttons, active nav item (dark-6) |
+| `hover`                                  | `#24252B`                         | hover (dark-5)                                    |
+| `divider`                                | `#29282A`                         | borders (dark-4)                                  |
+| `caramel`                                | `#DCA574`                         | primary (`caramel.5`), active markers             |
+| `caramel-deep` / `caramel-light`         | `#A96E3F` / `#F1C99D`             | pressed / highlight                               |
+| `text` / `text-secondary` / `text-muted` | `#F7F2EC` / `#BDB5AB` / `#77736E` | dark-0 / dark-2 (dimmed) / dark-3 (placeholder)   |
+| `success` / `warning` / `error`          | `#7FC79A` / `#E5AD63` / `#E5484D` | states                                            |
 
 Caramel palette (`caramel` in Mantine, index 0→9): `#FBF3EA #F5E3CF #F1C99D #EBBA89 #E3AE7E #DCA574 #C68D5B #A96E3F #8A5630 #6B4023`. `primaryShade` dark = 5. Text on filled caramel is dark (`autoContrast`).
 

@@ -138,13 +138,11 @@ export function useLiveClassification() {
             const result = classifyGame({ ...input, bookPlies: 0 });
             const move = result.moves[result.moves.length - 1];
             if (!move || cancelled) return;
-            store
-                .getState()
-                .setLiveClassification(key, {
-                    ...move,
-                    halfMoves: node.halfMoves,
-                    fenAfter: node.fen,
-                });
+            store.getState().setLiveClassification(key, {
+                ...move,
+                halfMoves: node.halfMoves,
+                fenAfter: node.fen,
+            });
         })()
             .catch(() => {})
             .finally(() => {

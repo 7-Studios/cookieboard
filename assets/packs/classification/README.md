@@ -3,18 +3,18 @@
 One folder per pack, one file per Game Review category (`.svg` preferred, `.png` or
 `.webp` also work, names are case-insensitive):
 
-| File | Category |
-|---|---|
-| `brilliant` | Brilliant (!!) |
-| `great` | Great (!) |
-| `best` | Best (star) |
-| `excellent` | Excellent (thumbs up) |
-| `good` | Good (check) |
-| `book` | Book (book) |
-| `inaccuracy` | Inaccuracy (?!) |
-| `mistake` | Mistake (?) |
-| `miss` | Miss (X) |
-| `blunder` | Blunder (??) |
+| File         | Category              |
+| ------------ | --------------------- |
+| `brilliant`  | Brilliant (!!)        |
+| `great`      | Great (!)             |
+| `best`       | Best (star)           |
+| `excellent`  | Excellent (thumbs up) |
+| `good`       | Good (check)          |
+| `book`       | Book (book)           |
+| `inaccuracy` | Inaccuracy (?!)       |
+| `mistake`    | Mistake (?)           |
+| `miss`       | Miss (X)              |
+| `blunder`    | Blunder (??)          |
 
 - The app uses the first **complete** pack named `neo`, `chesscom` or `official`;
   otherwise `cookie` (CookieBoard's own icons, always complete). See
