@@ -148,37 +148,13 @@ function redSquare(orig: Key): DrawShape {
 }
 
 export function tacticShapes(tactic: Tactic, orientation: Color): DrawShape[] {
-    const [front, back] = tactic.targets;
-    const shapes = [
-        redSquare(front.square),
-        redSquare(back.square),
-        styledArrow(tactic.from, tactic.to, orientation, ARROW_COLORS.orange),
-        styledArrow(tactic.to, front.square, orientation, ARROW_COLORS.orange, "secondary", 0.85),
+    const targets = tactic.kind === "pin" ? [tactic.targets[0]] : tactic.targets;
+    return [
+        ...targets.map(({ square }) => redSquare(square)),
+        ...targets.map(({ square }) =>
+            styledArrow(tactic.to, square, orientation, ARROW_COLORS.orange),
+        ),
     ];
-    if (tactic.kind === "fork") {
-        shapes.push(
-            styledArrow(
-                tactic.to,
-                back.square,
-                orientation,
-                ARROW_COLORS.orange,
-                "secondary",
-                0.85,
-            ),
-        );
-    } else {
-        // A dashed ray shows the piece behind the blocker without suggesting
-        // that the pinned piece can attack its own king.
-        const [dx, dy] = screenDelta(front.square, back.square, orientation);
-        shapes.push({
-            orig: front.square,
-            customSvg: {
-                center: "orig",
-                html: `<line x1="50" y1="50" x2="${50 + dx}" y2="${50 + dy}" stroke="${ARROW_COLORS.orange}" stroke-width="8" stroke-dasharray="14 10" opacity="0.9"/>`,
-            },
-        });
-    }
-    return shapes;
 }
 
 /** Engine arrow colors by engine slot (first engine = chess.com's light blue; user arrows stay orange). */

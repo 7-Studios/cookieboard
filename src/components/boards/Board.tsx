@@ -64,8 +64,6 @@ import {
   analysingBoardSvg,
   badgeOnTop,
   classificationBoardSvg,
-  classificationSquareColor,
-  LAST_MOVE_COLOR,
 } from "@/components/icons/classification/glyphs";
 import { findClassifiedMove, findMoveClassification } from "@/utils/classification/lookup";
 import { classificationKey } from "@/utils/classification/classify";
@@ -595,13 +593,6 @@ function Board({
               {evalOpen && <EvalBar score={boardScore ?? null} orientation={orientation} />}
             </Box>
             <Box
-              style={{
-                // One uniform color on both last-move squares (see Chessboard.module.css).
-                // Report classification color, else yellow (engine NAGs do not color it).
-                "--cb-last-move": currentClassification
-                  ? classificationSquareColor(currentClassification)
-                  : LAST_MOVE_COLOR,
-              }}
               className={`${classes.chessboard} ${is3d ? "is3d" : ""}`}
               data-explore={
                 (analysisBoard && !practicing && !editingMode && inVariation) || undefined
@@ -711,7 +702,13 @@ function Board({
                 }}
                 turnColor={turn}
                 check={false}
-                lastMove={moveHighlight && !editingMode && !tactic ? lastMove : undefined}
+                lastMove={
+                  moveHighlight && !editingMode
+                    ? tactic
+                      ? [tactic.from, tactic.to]
+                      : lastMove
+                    : undefined
+                }
                 premovable={{
                   enabled: enablePremoves && !editingMode && !viewOnly,
                 }}
