@@ -324,3 +324,15 @@
   font-size: 1.45rem;
   margin-right: 4px;
 }
+.tiltLink {
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.82rem;
+  padding: 4px 0;
+  cursor: pointer;
+}
+.tiltLink:hover {
+  text-decoration: underline;
+}
