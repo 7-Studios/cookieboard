@@ -9,17 +9,24 @@ export type PhaseAccuracies = Record<GamePhase, { white: number | null; black: n
  * Mean move accuracy per player and game phase. `middlegamePly`/`endgamePly`
  * are 0-based move indexes from `getGamePhases` (null = phase never reached).
  */
+/** Phase of a 1-based ply, given the 0-based boundaries from `getGamePhases`. */
+export function phaseOfPly(
+    ply: number,
+    middlegamePly: number | null,
+    endgamePly: number | null,
+): GamePhase {
+    const i = ply - 1;
+    if (endgamePly !== null && i >= endgamePly) return "endgame";
+    if (middlegamePly !== null && i >= middlegamePly) return "middlegame";
+    return "opening";
+}
+
 export function phaseAccuracy(
     moves: Pick<ClassifiedMove, "ply" | "color" | "accuracy">[],
     middlegamePly: number | null,
     endgamePly: number | null,
 ): PhaseAccuracies {
-    const phaseOf = (ply: number): GamePhase => {
-        const i = ply - 1;
-        if (endgamePly !== null && i >= endgamePly) return "endgame";
-        if (middlegamePly !== null && i >= middlegamePly) return "middlegame";
-        return "opening";
-    };
+    const phaseOf = (ply: number) => phaseOfPly(ply, middlegamePly, endgamePly);
     const sums: Record<string, { total: number; n: number }> = {};
     for (const m of moves) {
         if (m.accuracy === null) continue;

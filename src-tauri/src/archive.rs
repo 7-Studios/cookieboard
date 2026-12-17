@@ -64,6 +64,25 @@ pub struct MovePattern {
     had_winning_position: Option<bool>,
     #[serde(rename = "hadLosingPosition")]
     had_losing_position: Option<bool>,
+    mistakes: Option<Vec<ErrorMove>>,
+}
+
+#[derive(serde::Serialize, serde::Deserialize, specta::Type)]
+pub struct ErrorMove {
+    ply: u32,
+    fen: String,
+    uci: String,
+    san: String,
+    best: Option<String>,
+    #[serde(rename = "bestSan")]
+    best_san: Option<String>,
+    kind: String,
+    theme: String,
+    phase: String,
+    #[serde(rename = "winBefore")]
+    win_before: Option<f64>,
+    #[serde(rename = "winAfter")]
+    win_after: Option<f64>,
 }
 
 #[derive(serde::Serialize, serde::Deserialize, specta::Type)]

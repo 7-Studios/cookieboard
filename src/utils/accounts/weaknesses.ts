@@ -1,3 +1,5 @@
+import type { ErrorMove } from "@/bindings";
+import { THEMES, type Theme } from "@/utils/reports/themes";
 import type { Accuracy } from "./accuracy";
 import { mean } from "./tilt";
 import { record, type Game } from "./stats";
@@ -5,35 +7,42 @@ import { record, type Game } from "./stats";
 export const PHASES = ["opening", "middlegame", "endgame"] as const;
 export type Phase = (typeof PHASES)[number];
 export type Severity = "high" | "medium";
+/** Why an error counts as tilt: an earlier blunder in the same game, or the game's context. */
+export type TiltReason = "afterBlunder" | "flagged" | "streak";
 
-export type Finding =
-    | {
-          kind: "phase";
-          severity: Severity;
-          phase: Phase;
-          accuracy: number;
-          best: Phase;
-          bestAccuracy: number;
-      }
-    | { kind: "blunders"; severity: Severity; share: number; perGame: number }
-    | { kind: "misses"; severity: Severity; total: number; perGame: number }
-    | { kind: "conversion"; severity: Severity; lost: number; total: number }
-    | { kind: "clock"; severity: Severity; low: number; normal: number; moves: number }
-    | { kind: "color"; severity: Severity; weak: "white" | "black"; score: number; other: number }
-    | {
-          kind: "opening";
-          severity: Severity;
-          name: string;
-          color: "white" | "black";
-          score: number;
-          average: number;
-          games: number;
-      };
+export interface Example extends ErrorMove {
+    game: Game;
+    tilt: TiltReason | null;
+}
+
+/** `examples`: up to three to show; `pool`: the errors behind the finding, worst first, for training. */
+type Base = { severity: Severity; examples: Example[]; pool: Example[] };
+export type Finding = Base &
+    (
+        | { kind: "phase"; phase: Phase; accuracy: number; best: Phase; bestAccuracy: number }
+        | { kind: "blunders"; share: number; perGame: number }
+        | { kind: "misses"; total: number; perGame: number }
+        | { kind: "theme"; theme: Theme; count: number; share: number }
+        | { kind: "tilt"; count: number; share: number; afterBlunder: number; context: number }
+        | { kind: "conversion"; lost: number; total: number }
+        | { kind: "clock"; low: number; normal: number; moves: number }
+        | { kind: "color"; weak: "white" | "black"; score: number; other: number }
+        | {
+              kind: "opening";
+              name: string;
+              color: "white" | "black";
+              score: number;
+              average: number;
+              games: number;
+          }
+    );
 
 /** Fewer analysed games than this give no report-based findings. */
 export const MIN_ANALYZED = 10;
+/** Errors this many plies after one of the player's blunders count as tilt. */
+export const AFTER_BLUNDER_PLIES = 12;
 
-const score = (games: Game[]) => {
+export const score = (games: Game[]) => {
     const r = record(games);
     return r.total ? (r.won + r.draw / 2) / r.total : 0;
 };
@@ -45,24 +54,88 @@ export function lowClock(timeControl: string) {
     return base ? Math.max(10, base * 0.1) : null;
 }
 
+/**
+ * Games played in a tilt context: flagged by the tilt detector (or marked by
+ * hand), or started within 3 minutes of the end of a second consecutive loss
+ * on the same account.
+ */
+export function tiltContext(all: Game[], flagged: Set<Game>) {
+    const context = new Map<Game, TiltReason>();
+    const last = new Map<string, Game[]>();
+    for (const g of all) {
+        const previous = last.get(g.file) ?? [];
+        const [before, prior] = previous.slice(-2);
+        if (flagged.has(g)) context.set(g, "flagged");
+        else if (
+            prior?.result === "Lost" &&
+            before?.result === "Lost" &&
+            prior.utc_time &&
+            g.utc_time &&
+            prior.elapsed != null
+        ) {
+            const gap = (g.at - prior.at) / 1000 - prior.elapsed;
+            if (gap >= 0 && gap <= 180) context.set(g, "streak");
+        }
+        last.set(g.file, [...previous.slice(-1), g]);
+    }
+    return context;
+}
+
 function analyzed(games: Game[], scores: Map<string, Accuracy>) {
     return games.flatMap((game) => {
         const side = game.is_player_white ? "white" : "black";
-        const patterns = game.report_hash ? scores.get(game.report_hash)?.patterns : null;
-        const m = patterns?.[side];
+        const data = game.report_hash ? scores.get(game.report_hash) : undefined;
+        const m = data?.patterns?.[side];
         if (!m || m.moves < 5) return [];
-        return [{ game, side, m, phases: patterns!.phases }] as const;
+        return [{ game, side, m, phases: data!.patterns!.phases, accuracy: data![side] }] as const;
     });
+}
+
+const loss = (e: ErrorMove) => (e.winBefore ?? 0) - (e.winAfter ?? 0);
+/** The worst errors first; examples take at most one per game so they are varied. */
+function pick(errors: Example[]) {
+    const seen = new Set<Game>();
+    const pool = [...errors].sort((a, b) => loss(b) - loss(a));
+    return {
+        examples: pool.filter((e) => !seen.has(e.game) && seen.add(e.game)).slice(0, 3),
+        pool: pool.slice(0, 30),
+    };
 }
 
 /**
  * Rule-based weak points over the selected games. Report-based rules use the
  * player's side of each saved analysis; results-based rules use every game.
+ * Errors made in tilt (see `tiltContext` and `AFTER_BLUNDER_PLIES`) are kept
+ * apart from the others.
  */
-export function weaknesses(games: Game[], scores: Map<string, Accuracy>) {
+export function weaknesses(
+    games: Game[],
+    scores: Map<string, Accuracy>,
+    context = new Map<Game, TiltReason>(),
+) {
     const rows = analyzed(games, scores);
     const findings: Finding[] = [];
     const n = rows.length;
+    const enough = n >= MIN_ANALYZED;
+
+    // Each stored error with the reason it counts as tilt, if any.
+    const errors: Example[] = rows.flatMap((r) => {
+        const list = r.m.mistakes ?? [];
+        return list.map((e) => {
+            const blunder = list.some(
+                (b) =>
+                    b.kind === "blunder" && b.ply < e.ply && e.ply - b.ply <= AFTER_BLUNDER_PLIES,
+            );
+            return {
+                ...e,
+                game: r.game,
+                tilt: context.get(r.game) ?? (blunder ? ("afterBlunder" as const) : null),
+            };
+        });
+    });
+    const detailed = rows.filter((r) => r.m.mistakes).length;
+    const calm = errors.filter((e) => !e.tilt);
+    const tilted = errors.filter((e) => e.tilt);
 
     // Phases: mean of per-game phase accuracy, each phase needing 5 games.
     const phases = PHASES.map((phase) => {
@@ -73,7 +146,7 @@ export function weaknesses(games: Game[], scores: Map<string, Accuracy>) {
         return { phase, games: values.length, accuracy: values.length >= 5 ? mean(values) : null };
     });
     const known = phases.filter((p) => p.accuracy !== null);
-    if (n >= MIN_ANALYZED && known.length >= 2) {
+    if (enough && known.length >= 2) {
         const sorted = [...known].sort((a, b) => a.accuracy! - b.accuracy!);
         const worst = sorted[0],
             best = sorted.at(-1)!;
@@ -86,40 +159,90 @@ export function weaknesses(games: Game[], scores: Map<string, Accuracy>) {
                 accuracy: worst.accuracy!,
                 best: best.phase,
                 bestAccuracy: best.accuracy!,
+                ...pick(calm.filter((e) => e.phase === worst.phase)),
             });
     }
 
-    const blunders = rows.map((r) => r.m.counts.blunder);
+    // Per game counts leave out tilt errors when the report lists its errors.
+    const own = (r: (typeof rows)[number], kind: string, fallback: number) =>
+        r.m.mistakes ? calm.filter((e) => e.game === r.game && e.kind === kind).length : fallback;
+    const blunders = rows.map((r) => own(r, "blunder", r.m.counts.blunder));
     const blunderShare = n ? blunders.filter((b) => b > 0).length / n : 0;
     const blundersPerGame = mean(blunders) ?? 0;
-    if (n >= MIN_ANALYZED && blunderShare >= 0.4)
+    if (enough && blunderShare >= 0.4)
         findings.push({
             kind: "blunders",
             severity: blunderShare >= 0.6 ? "high" : "medium",
             share: blunderShare,
             perGame: blundersPerGame,
+            ...pick(calm.filter((e) => e.kind === "blunder")),
         });
 
     // Reports that predate the "miss" category fall back to missed tactics.
-    const misses = rows.map((r) => r.m.counts.miss ?? r.m.missedTactics ?? 0);
+    const misses = rows.map((r) => own(r, "miss", r.m.counts.miss ?? r.m.missedTactics ?? 0));
     const missTotal = misses.reduce((a, b) => a + b, 0);
     const missesPerGame = n ? missTotal / n : 0;
-    if (n >= MIN_ANALYZED && missesPerGame >= 0.5)
+    if (enough && missesPerGame >= 0.5)
         findings.push({
             kind: "misses",
             severity: missesPerGame >= 1 ? "high" : "medium",
             total: missTotal,
             perGame: missesPerGame,
+            ...pick(calm.filter((e) => e.kind === "miss")),
+        });
+
+    // Recurring tactical themes among the errors made outside tilt.
+    const themes = THEMES.filter((t) => t !== "other").map((theme) => {
+        const list = calm.filter((e) => e.theme === theme);
+        return {
+            theme,
+            count: list.length,
+            share: calm.length ? list.length / calm.length : 0,
+            list,
+        };
+    });
+    if (detailed >= MIN_ANALYZED)
+        findings.push(
+            ...themes
+                .filter((t) => t.count >= 4 && t.share >= 0.15)
+                .sort((a, b) => b.count - a.count)
+                .slice(0, 3)
+                .map((t): Finding => ({
+                    kind: "theme",
+                    severity: t.share >= 0.3 ? "high" : "medium",
+                    theme: t.theme,
+                    count: t.count,
+                    share: t.share,
+                    ...pick(t.list),
+                })),
+        );
+
+    const tiltShare = errors.length ? tilted.length / errors.length : 0;
+    if (detailed >= MIN_ANALYZED && tilted.length >= 5 && tiltShare >= 0.2)
+        findings.push({
+            kind: "tilt",
+            severity: tiltShare >= 0.35 ? "high" : "medium",
+            count: tilted.length,
+            share: tiltShare,
+            afterBlunder: tilted.filter((e) => e.tilt === "afterBlunder").length,
+            context: tilted.filter((e) => e.tilt !== "afterBlunder").length,
+            ...pick(tilted),
         });
 
     const winning = rows.filter((r) => r.m.hadWinningPosition);
-    const thrown = winning.filter((r) => r.game.result !== "Won").length;
-    if (winning.length >= 5 && thrown / winning.length >= 0.2)
+    const thrown = winning.filter((r) => r.game.result !== "Won");
+    if (winning.length >= 5 && thrown.length / winning.length >= 0.2)
         findings.push({
             kind: "conversion",
-            severity: thrown / winning.length >= 0.35 ? "high" : "medium",
-            lost: thrown,
+            severity: thrown.length / winning.length >= 0.35 ? "high" : "medium",
+            lost: thrown.length,
             total: winning.length,
+            // The moment the advantage slipped away.
+            ...pick(
+                errors.filter(
+                    (e) => (e.winBefore ?? 0) >= 70 && thrown.some((r) => r.game === e.game),
+                ),
+            ),
         });
 
     // Error rate for moves started with little time left versus the rest.
@@ -128,17 +251,21 @@ export function weaknesses(games: Game[], scores: Map<string, Accuracy>) {
         lowErrors = 0,
         otherMoves = 0,
         otherErrors = 0;
+    const hurried: Example[] = [];
     for (const r of rows) {
         const limit = lowClock(r.game.time_control);
-        const errors = r.m.errors;
-        if (limit === null || !errors || r.game.clocks.length < 2) continue;
+        const moves = r.m.errors;
+        if (limit === null || !moves || r.game.clocks.length < 2) continue;
         for (let move = 2; move <= r.game.clocks.length; move++) {
             const before = r.game.clocks[move - 2];
             if (before == null) continue;
-            const error = errors.includes(move);
+            const error = moves.includes(move);
             if (before < limit) {
                 lowMoves++;
                 if (error) lowErrors++;
+                hurried.push(
+                    ...errors.filter((e) => e.game === r.game && Math.ceil(e.ply / 2) === move),
+                );
             } else {
                 otherMoves++;
                 if (error) otherErrors++;
@@ -159,6 +286,7 @@ export function weaknesses(games: Game[], scores: Map<string, Accuracy>) {
             low: lowRate,
             normal: otherRate,
             moves: lowMoves,
+            ...pick(hurried),
         });
 
     const white = games.filter((g) => g.is_player_white);
@@ -173,6 +301,8 @@ export function weaknesses(games: Game[], scores: Map<string, Accuracy>) {
                 weak: w < b ? "white" : "black",
                 score: Math.min(w, b),
                 other: Math.max(w, b),
+                examples: [],
+                pool: [],
             });
     }
 
@@ -203,22 +333,79 @@ export function weaknesses(games: Game[], scores: Map<string, Accuracy>) {
                 score: o.score,
                 average,
                 games: o.list.length,
+                ...pick(calm.filter((e) => o.list.includes(e.game))),
             })),
     );
 
     findings.sort((a, b) => (a.severity === b.severity ? 0 : a.severity === "high" ? -1 : 1));
+    const accuracies = rows.flatMap((r) => (r.accuracy == null ? [] : [r.accuracy]));
     return {
         findings,
         analyzed: n,
+        /** Games whose report lists its errors (older reports are re-indexed on load). */
+        detailed,
+        errors,
         profile: {
+            accuracy: mean(accuracies),
             phases,
+            themes: themes.map(({ theme, count, share }) => ({ theme, count, share })),
             blundersPerGame: n ? blundersPerGame : null,
             missesPerGame: n ? missesPerGame : null,
-            conversion: winning.length ? (winning.length - thrown) / winning.length : null,
+            conversion: winning.length ? (winning.length - thrown.length) / winning.length : null,
             winning: winning.length,
             lowRate: lowMoves ? lowRate : null,
             otherRate: otherMoves ? otherRate : null,
+            tiltShare: errors.length ? tiltShare : null,
+            score: games.length ? average : null,
         },
     };
 }
 export type WeaknessReport = ReturnType<typeof weaknesses>;
+export type Profile = WeaknessReport["profile"];
+
+/** Weak points per time control, for speeds with enough analysed games. */
+export function bySpeed(
+    games: Game[],
+    scores: Map<string, Accuracy>,
+    context: Map<Game, TiltReason>,
+) {
+    const speeds = new Map<string, Game[]>();
+    for (const g of games) speeds.set(g.speed, [...(speeds.get(g.speed) ?? []), g]);
+    return Array.from(speeds, ([speed, list]) => {
+        const report = weaknesses(list, scores, context);
+        const top = [...report.profile.themes].sort((a, b) => b.count - a.count)[0];
+        return {
+            speed,
+            games: list.length,
+            analyzed: report.analyzed,
+            profile: report.profile,
+            topTheme: top && top.count > 0 ? top.theme : null,
+        };
+    })
+        .filter((s) => s.analyzed >= 5)
+        .sort((a, b) => b.games - a.games);
+}
+
+/** Lower is better for these profile values; higher for the rest. */
+const LOWER_IS_BETTER = new Set(["blundersPerGame", "missesPerGame", "lowRate", "tiltShare"]);
+export type TrendKey =
+    | "accuracy"
+    | "blundersPerGame"
+    | "missesPerGame"
+    | "conversion"
+    | "lowRate"
+    | "tiltShare"
+    | "score";
+
+/** Change of a profile value against the previous window: +1 better, -1 worse, 0 steady. */
+export function trend(current: Profile, previous: Profile | null | undefined, key: TrendKey) {
+    const now = current[key],
+        before = previous?.[key];
+    if (now == null || before == null) return null;
+    // Relative changes below these steps are noise for a few dozen games.
+    const step =
+        key === "accuracy" ? 2 : key === "blundersPerGame" || key === "missesPerGame" ? 0.15 : 0.05;
+    const delta = now - before;
+    const sign = Math.abs(delta) < step ? 0 : delta > 0 ? 1 : -1;
+    return { before, direction: LOWER_IS_BETTER.has(key) ? -sign : sign };
+}
