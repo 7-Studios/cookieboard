@@ -45,7 +45,6 @@ vi.mock("@/bindings", () => ({
     commands: {
         reportInventory: async () => ({ data: [] }),
         memorySize: async () => 16384,
-        externalPower: async () => false,
         analysisGames: async () => ({
             data: ["new", "old"].map((hash) => ({
                 hash,
@@ -67,25 +66,15 @@ function Worker() {
     useAnalysisQueue();
     return null;
 }
-test("the queue waits for power, then archives both games and only writes the latest details", async () => {
+test("the queue runs on battery power, archives both games and only writes the latest details", async () => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     const store = getDefaultStore();
     const initial = store.get(analysisSettingsAtom);
     const root = createRoot(document.createElement("div"));
     try {
-        store.set(analysisSettingsAtom, { ...initial, enabled: true });
+        store.set(analysisSettingsAtom, { ...initial, enabled: true, keep: 1 });
         await act(async () => {
             root.render(createElement(Worker));
-        });
-        expect(store.get(analysisProgressAtom).status).toBe("battery");
-        expect(commands.analyzeGame).not.toHaveBeenCalled();
-        await act(async () => {
-            store.set(analysisSettingsAtom, {
-                ...initial,
-                enabled: true,
-                onBattery: true,
-                keep: 1,
-            });
         });
         expect(store.get(analysisProgressAtom)).toMatchObject({
             status: "done",
@@ -114,7 +103,7 @@ test("one-off analysis uses the selected resources sequentially without enabling
     const root = createRoot(document.createElement("div"));
     try {
         expect(initial.enabled).toBe(false);
-        store.set(analysisSettingsAtom, { ...initial, onBattery: true });
+        store.set(analysisSettingsAtom, initial);
         store.set(queueResourcesAtom, { threads: 8, hashMb: 512 });
         await act(async () => {
             root.render(createElement(Worker));
@@ -144,6 +133,46 @@ test("one-off analysis uses the selected resources sequentially without enabling
         store.set(analysisSettingsAtom, initial);
         store.set(queueResourcesAtom, initialResources);
         cores.mockRestore();
+        vi.unstubAllGlobals();
+    }
+});
+
+test("turning automatic analysis on while a one-off batch runs keeps analyzing", async () => {
+    vi.clearAllMocks();
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const store = getDefaultStore();
+    const initial = store.get(analysisSettingsAtom);
+    const root = createRoot(document.createElement("div"));
+    // The first analysis hangs until it is cancelled, like the engine does.
+    let release: ((v: { status: string; error: string }) => void) | undefined;
+    vi.mocked(commands.analyzeGame).mockImplementationOnce(
+        () => new Promise((resolve) => (release = resolve as never)) as never,
+    );
+    vi.mocked(commands.cancelAnalysis).mockImplementation(async () => {
+        release?.({ status: "error", error: "AnalysisCancelled" });
+        return { status: "ok", data: null } as never;
+    });
+    try {
+        store.set(analysisSettingsAtom, initial);
+        await act(async () => {
+            root.render(createElement(Worker));
+        });
+        await act(async () => {
+            store.set(batchAtom, "all");
+        });
+        expect(store.get(analysisProgressAtom).status).toBe("running");
+        await act(async () => {
+            store.set(analysisSettingsAtom, { ...initial, enabled: true });
+            store.set(batchAtom, null);
+        });
+        await act(async () => new Promise((r) => setTimeout(r, 20)));
+        expect(store.get(analysisProgressAtom).status).toBe("done");
+        expect(indexReport).toHaveBeenCalledTimes(2);
+    } finally {
+        await act(async () => root.unmount());
+        store.set(batchAtom, null);
+        store.set(analysisSettingsAtom, initial);
+        vi.mocked(commands.cancelAnalysis).mockReset();
         vi.unstubAllGlobals();
     }
 });
