@@ -43,6 +43,7 @@ import {
   DEFAULT_SYNC_SETTING,
 } from "@/utils/accounts/syncSettings";
 import { useAccountSync } from "@/utils/accounts/useAccountSync";
+import { startupSyncingAtom } from "@/utils/accounts/useStartupSync";
 import LichessLogo from "./LichessLogo";
 
 interface AccountCardProps {
@@ -138,6 +139,8 @@ export function AccountCard({
   const syncKey = accountSyncKey(type, title);
   const coverage = useAtomValue(analysisProgressAtom).coverage[syncKey];
   const syncSetting = syncSettings[syncKey] ?? DEFAULT_SYNC_SETTING;
+  const startupSyncing = useAtomValue(startupSyncingAtom);
+  const busy = loading || startupSyncing.includes(syncKey);
   const keepValue = (keep: KeepLimit) => (keep === null ? "all" : String(keep));
   const keepOptions = KEEP_CHOICES.map((keep) => {
     const games = keep === null ? effectiveTotal : Math.min(keep, effectiveTotal || keep);
@@ -190,7 +193,7 @@ export function AccountCard({
             <Popover width={300} position="bottom-end" withArrow shadow="md">
               <Popover.Target>
                 <Tooltip label={t("Home.Accounts.SyncSettings")}>
-                  <ActionIcon variant="subtle" color="gray" disabled={loading}>
+                  <ActionIcon variant="subtle" color="gray" disabled={busy}>
                     <IconAdjustmentsHorizontal size="1rem" />
                   </ActionIcon>
                 </Tooltip>
@@ -222,8 +225,8 @@ export function AccountCard({
               <ActionIcon
                 variant="subtle"
                 color="gray"
-                loading={loading}
-                disabled={loading}
+                loading={busy}
+                disabled={busy}
                 onClick={async () => {
                   setLoading(true);
                   try {

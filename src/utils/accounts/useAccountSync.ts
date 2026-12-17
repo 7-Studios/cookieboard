@@ -23,6 +23,8 @@ export interface AccountSyncParams {
     total?: number;
     token?: string;
     setProgress?: (progress: number | null) => void;
+    /** Skip the pruning notice (automatic sync when the app opens). */
+    quiet?: boolean;
 }
 
 async function lastGameDate(database: DatabaseInfo | null): Promise<number | null> {
@@ -57,6 +59,7 @@ export function useAccountSync() {
         total,
         token,
         setProgress,
+        quiet,
     }: AccountSyncParams): Promise<void> {
         const settingKey = accountSyncKey(type, title);
         const { keep, fetched } = settings[settingKey] ?? DEFAULT_SYNC_SETTING;
@@ -119,7 +122,7 @@ export function useAccountSync() {
             if (type === "chesscom") {
                 syncAccountAvatars(dbPath, title).catch((e) => console.error(e));
             }
-            if (result.removed > 0) {
+            if (result.removed > 0 && !quiet) {
                 notifications.show({
                     title: t("Home.Accounts.SyncDone"),
                     message: t("Home.Accounts.SyncPruned", {
