@@ -86,7 +86,6 @@ export function AnalysisQueue({ expanded = false }: { expanded?: boolean }) {
     paused: t("Queue.Paused"),
     running: t("Queue.Running"),
     engine: t("Queue.Engine"),
-    battery: t("Queue.Battery"),
     busy: t("Queue.Busy"),
     done: t("Queue.Done"),
     error: t("Queue.Error"),
@@ -141,11 +140,6 @@ export function AnalysisQueue({ expanded = false }: { expanded?: boolean }) {
         label={t("Queue.Compress")}
         checked={settings.compress}
         onChange={(e) => set({ ...settings, compress: e.currentTarget.checked })}
-      />
-      <Switch
-        label={t("Queue.OnBattery")}
-        checked={settings.onBattery}
-        onChange={(e) => set({ ...settings, onBattery: e.currentTarget.checked })}
       />
       <Group justify="space-between">
         <Text size="sm" c="dimmed">

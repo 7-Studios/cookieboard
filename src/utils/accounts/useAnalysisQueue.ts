@@ -137,27 +137,11 @@ export function useAnalysisQueue() {
     const busy = useAtomValue(foregroundReportsAtom) > 0 || (board && !!tab && tab.type !== "new");
     const update = useSetAtom(analysisProgressAtom);
     const [revision, reload] = useState(0);
-    const [power, setPower] = useState(false);
     useEffect(() => {
         const refresh = () => reload((n) => n + 1);
         window.addEventListener("analysis-refresh", refresh);
         return () => window.removeEventListener("analysis-refresh", refresh);
     }, []);
-    useEffect(() => {
-        if (settings.onBattery || !active || !sessions.length) return;
-        let polling = true;
-        const poll = async () => {
-            const connected = await commands.externalPower().catch(() => false);
-            if (polling) setPower(connected);
-        };
-        void poll();
-        const timer = setInterval(poll, 15000);
-        return () => {
-            polling = false;
-            clearInterval(timer);
-        };
-    }, [settings.onBattery, active, sessions.length]);
-    const powered = power || settings.onBattery;
 
     useEffect(() => {
         let stopped = false;
@@ -222,10 +206,6 @@ export function useAnalysisQueue() {
                 publish({ status: "engine" });
                 return;
             }
-            if (!powered) {
-                publish({ status: "battery" });
-                return;
-            }
             const limits = resourceLimits(await commands.memorySize().catch(() => 128));
             if (stopped) return;
             publish({ status: "running" });
@@ -276,7 +256,6 @@ export function useAnalysisQueue() {
         dir,
         busy,
         converting,
-        powered,
         update,
         active,
         paused,

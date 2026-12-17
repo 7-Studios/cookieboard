@@ -9,22 +9,12 @@ export const analysisSettingsAtom = atomWithStorage(
         ms: 3000,
         keep: 1000 as number | null,
         compress: true,
-        onBattery: false,
     },
     undefined,
     { getOnInit: true },
 );
 export type QueueState = {
-    status:
-        | "idle"
-        | "paused"
-        | "battery"
-        | "busy"
-        | "engine"
-        | "loading"
-        | "running"
-        | "done"
-        | "error";
+    status: "idle" | "paused" | "busy" | "engine" | "loading" | "running" | "done" | "error";
     coverage: Record<string, { done: number; total: number }>;
     bytes: number;
     pending?: number;

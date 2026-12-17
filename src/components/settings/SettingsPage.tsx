@@ -175,7 +175,6 @@ export default function Page() {
           "queue",
           t("Queue.Time"),
           t("Queue.Keep"),
-          t("Queue.OnBattery"),
         ],
         render: () => <AnalysisQueue expanded />,
       },
