@@ -174,10 +174,10 @@ export function StatsWeaknesses({
       case "misses":
         return t("Weak.MissesText", { total: f.total, perGame: fixed(f.perGame) });
       case "theme":
-        return t("Weak.ThemeText." + f.theme, { count: f.count, share: percent(f.share) });
+        return t("Weak.ThemeText." + f.theme, { n: f.count, share: percent(f.share) });
       case "tilt":
         return t("Weak.TiltText", {
-          count: f.count,
+          errors: f.count,
           share: percent(f.share),
           afterBlunder: f.afterBlunder,
           context: f.context,

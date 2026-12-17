@@ -53,6 +53,8 @@ export default defineConfig({
             "Annotate.*",
             "GoMode.*",
             "Errors.*",
+            // Weak points: phase, theme and severity labels are built from data.
+            "Weak.*",
         ],
         sort: true,
     },
