@@ -156,3 +156,81 @@ fn write_tag(output: &mut String, name: &str, value: &str) {
     let escaped = value.replace('\\', "\\\\").replace('"', "\\\"");
     output.push_str(&format!("[{name} \"{escaped}\"]\n"));
 }
+
+/// Account PGNs anchor each clock to the move that just finished. Skip trees
+/// with variations rather than assigning a side-line clock to a main-line move.
+pub fn clock_info(
+    data: &[u8],
+    first: bool,
+    plies: usize,
+    control: &str,
+) -> (Vec<Option<f32>>, Option<f32>) {
+    let Ok(notes) = decode(data) else {
+        return (vec![], None);
+    };
+    if notes.events.keys().any(|&event| event > plies) {
+        return (vec![], None);
+    }
+    let mut remaining = [None, None];
+    let mut times = Vec::new();
+    for (event, notes) in notes.events {
+        if event == 0 {
+            continue;
+        }
+        let clock = notes.iter().find_map(|note| {
+            let Annotation::Comment(text) = note else {
+                return None;
+            };
+            let raw = text.split_once("[%clk ")?.1.split_once(']')?.0;
+            let mut parts = raw.trim().split(':');
+            let h = parts.next()?.parse::<u32>().ok()?;
+            let m = parts.next()?.parse::<u32>().ok()?;
+            let s = parts.next()?.parse::<f32>().ok()?;
+            (parts.next().is_none() && m < 60 && (0.0..60.0).contains(&s))
+                .then_some(h as f32 * 3600.0 + m as f32 * 60.0 + s)
+        });
+        if event + 1 >= plies {
+            remaining[event % 2] = clock;
+        }
+        if clock.is_some() && (event % 2 == 1) == first {
+            let i = (event - 1) / 2;
+            times.resize(i + 1, None);
+            times[i] = clock;
+        }
+    }
+    // Only an estimate: PGNs can omit time between the final move and resignation.
+    let elapsed = (|| {
+        let (base, increment) = control.split_once('+').unwrap_or((control, "0"));
+        let secs = base.parse::<u32>().ok()? as f32 * 2.0
+            + increment.parse::<u32>().ok()? as f32 * plies as f32
+            - remaining[0]?
+            - remaining[1]?;
+        (secs > 0.0).then_some(secs)
+    })();
+    (times, elapsed)
+}
+
+#[cfg(test)]
+mod clock_tests {
+    use super::*;
+    #[test]
+    fn keeps_clock_gaps_and_separates_colors() {
+        let mut notes = Annotations::default();
+        for (n, clock) in [(1, "0:04:58.2"), (2, "0:05:00"), (5, "0:04:53")] {
+            notes.push(n, Annotation::Comment(format!("[%clk {clock}]")));
+        }
+        let data = notes.encode().unwrap();
+        assert_eq!(
+            clock_info(&data, true, 5, "300").0,
+            vec![Some(298.2), None, Some(293.)]
+        );
+        assert_eq!(clock_info(&data, false, 5, "300").0, vec![Some(300.)]);
+        assert!(clock_info(&data, true, 4, "300").0.is_empty());
+        assert_eq!(clock_info(&data, true, 5, "300").1, None);
+        notes.push(4, Annotation::Comment("[%clk 0:04:55]".into()));
+        assert_eq!(
+            clock_info(&notes.encode().unwrap(), true, 5, "300+2").1,
+            Some(22.0)
+        );
+    }
+}

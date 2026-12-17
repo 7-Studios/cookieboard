@@ -13,6 +13,9 @@ import {
 
 const game: StatsData = {
     report_hash: null,
+    elapsed: null,
+    clocks: [],
+    opponent: "Opponent",
     date: "2026-01-02",
     utc_time: "01:15:00",
     opening: "Scotch Game",

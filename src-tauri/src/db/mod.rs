@@ -1059,6 +1059,9 @@ pub struct SiteStatsData {
 
 #[derive(Debug, Clone, Serialize, Type, Default)]
 pub struct StatsData {
+    pub opponent: String,
+    pub clocks: Vec<Option<f32>>,
+    pub elapsed: Option<f32>,
     pub report_hash: Option<String>,
     pub utc_time: Option<String>,
     pub opening: Option<String>,
@@ -1195,6 +1198,8 @@ fn read_player_game_info(
         )
         SELECT
             site, fen, CASE WHEN ? THEN movedata END AS opening_moves,
+            CASE WHEN ? THEN annotations END AS clock_notes,
+            COALESCE(CASE WHEN is_player_white THEN black ELSE white END, '') AS opponent,
             strftime(utc_timestamp, '%H:%M:%S') AS utc_time,
             CAST(CASE WHEN is_player_white THEN black_rating ELSE white_rating END AS INTEGER) AS opponent_elo,
             COALESCE(CASE WHEN is_player_white THEN white ELSE black END, '') AS player,
@@ -1208,7 +1213,13 @@ fn read_player_game_info(
     ";
 
     let mut statement = db.prepare(sql)?;
-    let mut rows = statement.query(params![player, player, player, include_openings])?;
+    let mut rows = statement.query(params![
+        player,
+        player,
+        player,
+        include_openings,
+        include_openings
+    ])?;
 
     let mut grouped: HashMap<(String, String), Vec<StatsData>> = HashMap::new();
     let mut processed = 0usize;
@@ -1234,6 +1245,19 @@ fn read_player_game_info(
         } else {
             None
         };
+        let (clocks, elapsed) = match (&mainline, row.get::<_, Option<Vec<u8>>>("clock_notes")?) {
+            (Some((_, _, line)), Some(data)) => {
+                let (fen, moves) = line.split_once('\n').unwrap_or_default();
+                let white_starts = fen.split_whitespace().nth(1) == Some("w");
+                annotations::clock_info(
+                    &data,
+                    white_starts == is_player_white,
+                    moves.split_whitespace().count(),
+                    &time_control,
+                )
+            }
+            _ => (vec![], None),
+        };
         let (opening, report_hash) = mainline
             .map(|(opening, hash, _)| (opening, Some(hash)))
             .unwrap_or_default();
@@ -1243,6 +1267,9 @@ fn read_player_game_info(
             .entry((site, player_name))
             .or_default()
             .push(StatsData {
+                opponent: row.get("opponent")?,
+                clocks,
+                elapsed,
                 date,
                 report_hash,
                 utc_time: row.get("utc_time")?,
