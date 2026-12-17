@@ -120,9 +120,8 @@ jobs:
           assets=$(gh release view "$TAG" --json assets -q '.assets[].name')
           missing=0
           for name in \
-            "CookieBoard_${version}_x64-setup.exe" "CookieBoard_${version}_x64-setup.exe.sig" \
-            "CookieBoard_${version}_aarch64.dmg" "CookieBoard_aarch64.app.tar.gz" "CookieBoard_aarch64.app.tar.gz.sig" \
-            "latest.json"; do
+            "CookieBoard_${version}_x64-setup.exe" "CookieBoard_${version}_aarch64.dmg" \
+            "CookieBoard_aarch64.app.tar.gz" "latest.json"; do
             if ! grep -qxF "$name" <<< "$assets"; then echo "::error::Missing release asset $name"; missing=1; fi
           done
           [ "$missing" = 0 ] || exit 1
@@ -139,5 +138,18 @@ jobs:
             ' "$RUNNER_TEMP/latest.json" > /dev/null || { echo "::error::latest.json has no signed $platform entry for $version"; exit 1; }
           done
 
+      # latest.json already carries each signature, so the release keeps only
+      # the two installers plus what the in-app updater downloads.
+      - name: Remove extra assets
+        run: |
+          version="${TAG#v}"
+          keep=$(printf '%s\n' "CookieBoard_${version}_x64-setup.exe" "CookieBoard_${version}_aarch64.dmg" \
+            "CookieBoard_aarch64.app.tar.gz" "latest.json")
+          gh release view "$TAG" --json assets -q '.assets[].name' | while read -r name; do
+            if ! grep -qxF "$name" <<< "$keep"; then gh release delete-asset "$TAG" "$name" --yes; fi
+          done
+
       - name: Publish the release
-        run: gh release edit "$TAG" --draft=false --latest
+        env:
+          TARGET: ${{ inputs.ref || github.sha }}
+        run: gh release edit "$TAG" --draft=false --latest --target "$TARGET"
