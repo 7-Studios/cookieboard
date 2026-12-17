@@ -31,6 +31,13 @@ test("reads one version's section from the changelog", () => {
     expect(changelogSection(log, "2.0.0")).toBeNull();
 });
 
+test("shows the notes after updating from a version without this window", async () => {
+    const load = async () => "### Added\n\n- Something new";
+    const earlier = storage({ sessions: "[]" });
+    expect(await notesOnLaunch("1.1.1", earlier, load)).toContain("Something new");
+    expect(earlier.map.get(SEEN_KEY)).toBeUndefined();
+});
+
 test("shows the notes once after an update, never on a fresh install", async () => {
     const load = vi.fn(async () => "- From GitHub");
     const fresh = storage();
