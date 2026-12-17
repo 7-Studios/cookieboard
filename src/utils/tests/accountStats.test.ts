@@ -6,11 +6,13 @@ import {
     groups,
     performanceRating,
     ratingHistory,
+    ratingForecast,
     record,
     recentGames,
 } from "@/utils/accounts/stats";
 
 const game: StatsData = {
+    report_hash: null,
     date: "2026-01-02",
     utc_time: "01:15:00",
     opening: "Scotch Game",
@@ -123,4 +125,27 @@ test("recent games use one limit across accounts, after filtering by color", () 
     expect(recentGames(games, "black", 500)).toHaveLength(1);
     expect(recentGames(games, "all", null)).toEqual(games);
     expect(recentGames(games, "all", 0)).toEqual([]);
+});
+
+test("forecasts from the last 50 observations, anchored at the latest rating", () => {
+    const points = Array.from({ length: 50 }, (_, i) => ({ rating: 1000 + 2 * i }));
+    expect(ratingForecast(points.slice(1))).toBeNull();
+    const forecast = ratingForecast([{ rating: 9999 }, ...points]);
+    expect(forecast?.map((p) => p.rating)).toEqual([1118, 1138, 1158]);
+    expect(forecast?.[2]).toMatchObject({ low: 1158, high: 1158, change: 60 });
+    expect(ratingForecast(points.reverse())?.[2].change).toBe(-60);
+});
+test("volatile ratings produce a wider range further out", () => {
+    const band = ratingForecast(
+        Array.from({ length: 50 }, (_, i) => ({ rating: 1500 + (i % 2) * 10 })),
+    )!;
+    expect(band[2].high - band[2].low).toBeGreaterThan(band[0].high - band[0].low);
+});
+
+test("the forecast uses the interior ratings even with identical endpoints", () => {
+    const path = Array.from({ length: 50 }, (_, i) => ({
+        rating: i === 0 || i === 49 ? 1200 : i < 25 ? 1180 : 1220,
+    }));
+    expect(ratingForecast(path)?.[2].change).toBeGreaterThan(0);
+    expect(ratingForecast(path.reverse())?.[2].change).toBeLessThan(0);
 });

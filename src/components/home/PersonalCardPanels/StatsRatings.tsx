@@ -16,7 +16,7 @@ import { tooltipContentStyle } from "./RatingsPanel.styles";
 import { useId, useMemo } from "react";
 import { Paper, Text, Tooltip } from "@mantine/core";
 import { IconChartAreaLine, IconTrophy, IconChessKing, IconInfoCircle } from "@tabler/icons-react";
-import { ratingHistory, performanceRating } from "@/utils/accounts/stats";
+import { ratingForecast, ratingHistory, performanceRating } from "@/utils/accounts/stats";
 const signed = (v: number | null) => (v === null ? "—" : v > 0 ? "+" + v : String(v));
 export function Ratings({ games, source }: { games: Game[]; source: string }) {
   const { t, i18n } = useTranslation();
@@ -25,6 +25,7 @@ export function Ratings({ games, source }: { games: Game[]; source: string }) {
     () => ratingHistory(games),
     [games],
   );
+  const forecast = ratingForecast(history);
   const date = new Intl.DateTimeFormat(i18n.resolvedLanguage, {
     day: "numeric",
     month: "short",
@@ -120,6 +121,45 @@ export function Ratings({ games, source }: { games: Game[]; source: string }) {
               />
             </AreaChart>
           </ResponsiveContainer>
+          <section className={css.forecast}>
+            <Heading
+              icon={<IconChartAreaLine />}
+              extra={
+                <Tooltip multiline w={285} label={t("Stats.ForecastHint")}>
+                  <IconInfoCircle size={16} tabIndex={0} />
+                </Tooltip>
+              }
+            >
+              {t("Stats.Forecast")}
+            </Heading>
+            {forecast ? (
+              <>
+                <div className={css.trio}>
+                  {forecast.map(({ horizon, rating, change, low, high }) => (
+                    <div key={horizon}>
+                      <small>{t("Stats.AfterGames", { games: horizon })}</small>
+                      <div>
+                        <strong>{rating}</strong>{" "}
+                        <span
+                          className={
+                            change > 0 ? css.positive : change < 0 ? css.negative : undefined
+                          }
+                        >
+                          {signed(change)}
+                        </span>
+                      </div>
+                      <small>
+                        {low} – {high}
+                      </small>
+                    </div>
+                  ))}
+                </div>
+                <small>{t("Stats.ForecastRange")}</small>
+              </>
+            ) : (
+              <small>{t("Stats.ForecastMissing", { games: history.length })}</small>
+            )}
+          </section>
         </>
       )}
     </Paper>
