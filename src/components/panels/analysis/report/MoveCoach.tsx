@@ -22,7 +22,7 @@ import {
   IconStarFilled,
 } from "@tabler/icons-react";
 import type { CSSProperties, ReactNode } from "react";
-import { useAtom } from "jotai";
+import { useAtom, useSetAtom } from "jotai";
 import { useContext, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import useSWRImmutable from "swr/immutable";
@@ -32,7 +32,9 @@ import { ClassificationIcon } from "@/components/icons/classification/Classifica
 import { CLASSIFICATION_COLORS } from "@/components/icons/classification/glyphs";
 import { getOpening, getVariationLine } from "@/utils/chess";
 import { ARROW_COLORS } from "@/chessground/arrows";
-import { tacticPreviewAtom } from "@/state/tacticPreview";
+import { linePreviewAtom, tacticPreviewAtom } from "@/state/tacticPreview";
+import type { BestMoves } from "@/bindings";
+import { linePositions } from "@/utils/reports/linePositions";
 import { missedTactic } from "@/utils/reports/tactics";
 import { describeTactic, explainMove, moveLabel } from "@/utils/reports/coach";
 import type { GameReport } from "@/utils/reports/format";
@@ -92,6 +94,7 @@ function LineCard({
   highlight,
   dimmed = -1,
   accent = false,
+  onHover,
 }: {
   icon: ReactNode;
   label: string;
@@ -103,6 +106,8 @@ function LineCard({
   highlight: number;
   dimmed?: number;
   accent?: boolean;
+  /** Index of the hovered move, or null when the pointer leaves it. */
+  onHover?: (index: number | null) => void;
 }) {
   const cell = (value: LineCell) =>
     value ? (
@@ -110,6 +115,8 @@ function LineCard({
         className={classes.lineMove}
         data-highlight={value.index === highlight || undefined}
         data-dimmed={value.index === dimmed || undefined}
+        onMouseEnter={onHover && (() => onHover(value.index))}
+        onMouseLeave={onHover && (() => onHover(null))}
       >
         {value.san}
       </span>
@@ -157,6 +164,9 @@ export function MoveCoach({ report }: { report: GameReport }) {
   const move = report.classified[ply - 1];
   const onLine = position.every((index) => index === 0) && move?.fenAfter === fen;
   const [preview, setPreview] = useAtom(tacticPreviewAtom);
+  const setLinePreview = useSetAtom(linePreviewAtom);
+  // A hovered line move is previewed on the main board until the pointer leaves it.
+  useEffect(() => () => setLinePreview(null), [move, setLinePreview]);
   const [linesOpen, setLinesOpen] = useLocalStorage({
     key: "coach-lines-open",
     defaultValue: true,
@@ -220,6 +230,13 @@ export function MoveCoach({ report }: { report: GameReport }) {
           dimmed: 0,
         }
       : null;
+  const hoverLine = (sans: string[], score: BestMoves["score"]) => {
+    const positions = linePositions(move.fenBefore, sans);
+    return (index: number | null) => {
+      const at = index === null ? undefined : positions[index];
+      setLinePreview(at ? { move, ...at, score } : null);
+    };
+  };
   const hasWin = !showing && move.winBefore !== null && move.winAfter !== null;
   const hasLines = !!first?.sanMoves.length || !!other;
   return (
@@ -315,6 +332,7 @@ export function MoveCoach({ report }: { report: GameReport }) {
                     number={number}
                     whiteFirst={whiteFirst}
                     highlight={0}
+                    onHover={hoverLine(first.sanMoves.slice(0, 6), first.score)}
                   />
                 ) : null}
                 {other && (
@@ -338,6 +356,7 @@ export function MoveCoach({ report }: { report: GameReport }) {
                     whiteFirst={whiteFirst}
                     highlight={other.highlight}
                     dimmed={other.dimmed}
+                    onHover={hoverLine(other.sans, other.line.score)}
                   />
                 )}
               </div>
