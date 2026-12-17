@@ -587,7 +587,7 @@ export type EngineConfig = { name: string; options: UciOptionConfig[] }
 export type EngineLog = { type: "gui"; value: string } | { type: "engine"; value: string }
 export type EngineOption = { name: string; value: string }
 export type EngineOptions = { fen: string; moves: string[]; extraOptions: EngineOption[] }
-export type ErrorCounts = { blunder: number; mistake: number }
+export type ErrorCounts = { blunder: number; mistake: number; miss: number | null; inaccuracy: number | null }
 export type Event = { name: string | null; games_count: number }
 export type FileMetadata = { last_modified: number }
 export type GameConfig = { white: PlayerConfig; black: PlayerConfig; whiteTimeControl: TimeControl | null; blackTimeControl: TimeControl | null; initialFen: string | null; initialMoves?: string[]; openingBook: OpeningBookConfig | null }
@@ -604,12 +604,13 @@ export type GameStatus = "playing" | { finished: { result: GameResult } }
 export type GoMode = { t: "PlayersTime"; c: PlayersTime } | { t: "Depth"; c: number } | { t: "Time"; c: number } | { t: "Nodes"; c: number } | { t: "Infinite" }
 export type IndexedScore = { score: ReportScore; patterns: Patterns | null }
 export type MoveAnalysis = { best: BestMoves[]; novelty: boolean; is_sacrifice: boolean }
-export type MovePattern = { moves: number; meanLoss: number | null; averageCpLoss: number; counts: ErrorCounts; errors: number[] | null; final_win: number | null }
+export type MovePattern = { moves: number; meanLoss: number | null; averageCpLoss: number; counts: ErrorCounts; errors: number[] | null; final_win: number | null; missedTactics: number | null; hadWinningPosition: boolean | null; hadLosingPosition: boolean | null }
 export type NormalizedGame = { id: number; fen: string; event: string; site: string; date?: string | null; time?: string | null; round?: string | null; white: string; white_elo?: number | null; black: string; black_elo?: number | null; result: Outcome; ply_count?: number | null; moves: string; time_control?: string | null; other?: Partial<{ [key in string]: string }> | null }
 export type OpeningBookConfig = { path: string; maxPly?: bigint }
 export type OutOpening = { name: string; fen: string }
 export type Outcome = "1-0" | "0-1" | "1/2-1/2" | "*"
-export type Patterns = { white: MovePattern; black: MovePattern }
+export type Patterns = { white: MovePattern; black: MovePattern; phases: PhaseAccuracies | null }
+export type PhaseAccuracies = { opening: SideAccuracy; middlegame: SideAccuracy; endgame: SideAccuracy }
 export type Player = { name: string | null; elo: number | null }
 export type PlayerConfig = { type: "human"; name: string } | { type: "engine"; name: string; path: string; options?: EngineOption[]; go: GoMode | null }
 export type PlayerGameInfo = { site_stats_data: SiteStatsData[] }
@@ -640,6 +641,7 @@ export type ScoreValue =
  * Mate coming up in this many moves. Negative value means the engine is getting mated.
  */
 { type: "mate"; value: number }
+export type SideAccuracy = { white: number | null; black: number | null }
 export type Sides = "BlackWhite" | "WhiteBlack" | "Any"
 export type SiteStatsData = { site: string; player: string; data: StatsData[] }
 export type SortDirection = "asc" | "desc"

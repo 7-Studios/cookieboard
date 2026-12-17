@@ -29,6 +29,7 @@ import { StatsAccuracy } from "./PersonalCardPanels/StatsAccuracy";
 import { Activity } from "./PersonalCardPanels/StatsActivity";
 import { Ratings, Performance } from "./PersonalCardPanels/StatsRatings";
 import { Results, Ranking, TimeControls } from "./PersonalCardPanels/StatsResults";
+import { StatsWeaknesses } from "./PersonalCardPanels/StatsWeaknesses";
 import OpeningsPanel from "./PersonalCardPanels/OpeningsPanel";
 import css from "./AccountStats.module.css";
 
@@ -161,16 +162,19 @@ export default function AccountStats({
             size="sm"
             value={tab}
             onChange={setTab}
-            data={["overview", "ratings", "openings", "activity", "tilt"].map((value, i) => ({
-              value,
-              label: [
-                t("Home.Personal.Overview"),
-                t("Home.Personal.Ratings"),
-                t("Home.Personal.Openings"),
-                t("Home.Personal.Activity"),
-                t("Tilt.Tab"),
-              ][i],
-            }))}
+            data={["overview", "ratings", "openings", "activity", "weak", "tilt"].map(
+              (value, i) => ({
+                value,
+                label: [
+                  t("Home.Personal.Overview"),
+                  t("Home.Personal.Ratings"),
+                  t("Home.Personal.Openings"),
+                  t("Home.Personal.Activity"),
+                  t("Weak.Tab"),
+                  t("Tilt.Tab"),
+                ][i],
+              }),
+            )}
           />
         </Group>
         <div className={css.filters}>
@@ -344,6 +348,12 @@ export default function AccountStats({
               />
             </>
           )}
+          {tab === "weak" &&
+            (scores ? (
+              <StatsWeaknesses games={games} scores={scores} />
+            ) : (
+              !error && <small>{t("Common.Loading")}</small>
+            ))}
           {tab === "activity" && (
             <>
               <Activity games={games} />

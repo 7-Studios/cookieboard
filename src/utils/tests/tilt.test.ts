@@ -29,10 +29,17 @@ function score(accuracy: number, errors: number[] = []): Accuracy {
         errors,
         meanLoss: 3,
         averageCpLoss: 60,
-        counts: { blunder: errors.length, mistake: 0 },
+        counts: { blunder: errors.length, mistake: 0, miss: null, inaccuracy: null },
         final_win: null,
+        missedTactics: null,
+        hadWinningPosition: null,
+        hadLosingPosition: null,
     };
-    return { white: accuracy, black: 72, patterns: { white: pattern, black: pattern } };
+    return {
+        white: accuracy,
+        black: 72,
+        patterns: { white: pattern, black: pattern, phases: null },
+    };
 }
 const games = Array.from({ length: 51 }, (_, i) => game(i));
 function last(current: Game, accuracy: Accuracy) {
