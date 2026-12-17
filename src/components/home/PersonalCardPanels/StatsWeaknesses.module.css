@@ -117,18 +117,6 @@
   background: color-mix(in srgb, var(--tone) 12%, transparent);
   border: 1px solid color-mix(in srgb, var(--tone) 28%, transparent);
 }
-.pill {
-  flex-shrink: 0;
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  padding: 3px 10px;
-  border-radius: 999px;
-  color: var(--tone);
-  background: color-mix(in srgb, var(--tone) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--tone) 28%, transparent);
-}
 .headline {
   display: flex;
   align-items: flex-end;
@@ -283,7 +271,7 @@
 }
 .phase[data-tag="weakest"] {
   --tone: var(--medium);
-  background: color-mix(in srgb, var(--medium) 10%, transparent);
+  background: color-mix(in srgb, var(--medium) 6%, var(--cb-surface));
   border-color: color-mix(in srgb, var(--medium) 30%, transparent);
 }
 .phase[data-tag="best"] {
@@ -291,16 +279,6 @@
 }
 .phase strong {
   font-size: 1.05rem;
-}
-.tag {
-  font-size: 0.66rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  padding: 2px 8px;
-  border-radius: 999px;
-  color: var(--tone);
-  background: color-mix(in srgb, var(--tone) 15%, transparent);
 }
 @container (max-width: 900px) {
   .phases {
@@ -347,12 +325,6 @@
   gap: 6px;
   font-size: 0.8rem;
   color: var(--cb-text-secondary);
-}
-.kpiTop b {
-  font-size: 0.66rem;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--tone);
 }
 .kpiValue {
   display: flex;
@@ -445,4 +417,35 @@
   border-radius: 20px;
   border: 1px dashed var(--cb-divider);
   background: var(--cb-surface);
+}
+
+/* One compact status chip for severities, phase tags and KPI statuses. */
+.badge {
+  flex-shrink: 0;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 9px 0 7px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tone) 26%, transparent);
+}
+.badge i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.phaseName {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }

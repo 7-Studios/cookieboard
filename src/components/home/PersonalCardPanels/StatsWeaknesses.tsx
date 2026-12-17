@@ -525,7 +525,8 @@ export function StatsWeaknesses({
                       </div>
                       <span title={name}>{name}</span>
                     </div>
-                    <span className={styles.pill}>
+                    <span className={styles.badge}>
+                      <i />
                       {t("Weak." + (f.severity === "high" ? "High" : "Medium"))}
                     </span>
                   </div>
@@ -648,8 +649,19 @@ export function StatsWeaknesses({
                 <div key={p.phase} className={styles.phase} data-tag={tag ?? undefined}>
                   <Ring value={p.accuracy} tone={tone} />
                   <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                    <strong style={{ textTransform: "capitalize" }}>{phase(p.phase)}</strong>
-                    {tag && <span className={styles.tag}>{t("Weak.Tag." + tag)}</span>}
+                    <div className={styles.phaseName}>
+                      <strong style={{ textTransform: "capitalize" }}>{phase(p.phase)}</strong>
+                      {tag && (
+                        <span className={styles.badge}>
+                          {tag === "weakest" ? (
+                            <IconArrowDownRight size={12} stroke={2.5} />
+                          ) : (
+                            <IconTrophy size={12} stroke={2.2} />
+                          )}
+                          {t("Weak.Tag." + tag)}
+                        </span>
+                      )}
+                    </div>
                     <small style={{ color: "var(--cb-text-secondary)" }}>
                       {t("Weak.PhaseGames", { n: p.games })}
                     </small>
@@ -692,7 +704,12 @@ export function StatsWeaknesses({
                         </Tooltip>
                       )}
                     </span>
-                    {s && <b>{t("Weak.Status." + s)}</b>}
+                    {s && (
+                      <span className={styles.badge}>
+                        <i />
+                        {t("Weak.Status." + s)}
+                      </span>
+                    )}
                   </div>
                   <div className={styles.kpiValue}>
                     {value === null ? "—" : format(key, value)}
