@@ -29,9 +29,11 @@ const colors = {
   below: "yellow",
   possible: "orange",
   likely: "red",
+  very: "red.8",
   marked: "grape",
   cleared: "blue",
 };
+const shade = (color: string) => (color.includes(".") ? color.replace(".", "-") : color + "-5");
 function metrics(rows: TiltRow[]) {
   const avg = (key: "accuracy" | "rating") =>
     mean(rows.flatMap((r) => (r[key] === null ? [] : [r[key]])));
@@ -58,6 +60,7 @@ export function StatsTilt({ rows }: { rows: TiltRow[] }) {
     below: t("Tilt.Below"),
     possible: t("Tilt.Possible"),
     likely: t("Tilt.Likely"),
+    very: t("Tilt.VeryLikely"),
     marked: t("Tilt.Marked"),
     cleared: t("Tilt.Cleared"),
   };
@@ -127,7 +130,7 @@ export function StatsTilt({ rows }: { rows: TiltRow[] }) {
               <button
                 type="button"
                 aria-label={r.game.opponent + " · " + labels[state(r)]}
-                style={{ backgroundColor: "var(--mantine-color-" + colors[state(r)] + "-5)" }}
+                style={{ backgroundColor: "var(--mantine-color-" + shade(colors[state(r)]) + ")" }}
                 onClick={() => {
                   setFilter("all");
                   select(r.key);
@@ -145,28 +148,37 @@ export function StatsTilt({ rows }: { rows: TiltRow[] }) {
           <small>{t("Tilt.Newest")} →</small>
         </Group>
         <Group gap="xs">
-          {(["normal", "below", "possible", "likely", "unknown", "marked", "cleared"] as const).map(
-            (level) => {
-              const n = rows.filter((r) => state(r) === level).length;
-              return (
-                n > 0 && (
-                  <Button
-                    variant={filter === level ? "filled" : "light"}
-                    key={level}
-                    color={colors[level]}
-                    size="compact-xs"
-                    radius="md"
-                    onClick={() => {
-                      setFilter(filter === level ? "all" : level);
-                      setPage(1);
-                    }}
-                  >
-                    {labels[level]} · {n}
-                  </Button>
-                )
-              );
-            },
-          )}
+          {(
+            [
+              "normal",
+              "below",
+              "possible",
+              "likely",
+              "very",
+              "unknown",
+              "marked",
+              "cleared",
+            ] as const
+          ).map((level) => {
+            const n = rows.filter((r) => state(r) === level).length;
+            return (
+              n > 0 && (
+                <Button
+                  variant={filter === level ? "filled" : "light"}
+                  key={level}
+                  color={colors[level]}
+                  size="compact-xs"
+                  radius="md"
+                  onClick={() => {
+                    setFilter(filter === level ? "all" : level);
+                    setPage(1);
+                  }}
+                >
+                  {labels[level]} · {n}
+                </Button>
+              )
+            );
+          })}
         </Group>
         <Text size="xs" c="dimmed">
           {t("Tilt.Disclaimer")}
@@ -220,7 +232,11 @@ export function StatsTilt({ rows }: { rows: TiltRow[] }) {
           >
             <div>
               <Group gap="xs">
-                <Badge color={colors[state(r)]} variant="light" radius="sm">
+                <Badge
+                  color={colors[state(r)]}
+                  variant={state(r) === "very" ? "filled" : "light"}
+                  radius="sm"
+                >
                   {labels[state(r)]}
                 </Badge>
                 <b>
