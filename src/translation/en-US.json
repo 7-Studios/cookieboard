@@ -1251,6 +1251,9 @@
     "Weak.Trend.Same": "About the same as the previous window ({{before}})",
     "Weak.Trend.Window": "Arrows compare with the {{n}} games before this selection.",
     "Weak.Trend.Worse": "Worse than the previous window ({{before}})",
-    "Weak.Versus": "vs {{opponent}}"
+    "Weak.Versus": "vs {{opponent}}",
+    "WhatsNew.Empty": "No notes were published for this version.",
+    "WhatsNew.Menu": "What's new",
+    "WhatsNew.Title": "What's new in CookieBoard {{version}}"
   }
 }

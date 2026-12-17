@@ -988,6 +988,9 @@
     "Train.TabName": "",
     "Train.TakeBack": "",
     "Train.Thinking": "",
-    "Train.YourMove": ""
+    "Train.YourMove": "",
+    "WhatsNew.Empty": "",
+    "WhatsNew.Menu": "",
+    "WhatsNew.Title": ""
   }
 }

@@ -4,6 +4,7 @@ import { check, type Update } from "@tauri-apps/plugin-updater";
 import { atom, useAtom } from "jotai";
 import { useCallback, useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { savePendingNotes } from "@/utils/whatsNew";
 
 const CHECK_INTERVAL_MS = 30 * 60 * 1000;
 
@@ -40,6 +41,8 @@ export function useAppUpdate() {
     const install = useCallback(async () => {
         if (!update || progress !== null) return;
         setProgress(0);
+        // Shown after the restart, without waiting for GitHub.
+        savePendingNotes(update.version, update.body);
         let total = 0;
         let received = 0;
         try {

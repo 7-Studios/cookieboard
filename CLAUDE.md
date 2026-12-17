@@ -36,6 +36,14 @@ To inspect the real app, launch the exe with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUME
 
 In the browser (`start-vite`) the app needs a mocked `window.__TAURI_INTERNALS__` to render; that is expected.
 
+## Translations
+
+English (`src/translation/en-US.json`) is the source; other locales fall back to it (empty strings are ignored). CI runs `i18next-cli extract --ci`, which fails if extraction would change any file. After adding keys to `en-US.json` by hand, run `node_modules/.bin/i18next-cli extract` once: it only adds empty entries for the new keys to the other locales and drops keys no code uses. Keys built at runtime (`t("Weak.Theme." + theme)`) must match a `preservePatterns` entry in `i18next.config.ts`, or extraction deletes them. Do not pass a `count` option unless the key really needs plural forms: extraction turns such keys into `_one`/`_other` variants.
+
+## Release notes ("What's new")
+
+`CHANGELOG.md` is a local, gitignored draft with one `## [x.y.z]` section per version (Added / Changed / Removed, written for players). After the release workflow creates the release, run `node scripts/release-notes.ts x.y.z` to copy that section into the GitHub release body between `<!-- whats-new -->` markers. After an update, the app shows those notes once (`src/components/WhatsNew.tsx`, also Help → What's new), read from the update itself or from the GitHub release.
+
 ## Layout map
 
 - `src/routes/__root.tsx` — app shell (AppShell, left nav width, custom title bar on Windows/Linux, menus)
