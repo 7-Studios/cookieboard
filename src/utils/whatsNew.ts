@@ -5,6 +5,8 @@ export { extractNotes, withNotes } from "./releaseNotes";
 
 /** Version the user last saw the notes for (or was on when this was introduced). */
 export const SEEN_KEY = "whats-new-seen";
+/** Written by every earlier version once an account is added: the app ran before. */
+const EARLIER_RUN_KEYS = ["sessions", "account-analysis-v1", "tilt-overrides-v1"];
 /** Release body of an update, saved right before installing it. */
 export const PENDING_KEY = "whats-new-pending";
 
@@ -30,7 +32,8 @@ export function savePendingNotes(version: string, body: string | undefined) {
 
 /**
  * What to show on launch: nothing on a fresh install (only remembers the
- * version), the notes of the new version once after an update.
+ * version), the notes of the new version once after an update. An update
+ * from a version without this window has no seen version, but leaves data.
  */
 export async function notesOnLaunch(
     version: string,
@@ -38,7 +41,7 @@ export async function notesOnLaunch(
     load: (version: string) => Promise<string | "missing" | null> = fetchNotes,
 ): Promise<string | null> {
     const seen = storage.getItem(SEEN_KEY);
-    if (seen === null) {
+    if (seen === null && !EARLIER_RUN_KEYS.some((key) => storage.getItem(key) !== null)) {
         storage.setItem(SEEN_KEY, version);
         return null;
     }
