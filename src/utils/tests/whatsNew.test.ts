@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 vi.mock("@tauri-apps/plugin-http", () => ({ fetch: vi.fn<() => void>() }));
-import { changelogSection, extractNotes, withNotes } from "@/utils/releaseNotes";
+import { changelogSection, extractNotes, notesSections, withNotes } from "@/utils/releaseNotes";
 import { notesOnLaunch, PENDING_KEY, SEEN_KEY } from "@/utils/whatsNew";
 
 const storage = (entries: Record<string, string> = {}) => {
@@ -58,4 +58,16 @@ test("offline retries on the next launch; a release without notes is skipped", a
     const missing = storage({ [SEEN_KEY]: "1.0.5" });
     expect(await notesOnLaunch("1.0.6", missing, async () => "missing")).toBeNull();
     expect(missing.map.get(SEEN_KEY)).toBe("1.0.6");
+});
+
+test("splits notes into titled groups of items", () => {
+    expect(
+        notesSections(
+            "Intro\n\n### Added\n\n- **One** thing\n  that wraps\n- Two\n\n### Removed\n\n* Old",
+        ),
+    ).toEqual([
+        { title: "", items: ["Intro"] },
+        { title: "Added", items: ["**One** thing that wraps", "Two"] },
+        { title: "Removed", items: ["Old"] },
+    ]);
 });

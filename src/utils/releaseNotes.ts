@@ -36,3 +36,31 @@ export function changelogSection(changelog: string, version: string) {
     const text = (end < 0 ? rest : rest.slice(0, end)).join("\n").trim();
     return text || null;
 }
+
+export type NotesSection = { title: string; items: string[] };
+
+/**
+ * Splits notes into their `### Title` groups and bullet items (an item keeps
+ * its wrapped lines). Text outside any group goes into a group titled "".
+ */
+export function notesSections(notes: string): NotesSection[] {
+    const sections: NotesSection[] = [];
+    let current: NotesSection | null = null;
+    for (const line of notes.split(/\r?\n/)) {
+        const heading = /^#{2,4}\s+(.+?)\s*$/.exec(line);
+        if (heading) {
+            current = { title: heading[1], items: [] };
+            sections.push(current);
+            continue;
+        }
+        if (!line.trim()) continue;
+        if (!current) {
+            current = { title: "", items: [] };
+            sections.push(current);
+        }
+        const bullet = /^\s*[-*]\s+(.*)$/.exec(line);
+        if (bullet || !current.items.length) current.items.push((bullet?.[1] ?? line).trim());
+        else current.items[current.items.length - 1] += " " + line.trim();
+    }
+    return sections.filter((s) => s.items.length);
+}
