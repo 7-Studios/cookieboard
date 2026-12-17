@@ -34,6 +34,14 @@ test("an archived summary counts without a file, restoring favorites after new g
     expect(plan.coverage.a.done).toBe(3);
     expect(analysisPlan([source], index, files, null).prune).toEqual([]);
 });
+test("the queue runs strictly from the newest game to the oldest, favorites included", () => {
+    const reviewed = new Map([
+        ["second", index.get("third")!],
+        ["favorite", index.get("third")!],
+    ]);
+    const plan = analysisPlan([source], reviewed, [], null);
+    expect(plan.queue.map((g) => g.hash)).toEqual(["new", "second", "third", "old", "favorite"]);
+});
 test("never prunes details without a committed summary or an identified owner", () => {
     expect(analysisPlan([source], new Map(), files, 0).prune).toEqual([]);
     expect(analysisPlan([], index, files, 0).prune).toEqual([]);

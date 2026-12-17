@@ -2,10 +2,11 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { getDefaultStore } from "jotai";
 import { expect, test, vi } from "vitest";
-import { commands } from "@/bindings";
+import { commands, type AnalysisGame } from "@/bindings";
 import { useAnalysisQueue } from "@/utils/accounts/useAnalysisQueue";
 import {
     batchAtom,
+    queuePausedAtom,
     queueResourcesAtom,
     resourceLimits,
     engineResources,
@@ -173,6 +174,48 @@ test("turning automatic analysis on while a one-off batch runs keeps analyzing",
         store.set(batchAtom, null);
         store.set(analysisSettingsAtom, initial);
         vi.mocked(commands.cancelAnalysis).mockReset();
+        vi.unstubAllGlobals();
+    }
+});
+
+test("resuming a paused one-off run picks up games synced meanwhile, newest first", async () => {
+    vi.clearAllMocks();
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const store = getDefaultStore();
+    const initial = store.get(analysisSettingsAtom);
+    const root = createRoot(document.createElement("div"));
+    const original = commands.analysisGames;
+    try {
+        store.set(queuePausedAtom, true);
+        store.set(batchAtom, "all");
+        await act(async () => {
+            root.render(createElement(Worker));
+        });
+        expect(commands.analyzeGame).not.toHaveBeenCalled();
+        const synced = (await original("", "")) as { data: AnalysisGame[] };
+        commands.analysisGames = async () =>
+            ({
+                ...synced,
+                data: [
+                    { ...synced.data[0], hash: "played-now", site: "played-now" },
+                    ...synced.data!,
+                ],
+            }) as never;
+        await act(async () => {
+            store.set(queuePausedAtom, false);
+        });
+        expect(vi.mocked(indexReport).mock.calls.map(([r]) => r.gameHash)).toEqual([
+            "played-now",
+            "new",
+            "old",
+        ]);
+        expect(store.get(batchAtom)).toBeNull();
+    } finally {
+        await act(async () => root.unmount());
+        commands.analysisGames = original;
+        store.set(batchAtom, null);
+        store.set(queuePausedAtom, false);
+        store.set(analysisSettingsAtom, initial);
         vi.unstubAllGlobals();
     }
 });
