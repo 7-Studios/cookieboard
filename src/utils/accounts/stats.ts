@@ -122,3 +122,32 @@ export function activity(games: Game[]) {
 }
 
 export const percent = (n: number) => Number((n * 100).toFixed(1)) + "%";
+
+// Extrapolate the observed per-game drift from the latest 50 ratings in one pool.
+// The band includes both future fluctuations and uncertainty in the estimated drift.
+export function ratingForecast(history: ReadonlyArray<{ rating: number }>) {
+    const sample = history.slice(-50);
+    if (sample.length < 50) return null;
+    const changes = sample.slice(1).map((p, i) => p.rating - sample[i].rating);
+    const n = changes.length;
+    // The least-squares slope of the ratings is a weighted sum of successive
+    // changes. Unlike a simple mean of changes it uses the interior ratings too.
+    const weights = changes.map((_, i) => (6 * (i + 1) * (n - i)) / (n * (n + 1) * (n + 2)));
+    const drift = changes.reduce((sum, d, i) => sum + d * weights[i], 0);
+    const slopeFactor = weights.reduce((sum, w) => sum + w * w, 0);
+    const mean = changes.reduce((sum, d) => sum + d, 0) / n;
+    const variance = changes.reduce((s, d) => s + (d - mean) ** 2, 0) / (n - 1);
+    const last = sample[sample.length - 1].rating;
+    return [10, 20, 30].map((horizon) => {
+        const expected = last + drift * horizon;
+        const spread = Math.sqrt(variance * horizon * (1 + horizon * slopeFactor));
+        const round = (x: number) => Math.max(0, Math.round(x));
+        return {
+            horizon,
+            rating: round(expected),
+            change: round(expected) - last,
+            low: round(expected - spread),
+            high: round(expected + spread),
+        };
+    });
+}
