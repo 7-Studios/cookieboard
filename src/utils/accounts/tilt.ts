@@ -2,7 +2,7 @@ import { estimateGameRating } from "@/utils/classification/gameRating";
 import type { Accuracy } from "./accuracy";
 import type { Game } from "./stats";
 
-export type Level = "unknown" | "normal" | "below" | "possible" | "likely";
+export type Level = "unknown" | "normal" | "below" | "possible" | "likely" | "very";
 export type Signal =
     | "drop"
     | "streak"
@@ -14,6 +14,9 @@ export type Signal =
     | "restart"
     | "advantage";
 export type Overrides = Record<string, boolean>;
+const BEHAVIOUR: Signal[] = ["fast", "rush", "slide", "restart"];
+/** Levels that count as tilt, from least to most confident. */
+export const TILT_LEVELS: Level[] = ["possible", "likely", "very"];
 
 export function tiltKey(g: Game) {
     // Identical main lines can belong to different games or accounts.
@@ -151,8 +154,13 @@ function assess(row: Observation, history: Observation[]) {
     const burst = row.streak >= 3 && signals.includes("blunders");
     if (drop < Math.max(12, 1.25 * deviation) || (!behaviour && !burst)) return result("below");
     const severe = drop >= Math.max(20, 1.75 * deviation);
-    if (behaviour && severe && (row.streak >= 2 || signals.includes("blunders")))
-        return result("likely");
+    // Confidence grows as independent signals stack up on top of the drop.
+    const stacked = signals.length - 1;
+    const habits = signals.filter((s) => BEHAVIOUR.includes(s)).length;
+    const likely =
+        (behaviour && severe && (row.streak >= 2 || signals.includes("blunders"))) || stacked >= 4;
+    if (likely && (habits >= 2 || stacked >= 5)) return result("very");
+    if (likely || stacked >= 3) return result("likely");
     return result("possible");
 }
 
@@ -171,5 +179,5 @@ export function detectTilt(games: Game[], scores: Map<string, Accuracy>) {
 }
 export type TiltRow = ReturnType<typeof detectTilt>[number];
 export function flagged(row: TiltRow, overrides: Overrides) {
-    return overrides[row.key] ?? (row.level === "possible" || row.level === "likely");
+    return overrides[row.key] ?? TILT_LEVELS.includes(row.level);
 }

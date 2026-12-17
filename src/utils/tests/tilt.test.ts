@@ -57,7 +57,7 @@ test("one poor game or losses alone are insufficient, and unrelated pools stay s
 });
 test("a rapid error burst with ample time can be flagged and corrected", () => {
     const row = last({ ...game(52), clocks: clocks(1) }, score(42, [8, 9, 10]));
-    expect(row.level).toBe("likely");
+    expect(row.level).toBe("very");
     expect(row.signals).toEqual(expect.arrayContaining(["rush", "fast", "streak"]));
     expect(flagged(row, {})).toBe(true);
     expect(flagged(row, { [row.key]: false })).toBe(false);
@@ -73,5 +73,7 @@ test("accounts for increments, missing clocks and time trouble", () => {
 test("reports an estimated quick restart only with a finish estimate", () => {
     const g = { ...game(52), at: game(50).at + 250000 };
     expect(last(g, score(51, [7, 8])).signals).toContain("restart");
+    // One behaviour signal on a severe drop is probable, not very probable.
+    expect(last(g, score(51, [7, 8])).level).toBe("likely");
     expect(last({ ...g, utc_time: null }, score(51, [7, 8])).signals).not.toContain("restart");
 });
