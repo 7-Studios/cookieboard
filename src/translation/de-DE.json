@@ -463,6 +463,8 @@
     "Home.Accounts.LastUpdate": "Letztes Update: {{date}}",
     "Home.Accounts.LoginWithBrowser": "Mit Webbrowser einloggen",
     "Home.Accounts.LoginWithBrowser.Desc": "absteigend",
+    "Home.Accounts.NoNewGames": "",
+    "Home.Accounts.NoNewGamesChessCom": "",
     "Home.Accounts.PlayerName": "Spielername",
     "Home.Accounts.PlayerName.Desc": "absteigend",
     "Home.Accounts.RemoveAccount": "Account entfernen",

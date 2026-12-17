@@ -184,7 +184,7 @@ export function useAnalysisQueue() {
             }
             publish({ coverage: { ...coverage }, bytes, pending: queue.length });
             if (!active) {
-                publish({ status: !queue.length ? "done" : paused ? "paused" : "idle" });
+                publish({ status: paused ? "paused" : !queue.length ? "done" : "idle" });
                 return;
             }
             const pruned = new Set<string>();

@@ -499,6 +499,8 @@
     "Home.Accounts.LastUpdate": "last update: {{date}}",
     "Home.Accounts.LoginWithBrowser": "Login with browser",
     "Home.Accounts.LoginWithBrowser.Desc": "Allows faster game downloads",
+    "Home.Accounts.NoNewGames": "No new games yet",
+    "Home.Accounts.NoNewGamesChessCom": "chess.com can take a few minutes to publish a game that just ended. The app checks again every minute.",
     "Home.Accounts.PlayerName": "Player Name",
     "Home.Accounts.PlayerName.Desc": "Group multiple accounts belonging to one player",
     "Home.Accounts.RemoveAccount": "Remove account",

@@ -486,6 +486,8 @@
     "Home.Accounts.LastUpdate": "последнее обновление: {{date}}",
     "Home.Accounts.LoginWithBrowser": "Войти через браузер",
     "Home.Accounts.LoginWithBrowser.Desc": "Позволяет быстрее скачивать партии",
+    "Home.Accounts.NoNewGames": "",
+    "Home.Accounts.NoNewGamesChessCom": "",
     "Home.Accounts.PlayerName": "Имя игрока",
     "Home.Accounts.PlayerName.Desc": "Объединить несколько аккаунтов одного игрока",
     "Home.Accounts.RemoveAccount": "Удалить аккаунт",

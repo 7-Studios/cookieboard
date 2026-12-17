@@ -31,9 +31,9 @@ export const batchAtom = atomWithStorage<"all" | string[] | null>(
     undefined,
     { getOnInit: true },
 );
-export const queuePausedAtom = atomWithStorage("account-analysis-paused", false, undefined, {
-    getOnInit: true,
-});
+// Pausing lasts until the app closes or a new game is synced: a pause saved across
+// restarts left new games unanalyzed with automatic analysis on.
+export const queuePausedAtom = atom(false);
 export const queueResourcesAtom = atomWithStorage(
     "account-analysis-resources",
     { threads: 1, hashMb: 64 },

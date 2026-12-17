@@ -477,6 +477,8 @@
     "Home.Accounts.LastUpdate": "son güncelleme: {{date}}",
     "Home.Accounts.LoginWithBrowser": "Tarayıcı ile giriş yap",
     "Home.Accounts.LoginWithBrowser.Desc": "Daha hızlı oyun indirmeyi sağlar",
+    "Home.Accounts.NoNewGames": "",
+    "Home.Accounts.NoNewGamesChessCom": "",
     "Home.Accounts.PlayerName": "Oyuncu Adı",
     "Home.Accounts.PlayerName.Desc": "Aynı oyuncuya ait birden fazla hesabı grupla",
     "Home.Accounts.RemoveAccount": "Hesabı kaldır",
