@@ -28,9 +28,9 @@ export interface AccountSyncParams {
     quiet?: boolean;
 }
 
-async function lastGameDate(database: DatabaseInfo | null): Promise<number | null> {
-    if (!database || database.type !== "success") return null;
-    const games = await query_games(database.file, {
+async function lastGameDate(file: string | null): Promise<number | null> {
+    if (!file) return null;
+    const games = await query_games(file, {
         options: { page: 1, pageSize: 1, sort: "date", direction: "desc", skipCount: false },
     });
     if (games.count! > 0 && games.data[0].date && games.data[0].time) {
@@ -65,7 +65,7 @@ export function useAccountSync() {
     }: AccountSyncParams): Promise<void> {
         const settingKey = accountSyncKey(type, title);
         const { keep, fetched } = settings[settingKey] ?? DEFAULT_SYNC_SETTING;
-        const last = await lastGameDate(database);
+        const last = await lastGameDate(database?.type === "success" ? database.file : null);
         // The limit grew past what was fetched before: fetch the newest `keep`
         // games again (the ones already stored are dropped before converting).
         const deeper = last !== null && goesDeeper(keep, fetched);
@@ -127,6 +127,16 @@ export function useAccountSync() {
                 .catch((e) => console.error(e));
             if (type === "chesscom") {
                 syncAccountAvatars(dbPath, title).catch((e) => console.error(e));
+            }
+            // chess.com publishes a finished game in its monthly archive a few minutes late.
+            if (!quiet && type === "chesscom" && last !== null && !deeper) {
+                const newest = await lastGameDate(dbPath);
+                if (newest === last) {
+                    notifications.show({
+                        title: t("Home.Accounts.NoNewGames"),
+                        message: t("Home.Accounts.NoNewGamesChessCom"),
+                    });
+                }
             }
             if (result.removed > 0 && !quiet) {
                 notifications.show({

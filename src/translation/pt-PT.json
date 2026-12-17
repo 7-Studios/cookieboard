@@ -478,6 +478,8 @@
     "Home.Accounts.LastUpdate": "",
     "Home.Accounts.LoginWithBrowser": "",
     "Home.Accounts.LoginWithBrowser.Desc": "",
+    "Home.Accounts.NoNewGames": "Nenhuma partida nova ainda",
+    "Home.Accounts.NoNewGamesChessCom": "O chess.com pode levar alguns minutos para publicar uma partida que acabou de terminar. O app verifica de novo a cada minuto.",
     "Home.Accounts.PlayerName": "",
     "Home.Accounts.PlayerName.Desc": "",
     "Home.Accounts.RemoveAccount": "",

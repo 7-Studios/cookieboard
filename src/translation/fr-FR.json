@@ -481,6 +481,8 @@
     "Home.Accounts.LastUpdate": "dernière mise à jour : {{date}}",
     "Home.Accounts.LoginWithBrowser": "Se connecter via le navigateur",
     "Home.Accounts.LoginWithBrowser.Desc": "Permet de télécharger les parties plus rapidement",
+    "Home.Accounts.NoNewGames": "",
+    "Home.Accounts.NoNewGamesChessCom": "",
     "Home.Accounts.PlayerName": "Nom du joueur",
     "Home.Accounts.PlayerName.Desc": "Regrouper plusieurs comptes appartenant à un même joueur",
     "Home.Accounts.RemoveAccount": "Supprimer le compte",

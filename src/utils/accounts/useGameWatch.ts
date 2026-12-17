@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import { databaseConversionStateAtom, sessionsAtom, storedDatabasesDirAtom } from "@/state/atoms";
 import { getDatabases } from "@/utils/db";
 import { apiHeaders } from "@/utils/http";
+import { queuePausedAtom } from "./analysisSettings";
 import { accountSyncKey } from "./syncSettings";
 import { useAccountSync } from "./useAccountSync";
 import { startupAccounts, startupSyncingAtom, type StartupAccount } from "./useStartupSync";
@@ -127,6 +128,8 @@ export function useGameWatch() {
             setSyncing((prev) => [...prev, key]);
             try {
                 await sync.current({ ...account, database, quiet: true });
+                // A new game is analyzed right away, even if the queue was paused.
+                store.set(queuePausedAtom, false);
                 window.dispatchEvent(new Event("analysis-refresh"));
             } finally {
                 setSyncing((prev) => prev.filter((k) => k !== key));
