@@ -48,15 +48,48 @@ fn store(db: &Connection, score: ReportScore, details: String) -> duckdb::Result
     Ok(())
 }
 
-fn scores(db: &Connection) -> duckdb::Result<Vec<ReportScore>> {
-    let mut stmt=db.prepare("SELECT DISTINCT ON (hash) hash,id,created,white,black FROM summaries ORDER BY hash,created DESC,id DESC")?;
+#[derive(serde::Serialize, serde::Deserialize, specta::Type)]
+pub struct MovePattern {
+    moves: u32,
+    #[serde(rename = "meanLoss")]
+    mean_loss: Option<f64>,
+    #[serde(rename = "averageCpLoss")]
+    cp_loss: f64,
+    counts: ErrorCounts,
+    errors: Option<Vec<u32>>,
+    final_win: Option<f64>,
+}
+
+#[derive(serde::Serialize, serde::Deserialize, specta::Type)]
+pub struct ErrorCounts {
+    blunder: u32,
+    mistake: u32,
+}
+
+#[derive(serde::Serialize, serde::Deserialize, specta::Type)]
+pub struct Patterns {
+    white: MovePattern,
+    black: MovePattern,
+}
+
+#[derive(serde::Serialize, specta::Type)]
+pub struct IndexedScore {
+    pub score: ReportScore,
+    pub patterns: Option<Patterns>,
+}
+
+fn scores(db: &Connection) -> duckdb::Result<Vec<IndexedScore>> {
+    let mut stmt=db.prepare("SELECT DISTINCT ON (hash) hash,id,created,white,black,details FROM summaries ORDER BY hash,created DESC,id DESC")?;
     let rows = stmt.query_map([], |r| {
-        Ok(ReportScore {
-            hash: r.get(0)?,
-            id: r.get(1)?,
-            created: r.get(2)?,
-            white: r.get(3)?,
-            black: r.get(4)?,
+        Ok(IndexedScore {
+            patterns: serde_json::from_str(&r.get::<_, String>(5)?).ok(),
+            score: ReportScore {
+                hash: r.get(0)?,
+                id: r.get(1)?,
+                created: r.get(2)?,
+                white: r.get(3)?,
+                black: r.get(4)?,
+            },
         })
     })?;
     rows.collect()
@@ -67,7 +100,7 @@ fn scores(db: &Connection) -> duckdb::Result<Vec<ReportScore>> {
 pub async fn report_index(
     app: tauri::AppHandle,
     state: tauri::State<'_, AppState>,
-) -> Result<Vec<ReportScore>, Error> {
+) -> Result<Vec<IndexedScore>, Error> {
     with_archive(&app, &state, scores)
 }
 
@@ -219,8 +252,8 @@ mod tests {
         }
         let index = scores(&db).unwrap();
         assert_eq!(index.len(), 1);
-        assert_eq!(index[0].id, "2");
-        assert_eq!(index[0].white, Some(0.));
-        assert_eq!(index[0].black, None);
+        assert_eq!(index[0].score.id, "2");
+        assert_eq!(index[0].score.white, Some(0.));
+        assert_eq!(index[0].score.black, None);
     }
 }

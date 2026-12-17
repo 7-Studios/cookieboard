@@ -25,6 +25,7 @@ export function summarize(report: GameReport) {
     const side = (color: "white" | "black") => {
         const moves = report.classified.filter((m) => m.color === color && m.loss !== null);
         const meanLoss = averageLoss(moves.map((m) => m.loss));
+        const last = report.classified.at(-1);
         const { accuracy, counts } = report.summary[color];
         return {
             accuracy:
@@ -34,6 +35,15 @@ export function summarize(report: GameReport) {
             counts,
             meanLoss,
             moves: moves.length,
+            final_win:
+                last?.winAfter == null
+                    ? null
+                    : last.color === color
+                      ? last.winAfter
+                      : 100 - last.winAfter,
+            errors: moves
+                .filter((m) => m.classification === "mistake" || m.classification === "blunder")
+                .map((m) => Math.ceil(m.ply / 2)),
             averageCpLoss: acpl[color],
             playedTactics: moves.filter(
                 (m) => m.bestUci === m.uci && tacticAfter(m.fenBefore, m.uci),
@@ -93,11 +103,16 @@ export async function storedStats(
 let importing: Promise<void> | undefined;
 async function backfill() {
     const [rows, files] = await Promise.all([commands.reportIndex(), commands.reportInventory()]);
-    const known = new Map(checked(rows).map((r) => [r.hash, r]));
+    const known = new Map(
+        checked(rows).map(({ score, patterns }) => [
+            score.hash,
+            { ...score, complete: patterns?.white.errors != null },
+        ]),
+    );
     for (const { hash, name } of checked(files)) {
         const current = known.get(hash);
         const id = name.replace(/\.json(\.gz)?$/, "");
-        if (current?.id === id || (current && id === automaticId)) continue;
+        if (current?.id === id ? current.complete : current && id === automaticId) continue;
         try {
             const report = await readReport(reportDirectory(hash) + "/" + name);
             if (report.gameHash !== hash || report.id !== id) continue;
@@ -113,5 +128,10 @@ export async function reportIndex() {
         throw e;
     });
     await importing;
-    return new Map(checked(await commands.reportIndex()).map((row) => [row.hash, row]));
+    return new Map(
+        checked(await commands.reportIndex()).map(({ score, patterns }) => [
+            score.hash,
+            { ...score, patterns },
+        ]),
+    );
 }

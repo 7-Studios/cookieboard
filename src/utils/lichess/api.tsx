@@ -387,7 +387,7 @@ export async function downloadLichess(
   token?: string,
   max: number | null = KEEP_RECENT,
 ) {
-  let url = `${baseURL}/games/user/${player}?perfType=ultraBullet,bullet,blitz,rapid,classical,correspondence&rated=true`;
+  let url = `${baseURL}/games/user/${player}?perfType=ultraBullet,bullet,blitz,rapid,classical,correspondence&rated=true&clocks=true`;
   if (timestamp) {
     // Later syncs: everything since the last stored game.
     url += `&sort=dateAsc&since=${timestamp}`;

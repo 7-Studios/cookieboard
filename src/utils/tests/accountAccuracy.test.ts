@@ -10,6 +10,9 @@ vi.mock("@/utils/reports/archive", () => ({
 }));
 test("accuracy is per reviewed game for the account's side and respects zero", async () => {
     const basic = {
+        elapsed: null,
+        clocks: [] as number[],
+        opponent: "Opponent",
         date: "2026-01-01",
         time_control: "300",
         result: "Won",
