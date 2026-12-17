@@ -303,7 +303,7 @@ export function MoveCoach({ report }: { report: GameReport }) {
               {linesOpen ? <IconChevronUp size={18} /> : <IconChevronDown size={18} />}
             </UnstyledButton>
             <Collapse expanded={linesOpen}>
-              <div className={classes.lineCards}>
+              <div className={classes.lineCards} role="group" aria-label={t("Coach.Details")}>
                 {first?.sanMoves.length ? (
                   <LineCard
                     accent
