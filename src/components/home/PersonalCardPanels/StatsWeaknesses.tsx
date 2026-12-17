@@ -427,15 +427,16 @@ export function StatsWeaknesses({
     { key: "tiltShare", label: t("Weak.TiltShare"), hint: t("Weak.TiltHint") },
     { key: "score", label: t("Weak.Score") },
   ];
-  const statuses = kpis.map((k) => status(k.key, profile));
+  // Too few analyzed games give no verdict, so both colors read the same way.
+  const statuses = kpis.map((k) => (analyzed >= MIN_ANALYZED ? status(k.key, profile) : null));
   const glance = (s: Status) => statuses.filter((x) => x === s).length;
   const measured = profile.phases.filter((p) => p.accuracy !== null);
   const weakest =
-    measured.length > 1
+    analyzed >= MIN_ANALYZED && measured.length > 1
       ? measured.reduce((a, b) => (b.accuracy! < a.accuracy! ? b : a)).phase
       : null;
   const strongest =
-    measured.length > 1
+    analyzed >= MIN_ANALYZED && measured.length > 1
       ? measured.reduce((a, b) => (b.accuracy! > a.accuracy! ? b : a)).phase
       : null;
   const themes = [...profile.themes].filter((th) => th.count > 0).sort((a, b) => b.count - a.count);
@@ -489,7 +490,23 @@ export function StatsWeaknesses({
           )}
         </div>
         {analyzed < MIN_ANALYZED && (
-          <p className={styles.sub}>{t("Weak.NeedAnalysis", { n: MIN_ANALYZED, analyzed })}</p>
+          <div className={styles.empty}>
+            <div className={styles.icon}>
+              <IconChartLine size={18} />
+            </div>
+            <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 8 }}>
+              <strong>{t("Weak.NotEnough", { n: analyzed, total: MIN_ANALYZED })}</strong>
+              <p className={styles.text}>{t("Weak.NeedAnalysis", { n: MIN_ANALYZED, analyzed })}</p>
+              <div className={styles.track}>
+                <div
+                  style={{
+                    width: (analyzed / MIN_ANALYZED) * 100 + "%",
+                    background: "var(--cb-caramel)",
+                  }}
+                />
+              </div>
+            </div>
+          </div>
         )}
         {analyzed >= MIN_ANALYZED && detailed < analyzed && (
           <p className={styles.sub}>{t("Weak.Indexing", { n: detailed, total: analyzed })}</p>
@@ -689,29 +706,31 @@ export function StatsWeaknesses({
                 </div>
               );
             })}
-            <div className={`${styles.kpi} ${styles.glance}`}>
-              <div className={styles.kpiTop}>
-                <span>{t("Weak.Glance")}</span>
-              </div>
-              {(["fix", "watch", "good"] as const).map((s) => (
-                <div key={s} className={styles.kpiTop}>
-                  <span>{t("Weak.Status." + s)}</span>
-                  <b
-                    style={{
-                      fontSize: "1rem",
-                      color:
-                        s === "fix"
-                          ? "var(--cb-error)"
-                          : s === "watch"
-                            ? "var(--cb-warning)"
-                            : "var(--cb-success)",
-                    }}
-                  >
-                    {glance(s)}
-                  </b>
+            {analyzed >= MIN_ANALYZED && (
+              <div className={`${styles.kpi} ${styles.glance}`}>
+                <div className={styles.kpiTop}>
+                  <span>{t("Weak.Glance")}</span>
                 </div>
-              ))}
-            </div>
+                {(["fix", "watch", "good"] as const).map((s) => (
+                  <div key={s} className={styles.kpiTop}>
+                    <span>{t("Weak.Status." + s)}</span>
+                    <b
+                      style={{
+                        fontSize: "1rem",
+                        color:
+                          s === "fix"
+                            ? "var(--cb-error)"
+                            : s === "watch"
+                              ? "var(--cb-warning)"
+                              : "var(--cb-success)",
+                      }}
+                    >
+                      {glance(s)}
+                    </b>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
           {themes.length > 0 && (
             <div className={styles.themes}>
