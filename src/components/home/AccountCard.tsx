@@ -22,7 +22,8 @@ import {
   IconRefresh,
   IconTrash,
 } from "@tabler/icons-react";
-import { useAtom } from "jotai";
+import { analysisProgressAtom } from "@/utils/accounts/analysisSettings";
+import { useAtom, useAtomValue } from "jotai";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { DatabaseInfo } from "@/bindings";
@@ -135,6 +136,7 @@ export function AccountCard({
 
   const [syncSettings, setSyncSettings] = useAtom(accountSyncSettingsAtom);
   const syncKey = accountSyncKey(type, title);
+  const coverage = useAtomValue(analysisProgressAtom).coverage[syncKey];
   const syncSetting = syncSettings[syncKey] ?? DEFAULT_SYNC_SETTING;
   const keepValue = (keep: KeepLimit) => (keep === null ? "all" : String(keep));
   const keepOptions = KEEP_CHOICES.map((keep) => {
@@ -266,6 +268,16 @@ export function AccountCard({
             striped={loading}
             animated={loading}
           />
+          {coverage && (
+            <Group justify="space-between" mt={6}>
+              <Text size="xs" c="dimmed">
+                {t("Queue.Coverage")}
+              </Text>
+              <Text size="xs" fw={500}>
+                {coverage.done} / {coverage.total}
+              </Text>
+            </Group>
+          )}
           <Group justify="space-between" mt={4}>
             <Text size="xs" c="dimmed">
               {t("Home.Accounts.LastUpdate", {

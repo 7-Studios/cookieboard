@@ -23,6 +23,7 @@ import { getLichessAccount } from "@/utils/lichess/api";
 import type { ChessComSession, LichessSession } from "@/utils/session";
 import AccountCards from "../common/AccountCards";
 import GenericCard from "../common/GenericCard";
+import { AnalysisQueue } from "./AnalysisQueue";
 import LichessLogo from "./LichessLogo";
 
 function Accounts() {
@@ -113,6 +114,7 @@ function Accounts() {
 
   return (
     <>
+      {sessions.length > 0 && <AnalysisQueue />}
       <AccountCards
         databases={databases}
         setDatabases={setDatabases}

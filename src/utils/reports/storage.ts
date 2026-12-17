@@ -1,59 +1,46 @@
 import { mutate } from "swr";
-import {
-    BaseDirectory,
-    exists,
-    mkdir,
-    readDir,
-    readTextFile,
-    remove,
-    writeTextFile,
-} from "@tauri-apps/plugin-fs";
-import {
-    type GameReport,
-    gameHash,
-    parseReport,
-    type ReportListEntry,
-    reportDirectory,
-    reportFileName,
-    serializeReport,
-    toListEntry,
-} from "./format";
-
-const options = { baseDir: BaseDirectory.AppData };
+import { commands } from "@/bindings";
+import { checked, indexReport } from "./archive";
+import { reportFiles, readReport, removeDetails, writeReport } from "./files";
+import { type GameReport, gameHash, type ReportListEntry, toListEntry } from "./format";
 
 /** SWR key for the saved-report list of one game. */
 export const reportsKey = (gameHashValue: string) => ["saved-reports", gameHashValue] as const;
 
-/** Saves to `<app data>/reports/<game hash>/<timestamp>-<engine>.json`. */
-export async function saveReport(report: GameReport): Promise<void> {
-    const dir = reportDirectory(report.gameHash);
-    await mkdir(dir, { ...options, recursive: true });
-    await writeTextFile(`${dir}/${reportFileName(report)}`, serializeReport(report), options);
-    void mutate((key) => Array.isArray(key) && key[0] === "accountAccuracy");
+export function refreshReports(hash: string) {
+    void mutate(reportsKey(hash));
+    void mutate(
+        (key) =>
+            Array.isArray(key) && (key[0] === "accountAccuracy" || key[0] === "game-report-stats"),
+    );
 }
 
-export async function loadReport(gameHash: string, id: string): Promise<GameReport> {
-    const text = await readTextFile(`${reportDirectory(gameHash)}/${id}.json`, options);
-    return parseReport(text);
+export async function saveReport(report: GameReport, compress = true): Promise<void> {
+    await writeReport(report, compress);
+    await indexReport(report);
+    refreshReports(report.gameHash);
 }
 
-export async function deleteReport(gameHash: string, id: string): Promise<void> {
-    await remove(`${reportDirectory(gameHash)}/${id}.json`, options);
-    void mutate((key) => Array.isArray(key) && key[0] === "accountAccuracy");
+export async function loadReport(hash: string, id: string): Promise<GameReport> {
+    const path = (await reportFiles(hash)).find(
+        (p) => p.endsWith("/" + id + ".json.gz") || p.endsWith("/" + id + ".json"),
+    );
+    if (!path) throw new Error("Report not found");
+    return readReport(path);
+}
+
+export async function deleteReport(hash: string, id: string): Promise<void> {
+    await removeDetails(hash, id);
+    checked(await commands.forgetSummary(hash, id));
+    refreshReports(hash);
 }
 
 /** Saved reports for one game, newest first. Unreadable files are skipped. */
 export async function listReports(gameHash: string): Promise<ReportListEntry[]> {
-    const dir = reportDirectory(gameHash);
-    if (!(await exists(dir, options))) return [];
-    const entries = await readDir(dir, options);
     const reports: ReportListEntry[] = [];
-    for (const entry of entries) {
-        if (!entry.isFile || !entry.name.endsWith(".json")) continue;
+    for (const path of await reportFiles(gameHash)) {
         try {
-            reports.push(
-                toListEntry(parseReport(await readTextFile(`${dir}/${entry.name}`, options))),
-            );
+            reports.push(toListEntry(await readReport(path)));
         } catch {
             // Ignore files that are not reports or use another format version.
         }
@@ -69,10 +56,10 @@ export async function listReports(gameHash: string): Promise<ReportListEntry[]> 
  */
 export async function resolveReportHash(initialFen: string, mainLine: string[]): Promise<string> {
     const full = await gameHash(initialFen, mainLine);
-    if (await exists(reportDirectory(full), options)) return full;
+    if ((await reportFiles(full)).length) return full;
     for (let n = mainLine.length - 1; n > 0; n--) {
         const hash = await gameHash(initialFen, mainLine.slice(0, n));
-        if (await exists(reportDirectory(hash), options)) return hash;
+        if ((await reportFiles(hash)).length) return hash;
     }
     return full;
 }

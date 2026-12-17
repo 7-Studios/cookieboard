@@ -21,6 +21,8 @@ export interface ReportOptions {
     annotateNovelties: boolean;
     multiPv: number;
     adaptive?: boolean;
+    threads?: number;
+    hashMb?: number;
     showVariations?: boolean;
 }
 
@@ -29,10 +31,10 @@ export interface StoredPositionAnalysis extends PositionAnalysis {
     best: BestMoves[];
 }
 
-/** A saved game report. One JSON file per engine run. */
+/** A saved game report. Manual runs have separate files. Automatic runs share a single slot per line. */
 export interface GameReport {
     version: typeof REPORT_FORMAT_VERSION;
-    /** `<timestamp>-<engine slug>`; also the file name without `.json`. */
+    /** File stem, either `<timestamp>-<engine slug>` or `automatic`. */
     id: string;
     gameHash: string;
     createdAt: string;

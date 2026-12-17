@@ -13,15 +13,18 @@ export function favoritesPath(databaseFile: string): string {
     return databaseFile.replace(/\.(duckdb|db3)$/i, "") + ".favorites.json";
 }
 
-export async function loadFavorites(databaseFile: string): Promise<Set<string>> {
+export async function loadFavorites(databaseFile: string, strict = false): Promise<Set<string>> {
     const path = favoritesPath(databaseFile);
     try {
         if (!(await exists(path))) return new Set();
         const data = JSON.parse(await readTextFile(path)) as { keys?: unknown };
+        if (strict && (!Array.isArray(data.keys) || data.keys.some((k) => typeof k !== "string")))
+            throw new Error("Invalid favorites file");
         return new Set(
             Array.isArray(data.keys) ? data.keys.filter((k) => typeof k === "string") : [],
         );
-    } catch {
+    } catch (e) {
+        if (strict) throw e;
         return new Set();
     }
 }
@@ -31,6 +34,7 @@ export async function saveFavorites(databaseFile: string, keys: Set<string>): Pr
         favoritesPath(databaseFile),
         JSON.stringify({ version: 1, keys: [...keys].sort() }),
     );
+    window.dispatchEvent(new Event("analysis-refresh"));
 }
 
 /** The favorite star color (chess.com-like gold). */

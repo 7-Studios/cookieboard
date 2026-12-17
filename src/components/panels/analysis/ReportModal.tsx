@@ -1,11 +1,11 @@
 import { Button, Checkbox, Group, Modal, NumberInput, Select, Stack } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { notifications } from "@mantine/notifications";
-import { useAtom, useAtomValue } from "jotai";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { atomWithStorage } from "jotai/utils";
 import { memo, useContext, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { mutate } from "swr";
+import { analysisSettingsAtom, foregroundReportsAtom } from "@/utils/accounts/analysisSettings";
 import { useStore } from "zustand";
 import { commands, type GoMode } from "@/bindings";
 import { TreeStateContext } from "@/components/common/TreeStateContext";
@@ -13,7 +13,7 @@ import { enginesAtom, referenceDbAtom } from "@/state/atoms";
 import type { LocalEngine } from "@/utils/engines";
 import { computeBookPlies } from "@/utils/reports/book";
 import { buildReport, gameHash } from "@/utils/reports/format";
-import { reportsKey, saveReport } from "@/utils/reports/storage";
+import { saveReport } from "@/utils/reports/storage";
 import { playSoundEvent } from "@/utils/sound";
 
 const reportSettingsAtom = atomWithStorage("report-settings", {
@@ -42,6 +42,8 @@ function ReportModal({
 }) {
   const { t } = useTranslation();
 
+  const trackManual = useSetAtom(foregroundReportsAtom);
+  const { compress } = useAtomValue(analysisSettingsAtom);
   const referenceDb = useAtomValue(referenceDbAtom);
   const engines = useAtomValue(enginesAtom);
   const localEngines = useMemo(
@@ -81,6 +83,7 @@ function ReportModal({
   function analyze() {
     setReportSettings(form.values);
     setInProgress(true);
+    trackManual((n) => n + 1);
     closeReportingMode();
     const engine = localEngines.find((e) => e.id === form.values.engine);
     const engineSettings = (engine?.settings ?? []).map((s) => ({
@@ -139,8 +142,7 @@ function ReportModal({
             });
           }
           setActiveReport(report);
-          await saveReport(report);
-          await mutate(reportsKey(report.gameHash));
+          await saveReport(report, compress);
         } catch (e) {
           notifications.show({
             title: t("Report.SaveFailed"),
@@ -149,7 +151,10 @@ function ReportModal({
           });
         }
       })
-      .finally(() => setInProgress(false));
+      .finally(() => {
+        trackManual((n) => n - 1);
+        setInProgress(false);
+      });
   }
 
   return (

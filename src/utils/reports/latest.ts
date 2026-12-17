@@ -1,9 +1,10 @@
-import { BaseDirectory, exists, readDir, readTextFile } from "@tauri-apps/plugin-fs";
+import { readReport, reportFiles } from "./files";
+import { storedStats } from "./archive";
 import useSWR from "swr";
 import type { ClassificationCounts } from "@/utils/classification/types";
 import { averageLoss, estimateGameRating } from "@/utils/classification/gameRating";
 import { getMainLine, parsePGN } from "@/utils/chess";
-import { type GameReport, gameHash, parseReport, reportDirectory } from "./format";
+import { type GameReport, gameHash } from "./format";
 
 type Side = "white" | "black";
 
@@ -42,14 +43,10 @@ export async function latestStockfishReport(pgn: string, fen: string): Promise<G
 
 /** The newest saved Stockfish report under one game hash, or null. */
 export async function latestStockfishReportByHash(hash: string): Promise<GameReport | null> {
-    const dir = reportDirectory(hash);
-    const options = { baseDir: BaseDirectory.AppData };
-    if (!(await exists(dir, options))) return null;
     let latest: GameReport | null = null;
-    for (const entry of await readDir(dir, options)) {
-        if (!entry.isFile || !entry.name.endsWith(".json")) continue;
+    for (const path of await reportFiles(hash)) {
         try {
-            const report = parseReport(await readTextFile(`${dir}/${entry.name}`, options));
+            const report = await readReport(path);
             if (isStockfish(report) && (!latest || report.createdAt > latest.createdAt)) {
                 latest = report;
             }
@@ -73,7 +70,11 @@ export function useGameReportStats(game: {
     const { data } = useSWR(
         ["game-report-stats", game.fen, game.moves, game.white_elo, game.black_elo],
         async () => {
-            const report = await latestStockfishReport(game.moves, game.fen);
+            const tree = await parsePGN(game.moves, game.fen);
+            const hash = await gameHash(tree.root.fen, getMainLine(tree.root));
+            const summary = await storedStats(hash, game);
+            if (summary) return summary;
+            const report = await latestStockfishReportByHash(hash);
             if (!report) return null;
             const ratings = reportGameRatings(report, {
                 white: game.white_elo,

@@ -1,24 +1,12 @@
 import { expect, test, vi } from "vitest";
 import { averageAccuracy, reportAccuracies } from "@/utils/accounts/accuracy";
 import type { StatsData } from "@/bindings";
-import { latestStockfishReportByHash } from "@/utils/reports/latest";
-
-vi.mock("@tauri-apps/plugin-fs", () => ({
-    BaseDirectory: { AppData: 0 },
-    exists: async () => true,
-    readDir: async () => ["one", "two", "other"].map((name) => ({ isDirectory: true, name })),
-}));
-vi.mock("@/utils/reports/latest", () => ({
-    latestStockfishReportByHash: vi.fn<(gameHash: string) => Promise<unknown>>(
-        async (gameHash: string) => ({
-            gameHash,
-            summary: { white: { accuracy: gameHash === "one" ? 80 : 0 }, black: { accuracy: 60 } },
-            classified: [
-                { color: "white", accuracy: 80 },
-                { color: "black", accuracy: 60 },
-            ],
-        }),
-    ),
+vi.mock("@/utils/reports/archive", () => ({
+    reportIndex: async () =>
+        new Map([
+            ["one", { white: 80, black: 60 }],
+            ["two", { white: 0, black: 60 }],
+        ]),
 }));
 test("accuracy is per reviewed game for the account's side and respects zero", async () => {
     const basic = {
@@ -26,6 +14,9 @@ test("accuracy is per reviewed game for the account's side and respects zero", a
         time_control: "300",
         result: "Won",
         player_elo: 1200,
+        opening: null,
+        utc_time: null,
+        opponent_elo: null,
     } as const;
     const games: StatsData[] = [
         { ...basic, is_player_white: true, report_hash: "one" },
@@ -33,7 +24,7 @@ test("accuracy is per reviewed game for the account's side and respects zero", a
         { ...basic, is_player_white: true, report_hash: "missing" },
     ];
     const scores = await reportAccuracies(games);
-    expect(latestStockfishReportByHash).toHaveBeenCalledTimes(2);
+    expect(scores.size).toBe(2);
     expect(averageAccuracy(games, scores)).toEqual({ count: 2, average: 70 });
     expect(
         averageAccuracy(

@@ -1084,6 +1084,55 @@ fn normalize_site_name(site: &str) -> String {
     }
 }
 
+#[derive(Serialize, Type)]
+pub struct AnalysisGame {
+    hash: String,
+    line: String,
+    site: String,
+    date: Option<String>,
+    time: Option<String>,
+    white: String,
+    black: String,
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn analysis_games(
+    file: PathBuf,
+    player: String,
+    state: tauri::State<'_, AppState>,
+) -> Result<Vec<AnalysisGame>, Error> {
+    let db = get_duckdb_pool(&state, &file)?.get()?;
+    read_analysis_games(&db, &player)
+}
+
+fn read_analysis_games(db: &Connection, player: &str) -> Result<Vec<AnalysisGame>, Error> {
+    let mut stmt = db.prepare("SELECT movedata, fen, coalesce(site,''), strftime(utc_timestamp,'%Y.%m.%d'), strftime(utc_timestamp,'%H:%M:%S'), coalesce(white,''), coalesce(black,'')
+    FROM games WHERE movedata IS NOT NULL AND result IN ('1-0','0-1','1/2-1/2')
+    AND (lower(white)=lower(?) OR lower(black)=lower(?)) ORDER BY utc_timestamp DESC NULLS LAST, id DESC")?;
+    let mut rows = stmt.query(params![player, player])?;
+    let mut games = vec![];
+    while let Some(row) = rows.next()? {
+        if let Some((_, hash, line)) = crate::opening::account_mainline(
+            &row.get::<_, Vec<u8>>(0)?,
+            row.get::<_, Option<String>>(1)?.as_deref(),
+        ) {
+            if !line.ends_with('\n') {
+                games.push(AnalysisGame {
+                    hash,
+                    line,
+                    site: row.get(2)?,
+                    date: row.get(3)?,
+                    time: row.get(4)?,
+                    white: row.get(5)?,
+                    black: row.get(6)?,
+                });
+            }
+        }
+    }
+    Ok(games)
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn get_players_game_info(
@@ -1186,7 +1235,7 @@ fn read_player_game_info(
             None
         };
         let (opening, report_hash) = mainline
-            .map(|(opening, hash)| (opening, Some(hash)))
+            .map(|(opening, hash, _)| (opening, Some(hash)))
             .unwrap_or_default();
         let site = normalize_site_name(site.as_str());
 
@@ -1735,6 +1784,10 @@ mod tests {
             stats.report_hash.as_deref(),
             Some("3c2e6e543ab7010be88a33c593af80047dfabd0695c3a67991589e5e7d84b445")
         );
+        let queue = read_analysis_games(&db, "PLAYER").unwrap();
+        assert_eq!(queue.len(), 1);
+        assert_eq!(Some(&queue[0].hash), stats.report_hash.as_ref());
+        assert!(queue[0].line.contains("\ne2e4 c7c5"));
         assert_eq!(stats.opponent_elo, Some(1200));
         assert!(!stats.is_player_white);
         assert!(matches!(stats.result, GameOutcome::Won));

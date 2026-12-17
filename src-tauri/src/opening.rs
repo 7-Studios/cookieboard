@@ -119,7 +119,10 @@ pub async fn search_opening_name(query: String) -> Result<Vec<OutOpening>, Error
 
 /// Match the report key in reports/format.ts in the same pass as the opening
 /// lookup. Chess960 UCI encodes castling as king-to-rook, including in standard chess.
-pub fn account_mainline(bytes: &[u8], fen: Option<&str>) -> Option<(Option<String>, String)> {
+pub fn account_mainline(
+    bytes: &[u8],
+    fen: Option<&str>,
+) -> Option<(Option<String>, String, String)> {
     use sha2::{Digest, Sha256};
     use shakmaty::uci::UciMove;
     use std::fmt::Write;
@@ -146,7 +149,7 @@ pub fn account_mainline(bytes: &[u8], fen: Option<&str>) -> Option<(Option<Strin
             }
         }
     }
-    Some((name, format!("{:x}", Sha256::digest(key.as_bytes()))))
+    Some((name, format!("{:x}", Sha256::digest(key.as_bytes())), key))
 }
 
 lazy_static! {
