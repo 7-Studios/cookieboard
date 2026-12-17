@@ -19,6 +19,7 @@ import {
   type AccountSource,
   type Game,
 } from "@/utils/accounts/stats";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import useSWR from "swr";
 import { useAtomValue } from "jotai";
 import { reportAccuracies } from "@/utils/accounts/accuracy";
@@ -54,7 +55,11 @@ export default function AccountStats({
   const [custom, setCustom] = useState<number | string>(100);
   const limit = quantity === "all" ? null : Number(quantity === "custom" ? custom : quantity);
   const [side, setSide] = useState("all");
-  const [tab, setTab] = useState("overview");
+  // The view lives in the URL so the back button returns to it.
+  const navigate = useNavigate();
+  const tab = useSearch({ from: "/accounts" }).view ?? "overview";
+  const setTab = (view: string) =>
+    void navigate({ to: "/accounts", search: (prev) => ({ ...prev, view }) });
   const [pool, setPool] = useState("");
   const all = useMemo(() => accountGames(sources), [sources]);
   const file = sources.some((s) => s.file === account) ? account : "all";

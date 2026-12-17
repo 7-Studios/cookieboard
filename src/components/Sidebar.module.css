@@ -154,3 +154,14 @@
     animation: none;
   }
 }
+
+.back {
+  margin-bottom: var(--cb-space-2);
+}
+
+.back:disabled {
+  opacity: 0.4;
+  cursor: default;
+  background-color: transparent;
+  color: var(--cb-text-secondary);
+}
