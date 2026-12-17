@@ -23,6 +23,7 @@ import useSWR from "swr";
 import { useAtomValue } from "jotai";
 import { reportAccuracies } from "@/utils/accounts/accuracy";
 import { detectTilt, flagged } from "@/utils/accounts/tilt";
+import { tiltContext } from "@/utils/accounts/weaknesses";
 import { StatsTilt, tiltOverridesAtom } from "./PersonalCardPanels/StatsTilt";
 import { Heading } from "./PersonalCardPanels/StatsHeading";
 import { StatsAccuracy } from "./PersonalCardPanels/StatsAccuracy";
@@ -104,6 +105,19 @@ export default function AccountStats({
     [rows, exclude, overrides],
   );
   const flaggedCount = rows.filter((r) => flagged(r, overrides)).length;
+  const context = useMemo(
+    () =>
+      tiltContext(all, new Set(assessed.filter((r) => flagged(r, overrides)).map((r) => r.game))),
+    [all, assessed, overrides],
+  );
+  // The same number of games just before the selected window, for trends.
+  const previous = useMemo(() => {
+    if (limit === null || !limit) return null;
+    const wider = recentGames(periodGames, side, limit * 2);
+    const before = wider.slice(0, Math.max(0, wider.length - windowGames.size));
+    if (before.length < Math.min(limit, 20)) return null;
+    return before.filter((g) => !exclude || context.get(g) !== "flagged");
+  }, [periodGames, side, limit, windowGames, exclude, context]);
   const pools = useMemo(() => groups(games, (g) => JSON.stringify([g.file, g.speed])), [games]);
   const selected = pools.find((p) => p.name === pool) ?? pools[0];
   const speedLabel = (s: string) =>
@@ -350,7 +364,12 @@ export default function AccountStats({
           )}
           {tab === "weak" &&
             (scores ? (
-              <StatsWeaknesses games={games} scores={scores} />
+              <StatsWeaknesses
+                games={games}
+                previous={previous}
+                scores={scores}
+                context={context}
+              />
             ) : (
               !error && <small>{t("Common.Loading")}</small>
             ))}

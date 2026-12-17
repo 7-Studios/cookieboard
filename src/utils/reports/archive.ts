@@ -1,12 +1,14 @@
+import { mutate } from "swr";
 import { commands, type ReportScore } from "@/bindings";
 import { positionFromFen } from "@/utils/chessops";
 import { averageCentipawnLoss } from "@/utils/classification/acpl";
 import { averageLoss, estimateGameRating } from "@/utils/classification/gameRating";
-import { phaseAccuracy } from "@/utils/classification/phases";
+import { phaseAccuracy, phaseOfPly } from "@/utils/classification/phases";
 import { getGamePhases } from "@/utils/phase";
 import { type GameReport, reportDirectory } from "./format";
 import { automaticId, readReport } from "./files";
 import { missedTactic, tacticAfter } from "./tactics";
+import { errorTheme } from "./themes";
 
 export function checked<T>(result: { status: "ok"; data: T } | { status: "error"; error: string }) {
     if (result.status === "error") throw new Error(result.error);
@@ -52,6 +54,31 @@ export function summarize(report: GameReport) {
             // Combined with the actual result of each game, these flag conversion and recovery opportunities.
             hadWinningPosition: moves.some((m) => (m.winBefore ?? 0) >= 90),
             hadLosingPosition: moves.some((m) => (m.winBefore ?? 100) <= 10),
+            // Every serious error, with enough to show it again and to train on it.
+            mistakes: moves
+                .filter(
+                    (m) =>
+                        m.classification === "mistake" ||
+                        m.classification === "blunder" ||
+                        m.classification === "miss",
+                )
+                .map((m) => ({
+                    ply: m.ply,
+                    fen: m.fenBefore,
+                    uci: m.uci,
+                    san: m.san,
+                    best: m.bestUci,
+                    bestSan: m.bestSan,
+                    kind: m.classification!,
+                    theme: errorTheme(
+                        m,
+                        report.analysis[m.ply - 1]?.best[0],
+                        report.analysis[m.ply]?.best[0],
+                    ),
+                    phase: phaseOfPly(m.ply, middlegamePly, endgamePly),
+                    winBefore: m.winBefore,
+                    winAfter: m.winAfter,
+                })),
         };
     };
     return {
@@ -106,21 +133,42 @@ async function backfill() {
     const known = new Map(
         checked(rows).map(({ score, patterns }) => [
             score.hash,
-            { ...score, complete: patterns?.white.errors != null },
+            {
+                ...score,
+                complete: patterns?.white.errors != null,
+                detailed: patterns?.white.mistakes != null,
+            },
         ]),
     );
-    for (const { hash, name } of checked(files)) {
-        const current = known.get(hash);
-        const id = name.replace(/\.json(\.gz)?$/, "");
-        if (current?.id === id ? current.complete : current && id === automaticId) continue;
+    const index = async (hash: string, name: string, id: string) => {
         try {
             const report = await readReport(reportDirectory(hash) + "/" + name);
-            if (report.gameHash !== hash || report.id !== id) continue;
+            if (report.gameHash !== hash || report.id !== id) return;
             await indexReport(report);
         } catch (error) {
             console.warn("Could not index report", name, error);
         }
+    };
+    // Summaries from before the error list are complete enough for the stats:
+    // they are upgraded in the background, without delaying the first load.
+    const later: [string, string, string][] = [];
+    for (const { hash, name } of checked(files)) {
+        const current = known.get(hash);
+        const id = name.replace(/\.json(\.gz)?$/, "");
+        if (current?.id === id ? current.complete : current && id === automaticId) {
+            if (current?.id === id && !current.detailed) later.push([hash, name, id]);
+            continue;
+        }
+        await index(hash, name, id);
     }
+    if (later.length)
+        void (async () => {
+            for (const [i, item] of later.entries()) {
+                await index(...item);
+                if ((i + 1) % 25 === 0 || i === later.length - 1)
+                    void mutate((key) => Array.isArray(key) && key[0] === "accountAccuracy");
+            }
+        })();
 }
 export async function reportIndex() {
     importing ??= backfill().catch((e) => {

@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
 import type { Game } from "@/utils/accounts/stats";
 import type { Accuracy } from "@/utils/accounts/accuracy";
-import { lowClock, weaknesses } from "@/utils/accounts/weaknesses";
+import type { ErrorMove } from "@/bindings";
+import { bySpeed, lowClock, tiltContext, trend, weaknesses } from "@/utils/accounts/weaknesses";
 
 const game = (i: number, over: Partial<Game> = {}): Game => ({
     file: "a",
@@ -30,6 +31,7 @@ type Side = {
     winning?: boolean;
     errors?: number[];
     phases?: [number, number, number | null];
+    mistakes?: ErrorMove[] | null;
 };
 function score(s: Side): Accuracy {
     const pattern = {
@@ -47,6 +49,7 @@ function score(s: Side): Accuracy {
         missedTactics: s.missedTactics ?? 0,
         hadWinningPosition: s.winning ?? false,
         hadLosingPosition: false,
+        mistakes: s.mistakes === undefined ? null : s.mistakes,
     };
     const [opening, middlegame, endgame] = s.phases ?? [84, 82, 81];
     const both = (v: number | null) => ({ white: v, black: v });
@@ -142,4 +145,86 @@ test("flags a weaker color and opening families from results", () => {
         color: "black",
         games: 20,
     });
+});
+
+const error = (ply: number, kind: string, theme = "other", loss = 30): ErrorMove => ({
+    ply,
+    fen: "8/8/8/8/8/8/8/8 w - - 0 1",
+    uci: "a1a2",
+    san: "Ra2",
+    best: "a1a8",
+    bestSan: "Ra8",
+    kind,
+    theme,
+    phase: "middlegame",
+    winBefore: 60,
+    winAfter: 60 - loss,
+});
+
+test("errors after a blunder in the same game count as tilt and stay out of themes", () => {
+    const games = Array.from({ length: 12 }, (_, i) => game(i));
+    const r = weaknesses(
+        games,
+        scoresFor(games, () => ({
+            mistakes: [
+                error(20, "blunder", "hanging", 50),
+                error(24, "mistake", "hanging"),
+                error(26, "blunder", "hanging"),
+                error(60, "mistake", "missedFork"),
+            ],
+        })),
+    );
+    const tilt = r.findings.find((f) => f.kind === "tilt");
+    expect(tilt).toMatchObject({ count: 24, afterBlunder: 24, context: 0 });
+    const hanging = r.findings.find((f) => f.kind === "theme" && f.theme === "hanging");
+    expect(hanging).toMatchObject({ count: 12 });
+    // Only the first blunder of each game counts as a calm blunder.
+    expect(r.profile.blundersPerGame).toBe(1);
+    expect(hanging!.examples).toHaveLength(3);
+    expect(new Set(hanging!.examples.map((e) => e.game)).size).toBe(3);
+    expect(hanging!.pool.length).toBe(12);
+});
+
+test("games right after two quick losses or flagged by the tilt detector are a tilt context", () => {
+    const g = (i: number, result: Game["result"], at: number) =>
+        game(i, { result, at, elapsed: 300 });
+    const lost1 = g(1, "Lost", 0),
+        lost2 = g(2, "Lost", 400_000),
+        quick = g(3, "Won", 400_000 + 300_000 + 60_000),
+        later = g(4, "Won", 5_000_000),
+        flagged = g(5, "Lost", 9_000_000);
+    const context = tiltContext([lost1, lost2, quick, later, flagged], new Set([flagged]));
+    expect(context.get(quick)).toBe("streak");
+    expect(context.get(later)).toBeUndefined();
+    expect(context.get(lost2)).toBeUndefined();
+    expect(context.get(flagged)).toBe("flagged");
+});
+
+test("splits by time control and compares with the previous window", () => {
+    const games = Array.from({ length: 20 }, (_, i) =>
+        game(i, { speed: i % 2 ? "blitz" : "rapid" }),
+    );
+    const speeds = bySpeed(
+        games,
+        scoresFor(games, (i) => ({ blunder: i % 2 })),
+        new Map(),
+    );
+    expect(speeds.map((s) => [s.speed, s.profile.blundersPerGame])).toEqual(
+        expect.arrayContaining([
+            ["blitz", 1],
+            ["rapid", 0],
+        ]),
+    );
+    const now = weaknesses(
+        games,
+        scoresFor(games, () => ({ blunder: 0 })),
+    ).profile;
+    const before = weaknesses(
+        games,
+        scoresFor(games, () => ({ blunder: 2 })),
+    ).profile;
+    expect(trend(now, before, "blundersPerGame")).toEqual({ before: 2, direction: 1 });
+    expect(trend(before, now, "blundersPerGame")?.direction).toBe(-1);
+    expect(trend(now, now, "accuracy")?.direction).toBe(0);
+    expect(trend(now, null, "accuracy")).toBeNull();
 });
