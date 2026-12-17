@@ -311,6 +311,16 @@
   white-space: nowrap;
 }
 
+.lineMove[data-hoverable] {
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.lineMove[data-hoverable]:hover,
+.lineMove[data-hovered] {
+  background-color: color-mix(in srgb, var(--cb-text) 8%, transparent);
+}
+
 .lineMove[data-dimmed] {
   color: var(--cb-text-muted);
 }
@@ -318,4 +328,9 @@
 .lineMove[data-highlight] {
   color: var(--line-color);
   background-color: color-mix(in srgb, var(--line-color) 16%, transparent);
+}
+
+.lineMove[data-highlight][data-hoverable]:hover,
+.lineMove[data-highlight][data-hovered] {
+  background-color: color-mix(in srgb, var(--line-color) 26%, transparent);
 }

@@ -1,7 +1,8 @@
 import { MantineProvider } from "@mantine/core";
 import { createInstance } from "i18next";
 import { getDefaultStore } from "jotai";
-import { tacticPreviewAtom } from "@/state/tacticPreview";
+import { linePreviewAtom, tacticPreviewAtom } from "@/state/tacticPreview";
+import { act } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { I18nextProvider } from "react-i18next";
@@ -199,12 +200,30 @@ describe("report explanations", () => {
         window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
       });
       expect(getDefaultStore().get(tacticPreviewAtom)).toBeNull();
+      // A line card is one hover block: gaps between moves keep the preview.
+      document.body.append(container);
+      const move = container.querySelector<HTMLElement>("[data-hoverable]")!;
+      const pointer = (type: string, target: Element, relatedTarget: Element) =>
+        act(() => {
+          target.dispatchEvent(new MouseEvent(type, { bubbles: true, relatedTarget }));
+        });
+      pointer("mouseover", move, document.body);
+      expect(store.getState().report.active?.classified[0]).toBeDefined();
+      const shown = getDefaultStore().get(linePreviewAtom);
+      expect(shown?.move).toBe(store.getState().report.active?.classified[0]);
+      pointer("mouseout", move, move.parentElement!);
+      expect(getDefaultStore().get(linePreviewAtom)).toBe(shown);
+      expect(move.hasAttribute("data-hovered")).toBe(true);
+      pointer("mouseout", move, document.body);
+      expect(getDefaultStore().get(linePreviewAtom)).toBeNull();
+      expect(move.hasAttribute("data-hovered")).toBe(false);
       flushSync(() => toggle.click());
       flushSync(() => store.getState().goToStart());
       expect(getDefaultStore().get(tacticPreviewAtom)).toBeNull();
       expect(store.getState().root).toBe(original);
     } finally {
       root.unmount();
+      container.remove();
       vi.unstubAllGlobals();
     }
   });
