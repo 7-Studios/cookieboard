@@ -47,7 +47,7 @@ If you find this software useful, please consider supporting the original projec
 
 ## Download
 
-Installers for Windows and macOS are published on the
+Installers for Windows x64 and macOS on Apple Silicon are published on the
 [Releases](https://github.com/7-Studios/cookieboard/releases) page. Once installed, the app
 updates itself when a new release is available.
 

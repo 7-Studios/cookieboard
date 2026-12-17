@@ -9,18 +9,16 @@ on:
         description: "Commit to build (default: the branch the workflow runs on)"
         required: false
       platforms:
-        description: "Platforms to build"
+        description: "Build Windows x64, macOS Apple Silicon, or both"
         required: true
-        default: "windows"
+        default: "all"
         type: choice
         options:
+          - all
           - windows
           - macos
-          - linux
-          - desktop
-          - all
       publish:
-        description: "Publish the release once every Windows and macOS build, signature and latest.json entry is uploaded (default: keep it as a draft)"
+        description: "Publish the release once every Windows x64 and macOS Apple Silicon build, signature and latest.json entry is uploaded (default: keep it as a draft)"
         required: false
         default: false
         type: boolean
@@ -37,12 +35,9 @@ jobs:
         run: |
           all='[
             {"os":"windows","platform":"windows-latest","args":"--bundles nsis","aix_target":"windows_amd64"},
-            {"os":"macos","platform":"macos-latest","args":"--target aarch64-apple-darwin --bundles app,dmg","aix_target":"osx_arm64"},
-            {"os":"macos","platform":"macos-latest","args":"--target x86_64-apple-darwin --bundles app,dmg","aix_target":"osx_amd64"},
-            {"os":"linux","platform":"ubuntu-24.04","args":"","aix_target":"linux_amd64"}
+            {"os":"macos","platform":"macos-latest","args":"--target aarch64-apple-darwin --bundles app,dmg","aix_target":"osx_arm64"}
           ]'
           if [ "$PLATFORMS" = "all" ]; then pick="$all"
-          elif [ "$PLATFORMS" = "desktop" ]; then pick=$(echo "$all" | jq -c '[.[] | select(.os != "linux")]')
           else pick=$(echo "$all" | jq -c --arg os "$PLATFORMS" '[.[] | select(.os == $os)]'); fi
           echo "include=$(echo "$pick" | jq -c .)" >> "$GITHUB_OUTPUT"
 
@@ -61,21 +56,11 @@ jobs:
         with:
           ref: ${{ inputs.ref || github.sha }}
 
-      - name: Install dependencies (ubuntu only)
-        if: matrix.platform == 'ubuntu-24.04'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            libwebkit2gtk-4.1-dev \
-            libayatana-appindicator3-dev \
-            librsvg2-dev \
-            patchelf
-
       - name: Rust setup
         uses: dtolnay/rust-toolchain@stable
         with:
           # Only install macos targets on macos runners
-          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin' || '' }}
 
       - name: Rust cache
         uses: swatinem/rust-cache@v2
@@ -110,7 +95,7 @@ jobs:
           releaseBody: |
             CookieBoard is a desktop chess application based on [En Croissant](https://github.com/franciscoBSalgueiro/en-croissant) by Francisco Salgueiro and contributors, distributed under the GPL-3.0 license.
 
-            Download the installer for your platform from the assets below: the `.exe` for Windows, the `.dmg` for macOS. Existing installations update themselves from within the app.
+            Download the installer for your platform from the assets below: the `.exe` for Windows x64 and the `.dmg` for macOS on Apple Silicon. Existing installations update themselves from within the app.
 
             The macOS build is not notarized. See the [README](https://github.com/7-Studios/cookieboard#download) for how to open it the first time.
           releaseDraft: true
@@ -137,7 +122,6 @@ jobs:
           for name in \
             "CookieBoard_${version}_x64-setup.exe" "CookieBoard_${version}_x64-setup.exe.sig" \
             "CookieBoard_${version}_aarch64.dmg" "CookieBoard_aarch64.app.tar.gz" "CookieBoard_aarch64.app.tar.gz.sig" \
-            "CookieBoard_${version}_x64.dmg" "CookieBoard_x64.app.tar.gz" "CookieBoard_x64.app.tar.gz.sig" \
             "latest.json"; do
             if ! grep -qxF "$name" <<< "$assets"; then echo "::error::Missing release asset $name"; missing=1; fi
           done
@@ -146,7 +130,9 @@ jobs:
           gh release download "$TAG" --pattern latest.json --dir "$RUNNER_TEMP"
           jq -e --arg v "$version" '(.version | ltrimstr("v")) == $v' "$RUNNER_TEMP/latest.json" > /dev/null \
             || { echo "::error::latest.json is not for version $version"; exit 1; }
-          for platform in windows-x86_64 darwin-aarch64 darwin-x86_64; do
+          jq -e '.platforms | keys | all(test("^(windows-x86_64|darwin-aarch64)(-|$)"))' "$RUNNER_TEMP/latest.json" > /dev/null \
+            || { echo "::error::Unexpected updater platform"; exit 1; }
+          for platform in windows-x86_64 darwin-aarch64; do
             jq -e --arg p "$platform" --arg v "$version" '
               .platforms[$p] as $e
               | $e != null and ($e.signature | length) > 0 and ($e.url | test("/download/v?" + $v + "/"))
