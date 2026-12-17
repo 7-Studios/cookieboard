@@ -1,5 +1,27 @@
-import { ActionIcon, Button, Group, Paper, Stack, Text } from "@mantine/core";
-import { IconArrowBackUp, IconBulb, IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
+import {
+  ActionIcon,
+  Button,
+  Collapse,
+  Group,
+  Paper,
+  Stack,
+  Text,
+  UnstyledButton,
+} from "@mantine/core";
+import { useLocalStorage } from "@mantine/hooks";
+import {
+  IconArrowBackUp,
+  IconArrowRight,
+  IconArrowsSplit2,
+  IconBulb,
+  IconChevronDown,
+  IconChevronLeft,
+  IconChevronRight,
+  IconChevronUp,
+  IconInfoCircle,
+  IconStarFilled,
+} from "@tabler/icons-react";
+import type { CSSProperties, ReactNode } from "react";
 import { useAtom } from "jotai";
 import { useContext, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -17,6 +39,113 @@ import type { GameReport } from "@/utils/reports/format";
 import { formatScore } from "@/utils/score";
 import classes from "./report.module.css";
 
+const BEST_COLOR = CLASSIFICATION_COLORS.best;
+
+const tint = (color: string, amount: number) =>
+  `color-mix(in srgb, ${color} ${amount}%, transparent)`;
+
+/** Colors every whole-word occurrence of `san` in an explanation. */
+function highlightMove(text: string, san: string | null | undefined, color: string): ReactNode {
+  if (!san) return text;
+  const parts: ReactNode[] = [];
+  let from = 0;
+  let at = text.indexOf(san);
+  while (at >= 0) {
+    const before = text[at - 1];
+    const after = text[at + san.length];
+    if ((!before || !/\w/.test(before)) && (!after || !/\w/.test(after))) {
+      parts.push(text.slice(from, at));
+      parts.push(
+        <Text key={at} span inherit fw={700} c={color}>
+          {san}
+        </Text>,
+      );
+      from = at + san.length;
+    }
+    at = text.indexOf(san, at + san.length);
+  }
+  parts.push(text.slice(from));
+  return parts;
+}
+
+type LineCell = { san: string; index: number } | null;
+
+/** Groups a line into numbered rows of a White move and a Black move. */
+function lineRows(sans: string[], number: number, whiteFirst: boolean) {
+  const cells: LineCell[] = whiteFirst ? [] : [null];
+  sans.forEach((san, index) => cells.push({ san, index }));
+  const rows: { number: number; white: LineCell; black: LineCell }[] = [];
+  for (let i = 0; i < cells.length; i += 2) {
+    rows.push({ number: number + i / 2, white: cells[i], black: cells[i + 1] ?? null });
+  }
+  return rows;
+}
+
+function LineCard({
+  icon,
+  label,
+  score,
+  color,
+  sans,
+  number,
+  whiteFirst,
+  highlight,
+  dimmed = -1,
+  accent = false,
+}: {
+  icon: ReactNode;
+  label: string;
+  score: string;
+  color: string;
+  sans: string[];
+  number: number;
+  whiteFirst: boolean;
+  highlight: number;
+  dimmed?: number;
+  accent?: boolean;
+}) {
+  const cell = (value: LineCell) =>
+    value ? (
+      <span
+        className={classes.lineMove}
+        data-highlight={value.index === highlight || undefined}
+        data-dimmed={value.index === dimmed || undefined}
+      >
+        {value.san}
+      </span>
+    ) : (
+      <span className={classes.lineMove} data-dimmed>
+        …
+      </span>
+    );
+  return (
+    <div
+      className={classes.lineCard}
+      data-accent={accent || undefined}
+      style={{ "--line-color": color } as CSSProperties}
+    >
+      <Group justify="space-between" wrap="nowrap" gap="xs" mb={8}>
+        <Group gap={8} wrap="nowrap" miw={0}>
+          {icon}
+          <Text size="sm" fw={600} c="var(--cb-text-secondary)" truncate>
+            {label}
+          </Text>
+        </Group>
+        <span className={classes.scorePill}>{score}</span>
+      </Group>
+      <div className={classes.lineGrid}>
+        {lineRows(sans, number, whiteFirst).map((row) => (
+          <div key={row.number} className={classes.lineRow}>
+            <span className={classes.lineNumber}>{row.number}.</span>
+            {cell(row.white)}
+            {row.black ? cell(row.black) : <span />}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function MoveCoach({ report }: { report: GameReport }) {
   const { t } = useTranslation();
   const store = useContext(TreeStateContext)!;
@@ -28,6 +157,10 @@ export function MoveCoach({ report }: { report: GameReport }) {
   const move = report.classified[ply - 1];
   const onLine = position.every((index) => index === 0) && move?.fenAfter === fen;
   const [preview, setPreview] = useAtom(tacticPreviewAtom);
+  const [linesOpen, setLinesOpen] = useLocalStorage({
+    key: "coach-lines-open",
+    defaultValue: true,
+  });
   const tactic = useMemo(() => (onLine && move ? missedTactic(move) : null), [move, onLine]);
   const showing = !!tactic && preview?.move === move;
   useEffect(() => {
@@ -72,37 +205,56 @@ export function MoveCoach({ report }: { report: GameReport }) {
   const [first, second] = report.analysis[ply - 1]?.best ?? [];
   const response = report.analysis[ply]?.best[0];
   const playedBest = move.bestSan === move.san;
-  const lines = [
-    { label: t("Coach.TopLine"), line: first },
-    playedBest
-      ? { label: t("Coach.Alternative"), line: second }
-      : { label: t("Coach.Reply"), line: response },
-  ];
+  const number = Number(move.fenBefore.split(" ")[5]) || Math.ceil(move.halfMoves / 2);
+  const whiteFirst = move.color === "white";
+  const tone = CLASSIFICATION_COLORS[category];
+  const other = playedBest
+    ? second?.sanMoves.length
+      ? { line: second, sans: second.sanMoves.slice(0, 6), highlight: 0, dimmed: -1 }
+      : null
+    : response
+      ? {
+          line: response,
+          sans: [move.san, ...response.sanMoves.slice(0, 6)],
+          highlight: 1,
+          dimmed: 0,
+        }
+      : null;
+  const hasWin = !showing && move.winBefore !== null && move.winAfter !== null;
+  const hasLines = !!first?.sanMoves.length || !!other;
   return (
-    <Paper withBorder p="sm" className={classes.coach} style={{ borderInlineStartColor: color }}>
-      <Stack gap={6}>
+    <Paper
+      withBorder
+      p="md"
+      radius="lg"
+      className={classes.coach}
+      style={{ borderInlineStartColor: color }}
+    >
+      <Stack gap="sm">
         <Group justify="space-between" wrap="nowrap" gap="xs">
-          <Group gap={6} aria-live="polite">
-            {!showing && <ClassificationIcon classification={category} size={20} title={false} />}
-            <Text fw={700} size="sm">
+          <Group gap={8} aria-live="polite" wrap="nowrap" miw={0}>
+            {!showing && <ClassificationIcon classification={category} size={24} title={false} />}
+            <Text fw={700} size="lg" style={{ whiteSpace: "nowrap" }}>
               {moveLabel(move, showing ? (move.bestSan ?? move.san) : move.san)}
             </Text>
-            <Text size="sm" fw={700} c={color}>
+            <span className={classes.badge} style={{ color, backgroundColor: tint(color, 16) }}>
               {showing ? t("Coach.TopLine") : t(`Classification.${category}`)}
-            </Text>
+            </span>
           </Group>
-          <Group gap={2} wrap="nowrap">
+          <Group gap={6} wrap="nowrap">
             <ActionIcon
-              variant="subtle"
-              color="gray"
+              variant="default"
+              size="lg"
+              radius="md"
               aria-label={t("Coach.Previous")}
               onClick={() => jump(ply - 1)}
             >
               <IconChevronLeft size={17} />
             </ActionIcon>
             <ActionIcon
-              variant="subtle"
-              color="gray"
+              variant="default"
+              size="lg"
+              radius="md"
               disabled={ply >= report.classified.length}
               aria-label={t("Coach.Next")}
               onClick={() => jump(ply + 1)}
@@ -111,10 +263,14 @@ export function MoveCoach({ report }: { report: GameReport }) {
             </ActionIcon>
           </Group>
         </Group>
-        <Text size="sm" lh={1.45}>
-          {showing && move.bestSan
-            ? describeTactic(tactic, move.bestSan, t)
-            : explainMove(report, move, t, opening, tactic)}
+        <Text size="md" lh={1.45}>
+          {highlightMove(
+            showing && move.bestSan
+              ? describeTactic(tactic, move.bestSan, t)
+              : explainMove(report, move, t, opening, tactic),
+            playedBest ? null : move.bestSan,
+            BEST_COLOR,
+          )}
         </Text>
         {tactic && (
           <Button
@@ -130,38 +286,134 @@ export function MoveCoach({ report }: { report: GameReport }) {
             {showing ? t("Coach.Return") : t("Coach.Explain")}
           </Button>
         )}
-        <details className={classes.coachDetails}>
-          <summary>{t("Coach.Details")}</summary>
-          {!showing && move.winBefore !== null && move.winAfter !== null && (
-            <Group justify="space-between" gap={4} mt="xs">
-              <Text size="xs" c="dimmed">
-                {move.color === "white" ? t("Coach.WhiteWin") : t("Coach.BlackWin")}
-              </Text>
-              <Text size="xs" fw={600}>
-                {move.winBefore.toFixed(1)}% → {move.winAfter.toFixed(1)}%
-              </Text>
-            </Group>
-          )}
-          {lines.map(({ label, line }) =>
-            line?.sanMoves.length ? (
-              <div key={label} className={classes.coachLine}>
-                <Text size="xs" c="dimmed">
-                  {label}
-                </Text>
-                <Text size="xs" fw={700}>
-                  {formatScore(line.score.value)}
-                </Text>
-                <Text size="sm" fw={500} style={{ gridColumn: "1 / -1" }}>
-                  {line.sanMoves.slice(0, 6).join("  ")}
-                </Text>
+        {hasWin && (
+          <WinningChances before={move.winBefore!} after={move.winAfter!} white={whiteFirst} />
+        )}
+        {hasLines && (
+          <div className={classes.linesSection}>
+            <UnstyledButton
+              className={classes.linesToggle}
+              aria-expanded={linesOpen}
+              onClick={() => setLinesOpen((open) => !open)}
+            >
+              <Group gap={10} wrap="nowrap">
+                <IconArrowsSplit2 size={20} color={CLASSIFICATION_COLORS.book} />
+                <Text fw={600}>{t("Coach.Details")}</Text>
+              </Group>
+              {linesOpen ? <IconChevronUp size={18} /> : <IconChevronDown size={18} />}
+            </UnstyledButton>
+            <Collapse expanded={linesOpen}>
+              <div className={classes.lineCards}>
+                {first?.sanMoves.length ? (
+                  <LineCard
+                    accent
+                    icon={<IconStarFilled size={18} color={BEST_COLOR} />}
+                    label={t("Coach.TopLine")}
+                    score={formatScore(first.score.value)}
+                    color={BEST_COLOR}
+                    sans={first.sanMoves.slice(0, 6)}
+                    number={number}
+                    whiteFirst={whiteFirst}
+                    highlight={0}
+                  />
+                ) : null}
+                {other && (
+                  <LineCard
+                    icon={
+                      playedBest ? (
+                        <IconArrowsSplit2 size={18} color="var(--cb-text-secondary)" />
+                      ) : (
+                        <IconArrowBackUp size={18} color={tone} />
+                      )
+                    }
+                    label={
+                      playedBest
+                        ? t("Coach.Alternative")
+                        : t("Coach.ReplyAfter", { move: move.san })
+                    }
+                    score={formatScore(other.line.score.value)}
+                    color={playedBest ? "var(--cb-text-secondary)" : tone}
+                    sans={other.sans}
+                    number={number}
+                    whiteFirst={whiteFirst}
+                    highlight={other.highlight}
+                    dimmed={other.dimmed}
+                  />
+                )}
               </div>
-            ) : null,
-          )}
-          <Text size="xs" c="dimmed" mt={6}>
+            </Collapse>
+          </div>
+        )}
+        <Group gap={6} wrap="nowrap">
+          <IconInfoCircle size={16} color="var(--cb-text-muted)" style={{ flexShrink: 0 }} />
+          <Text size="sm" c="dimmed">
             {t("Coach.Perspective")}
           </Text>
-        </details>
+        </Group>
       </Stack>
     </Paper>
+  );
+}
+
+function WinningChances({
+  before,
+  after,
+  white,
+}: {
+  before: number;
+  after: number;
+  white: boolean;
+}) {
+  const { t } = useTranslation();
+  const delta = after - before;
+  const rounded = Math.round(delta * 10) / 10;
+  const change =
+    rounded < 0
+      ? CLASSIFICATION_COLORS.miss
+      : rounded > 0
+        ? BEST_COLOR
+        : "var(--cb-text-secondary)";
+  const low = Math.max(0, Math.min(before, after));
+  const high = Math.min(100, Math.max(before, after));
+  const sign = rounded < 0 ? "−" : rounded > 0 ? "+" : "±";
+  return (
+    <div className={classes.winBox}>
+      <Group justify="space-between" wrap="wrap" gap="xs">
+        <Text size="sm" c="var(--cb-text-secondary)">
+          {white ? t("Coach.WhiteWin") : t("Coach.BlackWin")}
+        </Text>
+        <Group gap={10} wrap="nowrap">
+          <Text fw={700} style={{ whiteSpace: "nowrap" }}>
+            {before.toFixed(1)}%
+          </Text>
+          <IconArrowRight size={16} />
+          <Text fw={700} style={{ whiteSpace: "nowrap" }}>
+            {after.toFixed(1)}%
+          </Text>
+          <span
+            className={classes.scorePill}
+            style={{ color: change, backgroundColor: tint(change, 16) }}
+          >
+            {sign}
+            {Math.abs(rounded).toFixed(1)} pp
+          </span>
+        </Group>
+      </Group>
+      <div
+        className={classes.winBar}
+        role="img"
+        aria-label={`${before.toFixed(1)}% → ${after.toFixed(1)}%`}
+      >
+        <div className={classes.winFill} style={{ width: `${low}%` }} />
+        <div
+          className={classes.winFill}
+          style={{ left: `${low}%`, width: `${high - low}%`, backgroundColor: change }}
+        />
+        <div
+          className={classes.winMarker}
+          style={{ left: `${Math.min(99.6, Math.max(0, after))}%` }}
+        />
+      </div>
+    </div>
   );
 }
