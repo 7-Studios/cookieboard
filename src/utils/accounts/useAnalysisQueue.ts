@@ -167,21 +167,19 @@ export function useAnalysisQueue() {
             ]);
             if (stopped) return;
             const files = checked(inventory);
-            const {
-                coverage,
-                queue: pending,
-                owners,
-                protectedHashes,
-                prune,
-            } = analysisPlan(sources, index, files, settings.keep);
+            const { coverage, queue, owners, protectedHashes, prune } = analysisPlan(
+                sources,
+                index,
+                files,
+                settings.keep,
+            );
             let bytes = files.reduce((n, f) => n + f.bytes, 0);
-            // Freeze the manual selection so future syncs do not add games when automation is off.
-            if (batch === "all") {
-                setBatch(pending.length ? pending.map((g) => g.hash) : null);
+            // A one-off run covers every pending game, including games synced while it runs,
+            // newest first. Lists saved by older versions are widened the same way.
+            if (Array.isArray(batch)) {
+                setBatch("all");
                 return;
             }
-            const selected = batch && !settings.enabled ? new Set(batch) : null;
-            const queue = selected ? pending.filter((g) => selected.has(g.hash)) : pending;
             publish({ coverage: { ...coverage }, bytes, pending: queue.length });
             if (!active) {
                 publish({ status: !queue.length ? "done" : paused ? "paused" : "idle" });

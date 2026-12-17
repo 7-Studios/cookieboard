@@ -27,12 +27,11 @@ export function analysisPlan(
         files.filter((f) => /^automatic\.json(\.gz)?$/.test(f.name)).map((f) => f.hash),
     );
     const protectedHashes = new Set<string>();
-    const tasks = new Map<string, { game: AnalysisGame; priority: number; date: string }>();
+    const tasks = new Map<string, { game: AnalysisGame; date: string }>();
     const owners = new Map<string, string[]>();
     const coverage: Record<string, { done: number; total: number }> = {};
     for (const { key, games, favorites } of accounts) {
         coverage[key] = { done: 0, total: games.length };
-        const firstReviewed = games.findIndex((g) => index.has(g.hash));
         games.forEach((game, i) => {
             const hash = game.hash;
             const favorite = favorites.has(gameKey(game));
@@ -45,22 +44,17 @@ export function analysisPlan(
             else owners.set(hash, [key]);
             // Restore the full report when an archived game becomes a favorite or the window grows.
             if (score && (full.has(hash) || (!favorite && !recent))) return;
-            const priority = i < Math.max(1, firstReviewed) ? 0 : favorite ? 1 : 2;
             const date = (game.date ?? "") + (game.time ?? "");
             const previous = tasks.get(hash);
-            if (
-                !previous ||
-                priority < previous.priority ||
-                (priority === previous.priority && date > previous.date)
-            )
-                tasks.set(hash, { game, priority, date });
+            if (!previous || date > previous.date) tasks.set(hash, { game, date });
         });
     }
     const prune = [...automatic].filter(
         (hash) => owners.has(hash) && index.has(hash) && !protectedHashes.has(hash),
     );
+    // Always newest first, so a game that was just played is analyzed next.
     const queue = [...tasks.values()]
-        .sort((a, b) => a.priority - b.priority || b.date.localeCompare(a.date))
+        .sort((a, b) => b.date.localeCompare(a.date))
         .map((t) => t.game);
     return { coverage, owners, queue, prune, protectedHashes };
 }
