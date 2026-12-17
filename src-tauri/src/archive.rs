@@ -58,18 +58,40 @@ pub struct MovePattern {
     counts: ErrorCounts,
     errors: Option<Vec<u32>>,
     final_win: Option<f64>,
+    #[serde(rename = "missedTactics")]
+    missed_tactics: Option<u32>,
+    #[serde(rename = "hadWinningPosition")]
+    had_winning_position: Option<bool>,
+    #[serde(rename = "hadLosingPosition")]
+    had_losing_position: Option<bool>,
 }
 
 #[derive(serde::Serialize, serde::Deserialize, specta::Type)]
 pub struct ErrorCounts {
     blunder: u32,
     mistake: u32,
+    miss: Option<u32>,
+    inaccuracy: Option<u32>,
+}
+
+#[derive(serde::Serialize, serde::Deserialize, specta::Type)]
+pub struct SideAccuracy {
+    white: Option<f64>,
+    black: Option<f64>,
+}
+
+#[derive(serde::Serialize, serde::Deserialize, specta::Type)]
+pub struct PhaseAccuracies {
+    opening: SideAccuracy,
+    middlegame: SideAccuracy,
+    endgame: SideAccuracy,
 }
 
 #[derive(serde::Serialize, serde::Deserialize, specta::Type)]
 pub struct Patterns {
     white: MovePattern,
     black: MovePattern,
+    phases: Option<PhaseAccuracies>,
 }
 
 #[derive(serde::Serialize, specta::Type)]
