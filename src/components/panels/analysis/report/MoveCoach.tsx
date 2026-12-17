@@ -23,7 +23,7 @@ import {
 } from "@tabler/icons-react";
 import type { CSSProperties, ReactNode } from "react";
 import { useAtom, useSetAtom } from "jotai";
-import { useContext, useEffect, useMemo } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import useSWRImmutable from "swr/immutable";
 import { useStore } from "zustand";
@@ -109,14 +109,24 @@ function LineCard({
   /** Index of the hovered move, or null when the pointer leaves it. */
   onHover?: (index: number | null) => void;
 }) {
+  // The card works as one block: the preview stays on the last hovered move while the
+  // pointer crosses the gaps between moves, and only ends when it leaves the card.
+  const [hovered, setHovered] = useState<number | null>(null);
   const cell = (value: LineCell) =>
     value ? (
       <span
         className={classes.lineMove}
         data-highlight={value.index === highlight || undefined}
         data-dimmed={value.index === dimmed || undefined}
-        onMouseEnter={onHover && (() => onHover(value.index))}
-        onMouseLeave={onHover && (() => onHover(null))}
+        data-hoverable={onHover ? true : undefined}
+        data-hovered={value.index === hovered || undefined}
+        onMouseEnter={
+          onHover &&
+          (() => {
+            setHovered(value.index);
+            onHover(value.index);
+          })
+        }
       >
         {value.san}
       </span>
@@ -129,6 +139,13 @@ function LineCard({
     <div
       className={classes.lineCard}
       data-accent={accent || undefined}
+      onMouseLeave={
+        onHover &&
+        (() => {
+          setHovered(null);
+          onHover(null);
+        })
+      }
       style={{ "--line-color": color } as CSSProperties}
     >
       <Group justify="space-between" wrap="nowrap" gap="xs" mb={8}>
@@ -323,6 +340,7 @@ export function MoveCoach({ report }: { report: GameReport }) {
               <div className={classes.lineCards} role="group" aria-label={t("Coach.Details")}>
                 {first?.sanMoves.length ? (
                   <LineCard
+                    key={`best-${ply}`}
                     accent
                     icon={<IconStarFilled size={18} color={BEST_COLOR} />}
                     label={t("Coach.TopLine")}
@@ -337,6 +355,7 @@ export function MoveCoach({ report }: { report: GameReport }) {
                 ) : null}
                 {other && (
                   <LineCard
+                    key={`other-${ply}`}
                     icon={
                       playedBest ? (
                         <IconArrowsSplit2 size={18} color="var(--cb-text-secondary)" />
