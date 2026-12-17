@@ -1132,8 +1132,11 @@
     "Train.Variation.sicilian.najdorf": "Najdorf",
     "Train.Variation.sicilian.najdorf.Desc": "O flexível a6 tira b5 das peças brancas.",
     "Train.YourMove": "Sua vez",
+    "WhatsNew.Again": "",
     "WhatsNew.Empty": "",
+    "WhatsNew.GotIt": "",
     "WhatsNew.Menu": "",
+    "WhatsNew.Sub": "",
     "WhatsNew.Title": ""
   }
 }

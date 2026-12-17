@@ -1,11 +1,31 @@
-import { Loader, Modal, ScrollArea, Text, Typography } from "@mantine/core";
+import { Button, CloseButton, Loader, Modal, ScrollArea, Text } from "@mantine/core";
+import {
+  IconInfoCircle,
+  IconPlus,
+  IconRefresh,
+  IconSparkles,
+  IconTool,
+  IconTrash,
+  type Icon,
+} from "@tabler/icons-react";
 import { getVersion } from "@tauri-apps/api/app";
 import { atom, useAtom, useSetAtom } from "jotai";
 import { useCallback, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { notesSections } from "@/utils/releaseNotes";
 import { fetchNotes, notesOnLaunch, SEEN_KEY } from "@/utils/whatsNew";
+import css from "./WhatsNew.module.css";
+
+/** Color and icon of each changelog group (Keep a Changelog names). */
+const TONES: Record<string, { color: string; icon: Icon }> = {
+  added: { color: "var(--cb-success)", icon: IconPlus },
+  changed: { color: "var(--cb-caramel)", icon: IconRefresh },
+  fixed: { color: "var(--cb-warning)", icon: IconTool },
+  removed: { color: "var(--cb-error)", icon: IconTrash },
+  other: { color: "var(--cb-text-secondary)", icon: IconInfoCircle },
+};
 
 /** Open state: null closed, notes null while loading or when there are none. */
 export const whatsNewAtom = atom<{
@@ -46,27 +66,82 @@ export function WhatsNew() {
     localStorage.setItem(SEEN_KEY, state.version);
     set(null);
   };
+  const sections = state.notes ? notesSections(state.notes) : [];
   return (
     <Modal
       opened
       centered
-      size="lg"
+      size={640}
+      radius="lg"
+      padding={0}
+      withCloseButton={false}
       onClose={close}
-      title={<b>{t("WhatsNew.Title", { version: state.version })}</b>}
+      aria-label={t("WhatsNew.Title", { version: state.version })}
     >
-      {state.loading ? (
-        <Loader size="sm" />
-      ) : state.notes ? (
-        <ScrollArea.Autosize mah="65vh">
-          <Typography>
-            <Markdown remarkPlugins={[remarkGfm]}>{state.notes}</Markdown>
-          </Typography>
-        </ScrollArea.Autosize>
-      ) : (
-        <Text size="sm" c="dimmed">
-          {t("WhatsNew.Empty")}
-        </Text>
-      )}
+      <header className={css.header}>
+        <div className={css.emblem}>
+          <IconSparkles size={26} />
+        </div>
+        <div className={css.heading}>
+          <span className={css.eyebrow}>{t("WhatsNew.Menu")}</span>
+          <h2>
+            CookieBoard <span className={css.version}>{state.version}</span>
+          </h2>
+          <p>{t("WhatsNew.Sub")}</p>
+        </div>
+        <CloseButton className={css.close} onClick={close} aria-label={t("Common.Close")} />
+      </header>
+      <ScrollArea.Autosize mah="58vh" type="auto">
+        <div className={css.body}>
+          {state.loading ? (
+            <Loader size="sm" mx="auto" />
+          ) : sections.length ? (
+            sections.map((section, i) => {
+              const tone = TONES[section.title.toLowerCase()] ?? TONES.other;
+              const Glyph = tone.icon;
+              return (
+                <section
+                  key={i}
+                  className={css.section}
+                  style={{ "--tone": tone.color } as React.CSSProperties}
+                >
+                  {section.title && (
+                    <div className={css.sectionTitle}>
+                      <span className={css.sectionIcon}>
+                        <Glyph size={16} />
+                      </span>
+                      <b>{section.title}</b>
+                      <span className={css.count}>{section.items.length}</span>
+                    </div>
+                  )}
+                  <ul className={css.items}>
+                    {section.items.map((item, j) => (
+                      <li key={j}>
+                        <Markdown
+                          remarkPlugins={[remarkGfm]}
+                          components={{ p: ({ children }) => <>{children}</> }}
+                        >
+                          {item}
+                        </Markdown>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              );
+            })
+          ) : (
+            <Text size="sm" c="dimmed">
+              {t("WhatsNew.Empty")}
+            </Text>
+          )}
+        </div>
+      </ScrollArea.Autosize>
+      <footer className={css.footer}>
+        <small>{t("WhatsNew.Again")}</small>
+        <Button radius="xl" size="md" onClick={close}>
+          {t("WhatsNew.GotIt")}
+        </Button>
+      </footer>
     </Modal>
   );
 }
