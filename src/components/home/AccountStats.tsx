@@ -5,6 +5,7 @@ import {
   SegmentedControl,
   Select,
   Stack,
+  Switch,
   TextInput,
   Tooltip,
 } from "@mantine/core";
@@ -18,6 +19,11 @@ import {
   type AccountSource,
   type Game,
 } from "@/utils/accounts/stats";
+import useSWR from "swr";
+import { useAtomValue } from "jotai";
+import { reportAccuracies } from "@/utils/accounts/accuracy";
+import { detectTilt, flagged } from "@/utils/accounts/tilt";
+import { StatsTilt, tiltOverridesAtom } from "./PersonalCardPanels/StatsTilt";
 import { Heading } from "./PersonalCardPanels/StatsHeading";
 import { StatsAccuracy } from "./PersonalCardPanels/StatsAccuracy";
 import { Activity } from "./PersonalCardPanels/StatsActivity";
@@ -75,7 +81,28 @@ export default function AccountStats({
       ),
     [available, control, period, cutoff, from, to],
   );
-  const games = useMemo(() => recentGames(periodGames, side, limit), [periodGames, side, limit]);
+  const [exclude, setExclude] = useState(false);
+  const overrides = useAtomValue(tiltOverridesAtom);
+  const { data: scores, error } = useSWR(
+    ["accountAccuracy", all.map((g) => g.report_hash)],
+    () => reportAccuracies(all),
+    { revalidateOnFocus: false },
+  );
+  // Freeze the selected window before excluding flags. Older games must not silently replace them.
+  const windowGames = useMemo(
+    () => new Set(recentGames(periodGames, side, limit)),
+    [periodGames, side, limit],
+  );
+  const assessed = useMemo(() => detectTilt(all, scores ?? new Map()), [all, scores]);
+  const rows = useMemo(
+    () => assessed.filter((r) => windowGames.has(r.game)),
+    [assessed, windowGames],
+  );
+  const games = useMemo(
+    () => rows.filter((r) => !exclude || !flagged(r, overrides)).map((r) => r.game),
+    [rows, exclude, overrides],
+  );
+  const flaggedCount = rows.filter((r) => flagged(r, overrides)).length;
   const pools = useMemo(() => groups(games, (g) => JSON.stringify([g.file, g.speed])), [games]);
   const selected = pools.find((p) => p.name === pool) ?? pools[0];
   const speedLabel = (s: string) =>
@@ -134,13 +161,14 @@ export default function AccountStats({
             size="sm"
             value={tab}
             onChange={setTab}
-            data={["overview", "ratings", "openings", "activity"].map((value, i) => ({
+            data={["overview", "ratings", "openings", "activity", "tilt"].map((value, i) => ({
               value,
               label: [
                 t("Home.Personal.Overview"),
                 t("Home.Personal.Ratings"),
                 t("Home.Personal.Openings"),
                 t("Home.Personal.Activity"),
+                t("Tilt.Tab"),
               ][i],
             }))}
           />
@@ -233,6 +261,20 @@ export default function AccountStats({
             ]}
           />
         </div>
+        {tab !== "tilt" && (
+          <Group justify="space-between" gap="xs">
+            <Switch
+              size="xs"
+              label={t("Tilt.Exclude")}
+              checked={exclude}
+              onChange={(e) => setExclude(e.currentTarget.checked)}
+            />
+            <button type="button" className={css.tiltLink} onClick={() => setTab("tilt")}>
+              {t("Tilt.Details", { n: flaggedCount })} →
+            </button>
+          </Group>
+        )}
+        {error && <small>{t("Home.Databases.ErrorLoading", { error: String(error) })}</small>}
         {tab === "ratings" && (
           <Group grow>
             <TextInput
@@ -252,7 +294,13 @@ export default function AccountStats({
           </Group>
         )}
       </header>
-      {!games.length ? (
+      {tab === "tilt" && rows.length ? (
+        !scores && !error ? (
+          <small>{t("Common.Loading")}</small>
+        ) : (
+          <StatsTilt rows={rows} />
+        )
+      ) : !games.length ? (
         <Paper withBorder className={css.card}>
           {t("Common.NoResults")}
         </Paper>
@@ -264,7 +312,7 @@ export default function AccountStats({
                 <Results games={games} />
                 <Ratings games={selected.games} source={poolLabel(selected.games[0])} />
               </div>
-              <StatsAccuracy all={all} games={games} side={side} />
+              <StatsAccuracy data={scores} games={games} side={side} />
               {ratingPanel}
               <Ranking games={games} detail={false} onMore={() => setTab("openings")} />
               <Activity games={games} />
@@ -272,7 +320,7 @@ export default function AccountStats({
           )}
           {tab === "ratings" && (
             <>
-              <StatsAccuracy all={all} games={games} side={side} />
+              <StatsAccuracy data={scores} games={games} side={side} />
               {ratingPanel}
               <Ratings games={selected.games} source={poolLabel(selected.games[0])} />
               <div className={css.pair}>
