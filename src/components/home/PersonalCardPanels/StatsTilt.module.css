@@ -1,5 +1,4 @@
-.summary,
-.row {
+.summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -30,14 +29,6 @@
   opacity: 1;
   outline: 2px solid currentColor;
 }
-.row {
-  border-top: 1px solid var(--mantine-color-default-border);
-  padding-top: 14px;
-}
-.row > div:first-child {
-  flex: 1 1 290px;
-  overflow-wrap: anywhere;
-}
 .comparison {
   display: grid;
   grid-template-columns: 1.4fr repeat(4, 1fr);
@@ -65,12 +56,4 @@
   .comparison b {
     font-size: 0.9rem;
   }
-}
-
-.row[data-selected="true"] {
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
-  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
-  border-radius: 14px;
-  padding: 12px;
-  scroll-margin-block: 18px;
 }

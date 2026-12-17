@@ -1,20 +1,11 @@
-import {
-  Badge,
-  Button,
-  Group,
-  Pagination,
-  Paper,
-  Select,
-  Stack,
-  Text,
-  Tooltip,
-} from "@mantine/core";
+import { Button, Group, Paper, Stack, Text, Tooltip } from "@mantine/core";
 import { IconActivityHeartbeat, IconInfoCircle, IconArrowRight } from "@tabler/icons-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { atomWithStorage } from "jotai/utils";
-import { useAtom } from "jotai";
+import { useAtomValue } from "jotai";
 import { flagged, mean, type Overrides, type TiltRow } from "@/utils/accounts/tilt";
+import { PAGE_SIZE, ReviewGames, type TiltState } from "./TiltReview";
 import { percent, record } from "@/utils/accounts/stats";
 import { Heading } from "./StatsHeading";
 import css from "../AccountStats.module.css";
@@ -23,7 +14,7 @@ import styles from "./StatsTilt.module.css";
 export const tiltOverridesAtom = atomWithStorage<Overrides>("tilt-overrides-v1", {}, undefined, {
   getOnInit: true,
 });
-const colors = {
+export const colors = {
   unknown: "gray",
   normal: "teal",
   below: "yellow",
@@ -48,8 +39,8 @@ function metrics(rows: TiltRow[]) {
 }
 
 export function StatsTilt({ rows }: { rows: TiltRow[] }) {
-  const { t, i18n } = useTranslation();
-  const [overrides, set] = useAtom(tiltOverridesAtom);
+  const { t } = useTranslation();
+  const overrides = useAtomValue(tiltOverridesAtom);
   const [filter, setFilter] = useState("all");
   const [selected, select] = useState("");
   const selectedRow = useRef<HTMLDivElement>(null);
@@ -64,7 +55,7 @@ export function StatsTilt({ rows }: { rows: TiltRow[] }) {
     marked: t("Tilt.Marked"),
     cleared: t("Tilt.Cleared"),
   };
-  const state = (r: TiltRow) =>
+  const state = (r: TiltRow): TiltState =>
     overrides[r.key] === undefined ? r.level : overrides[r.key] ? "marked" : "cleared";
   const clean = rows.filter((r) => !flagged(r, overrides));
   const assessed = rows.filter((r) => r.level !== "unknown").length;
@@ -76,34 +67,8 @@ export function StatsTilt({ rows }: { rows: TiltRow[] }) {
         filter === "all" || (filter === "flagged" ? flagged(r, overrides) : state(r) === filter),
     )
     .reverse();
-  const pages = Math.max(1, Math.ceil(shown.length / 8));
+  const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
   const current = Math.min(pages, page);
-  const date = new Intl.DateTimeFormat(i18n.resolvedLanguage, {
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-  const reasons = (r: TiltRow) => {
-    const text = {
-      drop: t("Tilt.Drop", { points: ((r.baseline ?? 0) - (r.accuracy ?? 0)).toFixed(1) }),
-      streak: t("Tilt.Streak", { n: r.streak }),
-      blunders: t("Tilt.Blunders", { n: r.blunders }),
-      acpl: t("Tilt.Acpl", { n: Math.round(r.cp ?? 0) }),
-      fast: t("Tilt.Fast", { seconds: r.pace?.seconds.toFixed(1) }),
-      rush: t("Tilt.Rush"),
-      slide: t("Tilt.Slide"),
-      restart: t("Tilt.Restart"),
-      advantage: t("Tilt.Advantage"),
-    };
-    if (r.level === "unknown")
-      return r.accuracy === null
-        ? t("Tilt.NoReport")
-        : r.moves < 10
-          ? t("Tilt.Short")
-          : t("Tilt.Baseline", { n: r.sample });
-    return r.signals.map((s) => text[s]).join(" · ") || t("Tilt.Steady");
-  };
   return (
     <Stack gap="md">
       <Paper withBorder className={css.card}>
@@ -137,7 +102,7 @@ export function StatsTilt({ rows }: { rows: TiltRow[] }) {
                   requestAnimationFrame(() =>
                     selectedRow.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }),
                   );
-                  setPage(1 + Math.floor((Math.min(rows.length, 50) - 1 - i) / 8));
+                  setPage(1 + Math.floor((Math.min(rows.length, 50) - 1 - i) / PAGE_SIZE));
                 }}
               />
             </Tooltip>
@@ -204,99 +169,22 @@ export function StatsTilt({ rows }: { rows: TiltRow[] }) {
         </div>
         <small>{t("Tilt.Sample")}</small>
       </Paper>
-      <Paper withBorder className={css.card}>
-        <Group justify="space-between">
-          <Text fw={600}>{t("Tilt.Review")}</Text>
-          <Select
-            size="xs"
-            w={185}
-            aria-label={t("Tilt.Review")}
-            value={filter}
-            allowDeselect={false}
-            onChange={(v) => {
-              setFilter(v ?? "all");
-              setPage(1);
-            }}
-            data={Object.entries({ all: t("Tilt.All"), flagged: t("Tilt.Flagged"), ...labels }).map(
-              ([value, label]) => ({ value, label }),
-            )}
-          />
-        </Group>
-        {!shown.length && <small>{t("Common.NoResults")}</small>}
-        {shown.slice((current - 1) * 8, current * 8).map((r, i) => (
-          <div
-            key={r.key + i}
-            ref={selected === r.key ? selectedRow : undefined}
-            data-selected={selected === r.key}
-            className={styles.row}
-          >
-            <div>
-              <Group gap="xs">
-                <Badge
-                  color={colors[state(r)]}
-                  variant={state(r) === "very" ? "filled" : "light"}
-                  radius="sm"
-                >
-                  {labels[state(r)]}
-                </Badge>
-                <b>
-                  {r.game.is_player_white ? "♔" : "♚"} {r.game.opponent}
-                </b>
-                <small>
-                  {r.game.result === "Drawn"
-                    ? "½–½"
-                    : (r.game.result === "Won") === r.game.is_player_white
-                      ? "1–0"
-                      : "0–1"}
-                </small>
-                <small>
-                  {r.game.utc_time && Number.isFinite(r.game.at)
-                    ? date.format(r.game.at)
-                    : r.game.date}{" "}
-                  · {r.game.time_control}
-                </small>
-              </Group>
-              <Text size="sm" mt={5}>
-                {reasons(r)}
-              </Text>
-              <small>
-                {r.game.site} · {r.game.opening ?? t("Common.Unknown")}
-                {r.accuracy !== null && " · " + r.accuracy.toFixed(1) + "%"}
-              </small>
-            </div>
-            <Select
-              w={144}
-              size="xs"
-              aria-label={t("Tilt.Override", { name: r.game.opponent })}
-              value={overrides[r.key] === undefined ? "auto" : overrides[r.key] ? "yes" : "no"}
-              allowDeselect={false}
-              data={[
-                { value: "auto", label: t("Tilt.Auto") },
-                { value: "yes", label: t("Tilt.Mark") },
-                { value: "no", label: t("Tilt.Clear") },
-              ]}
-              onChange={(v) =>
-                set((prev) => {
-                  const next = { ...prev };
-                  if (v === "auto") delete next[r.key];
-                  else next[r.key] = v === "yes";
-                  return next;
-                })
-              }
-            />
-          </div>
-        ))}
-        {pages > 1 && (
-          <Pagination
-            size="sm"
-            total={pages}
-            value={current}
-            onChange={setPage}
-            mx="auto"
-            siblings={1}
-          />
-        )}
-      </Paper>
+      <ReviewGames
+        rows={rows}
+        shown={shown}
+        filter={filter}
+        setFilter={(f) => {
+          setFilter(f);
+          setPage(1);
+        }}
+        page={current}
+        pages={pages}
+        setPage={setPage}
+        selected={selected}
+        selectedRow={selectedRow}
+        labels={labels}
+        state={state}
+      />
     </Stack>
   );
 }
