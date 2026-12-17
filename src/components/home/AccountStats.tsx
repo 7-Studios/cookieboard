@@ -107,7 +107,16 @@ export default function AccountStats({
   const flaggedCount = rows.filter((r) => flagged(r, overrides)).length;
   const context = useMemo(
     () =>
-      tiltContext(all, new Set(assessed.filter((r) => flagged(r, overrides)).map((r) => r.game))),
+      tiltContext(
+        all,
+        new Set(assessed.filter((r) => flagged(r, overrides)).map((r) => r.game)),
+        // Probable tilt or marked by hand: every error of the game counts as tilt.
+        new Set(
+          assessed
+            .filter((r) => overrides[r.key] ?? (r.level === "likely" || r.level === "very"))
+            .map((r) => r.game),
+        ),
+      ),
     [all, assessed, overrides],
   );
   // The same number of games just before the selected window, for trends.
@@ -116,7 +125,9 @@ export default function AccountStats({
     const wider = recentGames(periodGames, side, limit * 2);
     const before = wider.slice(0, Math.max(0, wider.length - windowGames.size));
     if (before.length < Math.min(limit, 20)) return null;
-    return before.filter((g) => !exclude || context.get(g) !== "flagged");
+    return before.filter(
+      (g) => !exclude || !["flagged", "possible"].includes(context.get(g) ?? ""),
+    );
   }, [periodGames, side, limit, windowGames, exclude, context]);
   const pools = useMemo(() => groups(games, (g) => JSON.stringify([g.file, g.speed])), [games]);
   const selected = pools.find((p) => p.name === pool) ?? pools[0];

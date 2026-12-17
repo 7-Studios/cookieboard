@@ -6,8 +6,10 @@ import {
     bySpeed,
     lowClock,
     seriesTrend,
+    rushedMove,
     smooth,
     tiltContext,
+    tiltReason,
     trend,
     weaknesses,
 } from "@/utils/accounts/weaknesses";
@@ -169,28 +171,44 @@ const error = (ply: number, kind: string, theme = "other", loss = 30): ErrorMove
     winAfter: 60 - loss,
 });
 
-test("errors after a blunder in the same game count as tilt and stay out of themes", () => {
+test("only serious, hurried errors right after a blunder count as tilt", () => {
     const games = Array.from({ length: 12 }, (_, i) => game(i));
     const r = weaknesses(
         games,
         scoresFor(games, () => ({
             mistakes: [
                 error(20, "blunder", "hanging", 50),
+                // Without clocks a later mistake is a plain mistake, a later blunder is tilt.
                 error(24, "mistake", "hanging"),
                 error(26, "blunder", "hanging"),
-                error(60, "mistake", "missedFork"),
+                // Too long after the blunder.
+                error(40, "blunder", "missedFork"),
+                { ...error(28, "blunder", "hanging"), winBefore: 5 },
             ],
         })),
     );
     const tilt = r.findings.find((f) => f.kind === "tilt");
-    expect(tilt).toMatchObject({ count: 24, afterBlunder: 24, context: 0 });
+    expect(tilt).toMatchObject({ count: 12, afterBlunder: 12, context: 0 });
     const hanging = r.findings.find((f) => f.kind === "theme" && f.theme === "hanging");
-    expect(hanging).toMatchObject({ count: 12 });
-    // Only the first blunder of each game counts as a calm blunder.
-    expect(r.profile.blundersPerGame).toBe(1);
+    expect(hanging).toMatchObject({ count: 36 });
     expect(hanging!.examples).toHaveLength(3);
     expect(new Set(hanging!.examples.map((e) => e.game)).size).toBe(3);
-    expect(hanging!.pool.length).toBe(12);
+});
+
+test("with clocks, a later error counts as tilt only when played much faster than usual", () => {
+    // 300 s, ten seconds a move, then a 1 s move (move 12) and a 9 s move (move 13).
+    const clocks = Array.from({ length: 11 }, (_, k) => 290 - k * 10);
+    clocks.push(clocks[10] - 1, clocks[10] - 10, clocks[10] - 20);
+    const g = game(0, { clocks });
+    expect(rushedMove(g, 23)).toBe(true);
+    expect(rushedMove(g, 25)).toBe(false);
+    expect(rushedMove(game(0), 23)).toBeNull();
+    const list = [error(21, "blunder"), error(23, "mistake"), error(25, "blunder")];
+    expect(tiltReason(list[1], list, g, undefined)).toBe("afterBlunder");
+    expect(tiltReason(list[2], list, g, undefined)).toBeNull();
+    // Possible tilt or a quick restart still needs a hurried error; probable tilt counts all.
+    expect(tiltReason(list[2], list, g, "possible")).toBeNull();
+    expect(tiltReason(list[2], list, g, "flagged")).toBe("flagged");
 });
 
 test("games right after two quick losses or flagged by the tilt detector are a tilt context", () => {
@@ -202,6 +220,7 @@ test("games right after two quick losses or flagged by the tilt detector are a t
         later = g(4, "Won", 5_000_000),
         flagged = g(5, "Lost", 9_000_000);
     const context = tiltContext([lost1, lost2, quick, later, flagged], new Set([flagged]));
+    expect(tiltContext([flagged], new Set([flagged]), new Set()).get(flagged)).toBe("possible");
     expect(context.get(quick)).toBe("streak");
     expect(context.get(later)).toBeUndefined();
     expect(context.get(lost2)).toBeUndefined();
