@@ -650,6 +650,8 @@
     "Queue.Threads": "",
     "Queue.Time": "",
     "Queue.Title": "",
+    "Queue.Window": "Keep analyzed",
+    "Queue.WindowHint": "Per account. Only the most recent games count toward coverage and the queue; older ones drop out as you play new games.",
     "Report.AcplHint": "",
     "Report.Analysing": "",
     "Report.ApplyToTree": "",

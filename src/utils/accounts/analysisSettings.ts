@@ -8,6 +8,8 @@ export const analysisSettingsAtom = atomWithStorage(
         enabled: false,
         ms: 3000,
         keep: 1000 as number | null,
+        // Most recent games per account that coverage and the queue include (null = all).
+        window: 100 as number | null,
         compress: true,
     },
     undefined,
