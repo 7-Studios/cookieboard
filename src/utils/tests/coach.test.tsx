@@ -131,7 +131,7 @@ describe("report explanations", () => {
     expect(explainMove(report, move, t, "King's Pawn Game")).toContain("King's Pawn Game");
     expect(explainMove(report, move, t)).toBe(pt.translation["Coach.Book"]);
   });
-  test("renders the selected move and keeps the alternative in the details panel", () => {
+  test("renders the selected move and keeps the alternative in the engine lines", () => {
     const store = createTreeStore();
     store.getState().setFen(rook.initialFen);
     store.getState().makeMove({ payload: "Rxf7" });
@@ -155,7 +155,7 @@ describe("report explanations", () => {
         ),
       );
       expect(container.textContent).toContain("12... Rxf7");
-      expect(container.querySelector("details")?.textContent).toContain("Kf8");
+      expect(container.querySelector('[role="group"]')?.textContent).toContain("Kf8");
       flushSync(() => store.getState().goToStart());
       expect(container.textContent).toContain("Revisar lances");
       flushSync(() => store.getState().makeMove({ payload: "Kf8" }));
