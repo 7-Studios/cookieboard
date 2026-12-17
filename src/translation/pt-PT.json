@@ -1130,6 +1130,9 @@
     "Train.Variation.sicilian.dragon.Desc": "As pretas fianquetam o bispo na grande diagonal.",
     "Train.Variation.sicilian.najdorf": "Najdorf",
     "Train.Variation.sicilian.najdorf.Desc": "O flexível a6 tira b5 das peças brancas.",
-    "Train.YourMove": "Sua vez"
+    "Train.YourMove": "Sua vez",
+    "WhatsNew.Empty": "",
+    "WhatsNew.Menu": "",
+    "WhatsNew.Title": ""
   }
 }

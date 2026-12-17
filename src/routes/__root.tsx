@@ -17,6 +17,7 @@ import useSWRImmutable from "swr/immutable";
 import { match } from "ts-pattern";
 import type { Dirs } from "@/App";
 import AboutModal from "@/components/About";
+import { useShowWhatsNew, WhatsNew } from "@/components/WhatsNew";
 import { SideBar } from "@/components/Sidebar";
 import TopBar from "@/components/TopBar";
 import {
@@ -152,6 +153,7 @@ function RootLayout() {
   useHotkeys(keyMap.TOGGLE_SIDEBAR.keys, toggleSidebar);
   useHotkeys(keyMap.TOGGLE_TAB_BAR.keys, toggleTabBar);
   const [opened, setOpened] = useState(false);
+  const showWhatsNew = useShowWhatsNew();
 
   const isMacOS = platform() === "macos";
 
@@ -293,6 +295,11 @@ function RootLayout() {
         label: t("Menu.Help"),
         options: [
           {
+            label: t("WhatsNew.Menu"),
+            id: "whats_new",
+            action: () => void showWhatsNew(),
+          },
+          {
             label: t("Menu.Help.Documentation"),
             id: "documentation",
             action: () => openUrl("https://encroissant.org/docs/"),
@@ -329,7 +336,16 @@ function RootLayout() {
         ],
       },
     ],
-    [t, createNewTab, keyMap, openNewFile, toggleFullscreen, toggleSidebar, toggleTabBar],
+    [
+      t,
+      createNewTab,
+      keyMap,
+      openNewFile,
+      toggleFullscreen,
+      toggleSidebar,
+      toggleTabBar,
+      showWhatsNew,
+    ],
   );
 
   const { data: menu } = useSWRImmutable(["menu", menuActions], () => createMenu(menuActions));
@@ -394,6 +410,7 @@ function RootLayout() {
       }}
     >
       <AboutModal opened={opened} setOpened={setOpened} />
+      <WhatsNew />
       {!isNative &&
         (import.meta.env.VITE_PLATFORM === "win32" ||
           import.meta.env.VITE_PLATFORM === "linux") && (

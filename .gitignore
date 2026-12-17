@@ -28,3 +28,6 @@ tsconfig.tsbuildinfo
 *.sw?
 
 src-tauri/gen/
+
+# Local changelog, copied into each GitHub release by scripts/release-notes.ts
+CHANGELOG.md
