@@ -1,6 +1,6 @@
 import type { Key } from "@lichess-org/chessground/types";
-import { Badge, Box, Button, Group, Modal, Stack, Text } from "@mantine/core";
-import { IconBulb, IconCheck, IconExternalLink, IconX } from "@tabler/icons-react";
+import { Badge, Button, Modal, Text } from "@mantine/core";
+import { IconArrowRight, IconBulb, IconCheck, IconExternalLink, IconX } from "@tabler/icons-react";
 import { makeSquare, parseSquare, parseUci, type NormalMove } from "chessops";
 import { normalizeMove } from "chessops/chess";
 import { chessgroundDests } from "chessops/compat";
@@ -9,11 +9,12 @@ import { useAtomValue } from "jotai";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Chessground } from "@/chessground/Chessground";
+import { ClassificationIcon } from "@/components/icons/classification/ClassificationIcon";
 import { showCoordinatesAtom } from "@/state/atoms";
 import { positionFromFen } from "@/utils/chessops";
 import type { Example } from "@/utils/accounts/weaknesses";
-
-const SIZE = 384;
+import { CLASSIFICATIONS, type Classification } from "@/utils/classification/types";
+import styles from "./StatsPractice.module.css";
 
 /** Whether `move` from `fen` is the engine's best move (compared as SAN, so castling notations agree). */
 export function isBest(fen: string, move: NormalMove, best: string | null) {
@@ -56,21 +57,22 @@ export function StatsPractice({
     setAttempt((a) => a + 1);
   };
   const done = index >= errors.length - 1 && result !== null && result !== "wrong";
+  const kind = CLASSIFICATIONS.includes(item.kind as Classification)
+    ? (item.kind as Classification)
+    : null;
   return (
     <Modal
       opened
       onClose={onClose}
       size="auto"
-      title={t("Weak.Practice.Title", { n: index + 1, total: errors.length })}
+      radius="lg"
+      padding="lg"
+      title={
+        <Text fw={700}>{t("Weak.Practice.Title", { n: index + 1, total: errors.length })}</Text>
+      }
     >
-      <Stack gap="sm" w={SIZE}>
-        <Group justify="space-between" gap="xs">
-          <Text size="sm" fw={600}>
-            {t(color === "white" ? "Weak.Practice.White" : "Weak.Practice.Black")}
-          </Text>
-          <Badge variant="light">{t("Weak.Practice.Solved", { n: solved })}</Badge>
-        </Group>
-        <Box w={SIZE} h={SIZE}>
+      <div className={styles.layout}>
+        <div className={styles.board}>
           <Chessground
             key={item.fen + attempt}
             fen={item.fen}
@@ -105,61 +107,98 @@ export function StatsPractice({
               },
             }}
           />
-        </Box>
-        <Text size="sm" c="dimmed">
-          {t("Weak.Practice.Played", {
-            move: item.san,
-            opponent: item.game.opponent,
-            date: item.game.date,
-          })}
-        </Text>
-        {result === "right" && (
-          <Group gap={6} c="teal">
-            <IconCheck size={18} />
-            <Text size="sm">{t("Weak.Practice.Right", { move: item.bestSan })}</Text>
-          </Group>
-        )}
-        {result === "wrong" && (
-          <Group gap={6} c="red">
-            <IconX size={18} />
-            <Text size="sm">{t("Weak.Practice.Wrong")}</Text>
-          </Group>
-        )}
-        {result === "shown" && (
-          <Text size="sm">{t("Weak.Practice.Answer", { move: item.bestSan })}</Text>
-        )}
-        <Group justify="space-between">
-          <Button
-            variant="subtle"
-            size="xs"
-            leftSection={<IconExternalLink size={14} />}
-            onClick={() => onOpen(item)}
-          >
-            {t("Weak.OpenGame")}
-          </Button>
-          <Group gap="xs">
+        </div>
+        <div className={styles.side}>
+          <div>
+            <div className={styles.top}>
+              <span>{index + 1 + " / " + errors.length}</span>
+              <Badge variant="light" color="teal">
+                {t("Weak.Practice.Solved", { n: solved })}
+              </Badge>
+            </div>
+            <div className={styles.progress} style={{ marginTop: 8 }}>
+              <div
+                style={{
+                  width:
+                    ((index + (result && result !== "wrong" ? 1 : 0)) / errors.length) * 100 + "%",
+                }}
+              />
+            </div>
+          </div>
+          <div className={styles.turn}>
+            <span
+              className={styles.dot}
+              style={{ background: color === "white" ? "var(--cb-text)" : "var(--cb-bg)" }}
+            />
+            {t(color === "white" ? "Weak.Practice.White" : "Weak.Practice.Black")}
+          </div>
+          <div className={styles.card}>
+            <span className={styles.played}>
+              {kind && <ClassificationIcon classification={kind} size={22} title={false} />}
+              <b>{item.san}</b>
+            </span>
+            <span>
+              {t("Weak.Practice.Played", {
+                move: item.san,
+                opponent: item.game.opponent,
+                date: item.game.date,
+              })}
+            </span>
+          </div>
+          {result === "right" && (
+            <div className={styles.feedback} data-result="right">
+              <IconCheck size={18} />
+              {t("Weak.Practice.Right", { move: item.bestSan })}
+            </div>
+          )}
+          {result === "wrong" && (
+            <div className={styles.feedback} data-result="wrong">
+              <IconX size={18} />
+              {t("Weak.Practice.Wrong")}
+            </div>
+          )}
+          {result === "shown" && (
+            <div className={styles.feedback}>
+              <IconBulb size={18} />
+              {t("Weak.Practice.Answer", { move: item.bestSan })}
+            </div>
+          )}
+          <div className={styles.actions}>
+            {done ? (
+              <Button radius="xl" onClick={onClose}>
+                {t("Weak.Practice.Finish", { n: solved, total: errors.length })}
+              </Button>
+            ) : (
+              <Button
+                radius="xl"
+                rightSection={<IconArrowRight size={16} />}
+                onClick={next}
+                disabled={index >= errors.length - 1}
+              >
+                {t("Weak.Practice.Next")}
+              </Button>
+            )}
             {(result === null || result === "wrong") && (
               <Button
                 variant="default"
-                size="xs"
-                leftSection={<IconBulb size={14} />}
+                radius="xl"
+                leftSection={<IconBulb size={16} />}
                 onClick={() => setResult("shown")}
               >
                 {t("Weak.Practice.Show")}
               </Button>
             )}
-            {done ? (
-              <Button size="xs" onClick={onClose}>
-                {t("Weak.Practice.Finish", { n: solved, total: errors.length })}
-              </Button>
-            ) : (
-              <Button size="xs" onClick={next} disabled={index >= errors.length - 1}>
-                {t("Weak.Practice.Next")}
-              </Button>
-            )}
-          </Group>
-        </Group>
-      </Stack>
+            <Button
+              variant="subtle"
+              radius="xl"
+              leftSection={<IconExternalLink size={16} />}
+              onClick={() => onOpen(item)}
+            >
+              {t("Weak.OpenGame")}
+            </Button>
+          </div>
+        </div>
+      </div>
     </Modal>
   );
 }
