@@ -236,6 +236,7 @@
     "Coach.Queen": "the queen",
     "Coach.RelativePin": "With {{best}}, {{first}} shields {{second}}. Moving off the line would expose the more valuable piece.",
     "Coach.Reply": "Best reply to the move played",
+    "Coach.ReplyAfter": "Best reply after {{move}}",
     "Coach.Resist": "Even in a difficult position, this is the engine’s preferred defense.",
     "Coach.Return": "Back to the game",
     "Coach.Reversal": "The advantage changes sides. The engine favors {{best}} to keep the better position.",
