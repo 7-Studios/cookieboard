@@ -47,10 +47,9 @@ export default function AccountStats({
 }) {
   const { t } = useTranslation();
   const [account, setAccount] = useState("all");
-  // null: the most played time control of the selected account(s).
-  const [speed, setSpeed] = useState<string | null>(null);
-  const [period, setPeriod] = useState("30");
-  const [quantity, setQuantity] = useState("all");
+  const [speed, setSpeed] = useState("all");
+  const [period, setPeriod] = useState("all");
+  const [quantity, setQuantity] = useState("50");
   const [custom, setCustom] = useState<number | string>(100);
   const limit = quantity === "all" ? null : Number(quantity === "custom" ? custom : quantity);
   const [side, setSide] = useState("all");
@@ -63,8 +62,7 @@ export default function AccountStats({
     [all, file],
   );
   const speeds = useMemo(() => groups(available, (g) => g.speed), [available]);
-  const preferred = speed ?? speeds[0]?.name ?? "all";
-  const control = speeds.some((s) => s.name === preferred) ? preferred : "all";
+  const control = speeds.some((s) => s.name === speed) ? speed : "all";
   const [today] = useState(() => Date.now());
   const since = new Date(today);
   since.setHours(0, 0, 0, 0);
@@ -202,7 +200,7 @@ export default function AccountStats({
               value={file}
               onChange={(v) => {
                 setAccount(v ?? "all");
-                setSpeed(null);
+                setSpeed("all");
               }}
               data={[
                 { value: "all", label: t("Home.Personal.AllAccounts") },
