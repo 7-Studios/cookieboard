@@ -2,6 +2,7 @@
 import { AppShellSection, Loader, Tooltip, UnstyledButton } from "@mantine/core";
 import {
   type Icon,
+  IconArrowLeft,
   IconBarbell,
   IconChess,
   IconCpu,
@@ -14,10 +15,10 @@ import {
   IconTrophy,
   IconUser,
 } from "@tabler/icons-react";
-import { Link, useMatchRoute, useNavigate } from "@tanstack/react-router";
+import { Link, useCanGoBack, useMatchRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import cx from "clsx";
 import { useAtom, useSetAtom } from "jotai";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { activeTabAtom, sidebarCollapsedAtom, tabsAtom } from "@/state/atoms";
 import { createTab } from "@/utils/tabs";
@@ -96,6 +97,35 @@ function NavAction({
   );
 }
 
+function BackButton({ collapsed }: { collapsed: boolean }) {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const canGoBack = useCanGoBack();
+  // The mouse's back button works everywhere too.
+  useEffect(() => {
+    const onMouse = (e: MouseEvent) => {
+      if (e.button !== 3 || !router.history.canGoBack()) return;
+      e.preventDefault();
+      router.history.back();
+    };
+    window.addEventListener("mouseup", onMouse);
+    return () => window.removeEventListener("mouseup", onMouse);
+  }, [router]);
+  return (
+    <NavTooltip label={t("SideBar.Back")} collapsed={collapsed}>
+      <UnstyledButton
+        aria-label={t("SideBar.Back")}
+        className={cx(classes.link, classes.back)}
+        disabled={!canGoBack}
+        onClick={() => router.history.back()}
+      >
+        <IconArrowLeft className={classes.icon} size={22} stroke={1.8} />
+        {!collapsed && <span className={classes.label}>{t("SideBar.Back")}</span>}
+      </UnstyledButton>
+    </NavTooltip>
+  );
+}
+
 function UpdateButton({ collapsed }: { collapsed: boolean }) {
   const { t } = useTranslation();
   const { update, progress, install } = useAppUpdate();
@@ -158,6 +188,7 @@ export function SideBar() {
       </AppShellSection>
 
       <AppShellSection grow className={classes.nav}>
+        <BackButton collapsed={collapsed} />
         <NavLink url="/" icon={IconChess} label={t("SideBar.Analyze")} collapsed={collapsed} />
 
         {collapsed ? (
