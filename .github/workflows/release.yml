@@ -66,6 +66,10 @@ jobs:
         uses: swatinem/rust-cache@v2
         with:
           workspaces: "./src-tauri -> target"
+          # The macOS entry predates the --target build and only held target/release,
+          # so every macOS build recompiled all crates (DuckDB included) and never
+          # saved a new entry. A new key lets the next build store the right folder.
+          key: ${{ matrix.os == 'macos' && 'aarch64-apple-darwin' || '' }}
 
       - name: Install pnpm
         uses: pnpm/action-setup@v4
