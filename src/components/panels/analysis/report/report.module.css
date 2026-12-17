@@ -223,23 +223,29 @@
   position: relative;
   height: 8px;
   border-radius: var(--cb-radius-full);
-  background-color: var(--cb-hover);
+  /* Black's side of the split. */
+  background-color: var(--cb-bg);
   overflow: hidden;
 }
 
+/* White's side of the split. */
 .winFill {
   position: absolute;
   inset-block: 0;
   left: 0;
   background-color: var(--cb-text);
-  opacity: 0.92;
+}
+
+.winDelta {
+  position: absolute;
+  inset-block: 0;
 }
 
 .winMarker {
   position: absolute;
   inset-block: 0;
   width: 2px;
-  background-color: var(--cb-text);
+  background-color: var(--cb-surface-high);
 }
 
 .linesSection {
