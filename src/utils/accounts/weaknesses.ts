@@ -16,7 +16,14 @@ export interface Example extends ErrorMove {
 }
 
 /** `examples`: up to three to show; `pool`: the errors behind the finding, worst first, for training. */
-type Base = { severity: Severity; examples: Example[]; pool: Example[] };
+type Base = {
+    severity: Severity;
+    examples: Example[];
+    pool: Example[];
+    /** The finding's measure per game, oldest first, for a sparkline. */
+    series?: number[];
+    lowerIsBetter?: boolean;
+};
 export type Finding = Base &
     (
         | { kind: "phase"; phase: Phase; accuracy: number; best: Phase; bestAccuracy: number }
@@ -252,6 +259,7 @@ export function weaknesses(
         otherMoves = 0,
         otherErrors = 0;
     const hurried: Example[] = [];
+    const lowByGame = new Map<Game, { moves: number; errors: number }>();
     for (const r of rows) {
         const limit = lowClock(r.game.time_control);
         const moves = r.m.errors;
@@ -263,6 +271,10 @@ export function weaknesses(
             if (before < limit) {
                 lowMoves++;
                 if (error) lowErrors++;
+                const slot = lowByGame.get(r.game) ?? { moves: 0, errors: 0 };
+                slot.moves++;
+                if (error) slot.errors++;
+                lowByGame.set(r.game, slot);
                 hurried.push(
                     ...errors.filter((e) => e.game === r.game && Math.ceil(e.ply / 2) === move),
                 );
@@ -337,6 +349,62 @@ export function weaknesses(
             })),
     );
 
+    const points = (r: Game) => (r.result === "Won" ? 1 : r.result === "Drawn" ? 0.5 : 0);
+    const countIn = (r: (typeof rows)[number], test: (e: Example) => boolean) =>
+        r.m.mistakes ? errors.filter((e) => e.game === r.game && test(e)).length : null;
+    const values = <T>(list: T[], fn: (item: T) => number | null | undefined) =>
+        list.flatMap((item) => {
+            const v = fn(item);
+            return v == null ? [] : [v];
+        });
+    for (const f of findings) {
+        switch (f.kind) {
+            case "phase":
+                f.series = values(rows, (r) => r.phases?.[f.phase][r.side]);
+                break;
+            case "blunders":
+                f.series = blunders;
+                f.lowerIsBetter = true;
+                break;
+            case "misses":
+                f.series = misses;
+                f.lowerIsBetter = true;
+                break;
+            case "theme":
+                f.series = values(rows, (r) => countIn(r, (e) => !e.tilt && e.theme === f.theme));
+                f.lowerIsBetter = true;
+                break;
+            case "tilt":
+                f.series = values(rows, (r) => countIn(r, (e) => !!e.tilt));
+                f.lowerIsBetter = true;
+                break;
+            case "conversion":
+                f.series = winning.map((r) => points(r.game));
+                break;
+            case "clock":
+                f.series = values(rows, (r) => {
+                    const low = lowByGame.get(r.game);
+                    return low ? low.errors / low.moves : null;
+                });
+                f.lowerIsBetter = true;
+                break;
+            case "color":
+                f.series = games
+                    .filter((g) => g.is_player_white === (f.weak === "white"))
+                    .map(points);
+                break;
+            case "opening":
+                f.series = games
+                    .filter(
+                        (g) =>
+                            g.is_player_white === (f.color === "white") &&
+                            g.opening?.split(":")[0].trim() === f.name,
+                    )
+                    .map(points);
+                break;
+        }
+    }
+
     findings.sort((a, b) => (a.severity === b.severity ? 0 : a.severity === "high" ? -1 : 1));
     const accuracies = rows.flatMap((r) => (r.accuracy == null ? [] : [r.accuracy]));
     return {
@@ -408,4 +476,31 @@ export function trend(current: Profile, previous: Profile | null | undefined, ke
     const delta = now - before;
     const sign = Math.abs(delta) < step ? 0 : delta > 0 ? 1 : -1;
     return { before, direction: LOWER_IS_BETTER.has(key) ? -sign : sign };
+}
+
+/**
+ * Direction of a finding's series: the newest third against the oldest third.
+ * Null with fewer than six games.
+ */
+export function seriesTrend(series: number[] | undefined, lowerIsBetter = false) {
+    if (!series || series.length < 6) return null;
+    const third = Math.max(2, Math.floor(series.length / 3));
+    const first = mean(series.slice(0, third))!,
+        last = mean(series.slice(-third))!;
+    const scale = Math.max(Math.abs(first), Math.abs(last), 0.1);
+    const change = (last - first) / scale;
+    if (Math.abs(change) < 0.15) return "stable" as const;
+    return change < 0 === lowerIsBetter ? ("improving" as const) : ("worsening" as const);
+}
+
+/** A rolling mean of the series, at most `points` long, for drawing. */
+export function smooth(series: number[], points = 16) {
+    if (series.length < 2) return series;
+    const k = Math.max(2, Math.round(series.length / 5));
+    const rolled = series.map((_, i) => mean(series.slice(Math.max(0, i - k + 1), i + 1))!);
+    if (rolled.length <= points) return rolled;
+    return Array.from(
+        { length: points },
+        (_, i) => rolled[Math.round((i * (rolled.length - 1)) / (points - 1))],
+    );
 }

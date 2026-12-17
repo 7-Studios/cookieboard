@@ -1,53 +1,110 @@
 import type { Key } from "@lichess-org/chessground/types";
-import {
-  Badge,
-  Box,
-  Button,
-  Group,
-  HoverCard,
-  Paper,
-  Progress,
-  Stack,
-  Text,
-  Tooltip,
-  UnstyledButton,
-} from "@mantine/core";
+import { Box, Button, HoverCard, Paper, Text, Tooltip, UnstyledButton } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import {
+  IconAlertTriangle,
   IconArrowDownRight,
   IconArrowRight,
+  IconArrowsExchange,
+  IconArrowsSplit2,
   IconArrowUpRight,
+  IconBook,
+  IconChartLine,
+  IconChess,
+  IconChessKnight,
   IconCircleCheck,
+  IconCirclePlus,
+  IconClock,
+  IconCrown,
+  IconFlame,
   IconInfoCircle,
+  IconLinkOff,
+  IconPin,
+  IconPlayerPlayFilled,
   IconPuzzle,
+  IconTarget,
   IconTargetOff,
+  IconTrophy,
+  type Icon,
 } from "@tabler/icons-react";
 import { makeSquare, parseUci } from "chessops";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Chessground } from "@/chessground/Chessground";
+import { ClassificationIcon } from "@/components/icons/classification/ClassificationIcon";
 import type { Accuracy } from "@/utils/accounts/accuracy";
 import { useOpenAccountGame } from "@/utils/accounts/openGame";
 import { percent, type Game } from "@/utils/accounts/stats";
 import {
   bySpeed,
   MIN_ANALYZED,
+  seriesTrend,
+  smooth,
   trend,
   weaknesses,
   type Example,
   type Finding,
+  type Profile,
   type TiltReason,
   type TrendKey,
 } from "@/utils/accounts/weaknesses";
+import { CLASSIFICATIONS, type Classification } from "@/utils/classification/types";
+import type { Theme } from "@/utils/reports/themes";
 import { StatsPractice } from "./StatsPractice";
 import { Heading } from "./StatsHeading";
 import css from "../AccountStats.module.css";
+import styles from "./StatsWeaknesses.module.css";
 
 const fixed = (n: number) => n.toFixed(1);
 
+const THEME_ICONS: Record<Theme, Icon> = {
+  allowedMate: IconCrown,
+  missedMate: IconCrown,
+  hanging: IconLinkOff,
+  allowedFork: IconArrowsSplit2,
+  missedFork: IconArrowsSplit2,
+  missedPin: IconPin,
+  missedMaterial: IconCirclePlus,
+  badTrade: IconArrowsExchange,
+  other: IconChess,
+};
+/** Themes where the opponent got the chance; the others are chances the player let go. */
+const ALLOWED = new Set<Theme>(["allowedMate", "allowedFork", "hanging", "badTrade"]);
+const themeTone = (theme: Theme) =>
+  theme === "other"
+    ? "var(--cb-text-muted)"
+    : ALLOWED.has(theme)
+      ? "var(--cb-error)"
+      : "var(--cb-caramel)";
+
+function findingIcon(f: Finding): Icon {
+  switch (f.kind) {
+    case "phase":
+      return IconChartLine;
+    case "blunders":
+      return IconAlertTriangle;
+    case "misses":
+      return IconTarget;
+    case "theme":
+      return THEME_ICONS[f.theme];
+    case "tilt":
+      return IconFlame;
+    case "conversion":
+      return IconTrophy;
+    case "clock":
+      return IconClock;
+    case "color":
+      return IconChessKnight;
+    case "opening":
+      return IconBook;
+  }
+}
+
+type Status = "fix" | "watch" | "good";
+
 function Trend({ direction, before }: { direction: number; before: string }) {
   const { t } = useTranslation();
-  const Icon =
+  const Arrow =
     direction > 0 ? IconArrowUpRight : direction < 0 ? IconArrowDownRight : IconArrowRight;
   const label =
     direction > 0 ? "Weak.Trend.Better" : direction < 0 ? "Weak.Trend.Worse" : "Weak.Trend.Same";
@@ -60,9 +117,50 @@ function Trend({ direction, before }: { direction: number; before: string }) {
         tabIndex={0}
         aria-label={t(label, { before })}
       >
-        <Icon size={16} />
+        <Arrow size={18} />
       </Box>
     </Tooltip>
+  );
+}
+
+function Sparkline({ series, lowerIsBetter }: { series?: number[]; lowerIsBetter?: boolean }) {
+  const { t } = useTranslation();
+  const direction = seriesTrend(series, lowerIsBetter);
+  if (!series || !direction) return null;
+  const points = smooth(series);
+  const min = Math.min(...points),
+    max = Math.max(...points);
+  const range = max - min || 1;
+  const path = points
+    .map((v, i) => {
+      const x = 2 + (i * 92) / (points.length - 1);
+      const y = 30 - ((v - min) / range) * 26;
+      return (i ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1);
+    })
+    .join(" ");
+  const tone =
+    direction === "worsening"
+      ? "var(--cb-error)"
+      : direction === "improving"
+        ? "var(--cb-success)"
+        : "var(--cb-text-muted)";
+  return (
+    <div className={styles.spark}>
+      <svg width={96} height={34} viewBox="0 0 96 34" aria-hidden>
+        <path
+          d={path}
+          fill="none"
+          stroke={tone}
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+      <span style={{ color: tone }}>
+        {direction === "stable" ? "● " : direction === "improving" ? "▼ " : "▲ "}
+        {t("Weak.Series." + direction)}
+      </span>
+    </div>
   );
 }
 
@@ -71,29 +169,17 @@ function ExampleChip({ example, onOpen }: { example: Example; onOpen: (e: Exampl
   const best = example.best ? parseUci(example.best) : undefined;
   const color = example.ply % 2 ? "white" : "black";
   const move = Math.ceil(example.ply / 2) + (color === "white" ? ". " : "... ") + example.san;
+  const kind = CLASSIFICATIONS.includes(example.kind as Classification)
+    ? (example.kind as Classification)
+    : null;
   return (
     <HoverCard openDelay={150} position="top" shadow="md" withinPortal>
       <HoverCard.Target>
-        <UnstyledButton
-          onClick={() => onOpen(example)}
-          style={{
-            border: "1px solid var(--mantine-color-default-border)",
-            borderRadius: 10,
-            padding: "4px 10px",
-            fontSize: "0.8rem",
-          }}
-        >
-          <Group gap={6} wrap="nowrap">
-            <b>{move}</b>
-            <span style={{ color: "var(--mantine-color-dimmed)" }}>
-              {t("Weak.Versus", { opponent: example.game.opponent })}
-            </span>
-            {example.tilt && (
-              <Badge size="xs" color="grape" variant="light">
-                {t("Tilt.Tab")}
-              </Badge>
-            )}
-          </Group>
+        <UnstyledButton className={styles.chip} onClick={() => onOpen(example)}>
+          {kind && <ClassificationIcon classification={kind} size={22} title={false} />}
+          <b>{move}</b>
+          <span>{t("Weak.Versus", { opponent: example.game.opponent })}</span>
+          {example.tilt && <IconFlame size={14} color="var(--cb-error)" aria-label="tilt" />}
         </UnstyledButton>
       </HoverCard.Target>
       <HoverCard.Dropdown p={6}>
@@ -129,6 +215,62 @@ function ExampleChip({ example, onOpen }: { example: Example; onOpen: (e: Exampl
       </HoverCard.Dropdown>
     </HoverCard>
   );
+}
+
+function Ring({ value, tone }: { value: number | null; tone: string }) {
+  const r = 42,
+    c = 2 * Math.PI * r;
+  return (
+    <svg width={100} height={100} viewBox="0 0 100 100" style={{ flexShrink: 0 }} aria-hidden>
+      <circle cx={50} cy={50} r={r} fill="none" stroke="var(--cb-surface-high)" strokeWidth={9} />
+      <circle
+        cx={50}
+        cy={50}
+        r={r}
+        fill="none"
+        stroke={tone}
+        strokeWidth={9}
+        strokeLinecap="round"
+        strokeDasharray={`${(c * (value ?? 0)) / 100} ${c}`}
+        transform="rotate(-90 50 50)"
+      />
+      <text
+        x={50}
+        y={50}
+        textAnchor="middle"
+        dominantBaseline="central"
+        fill="var(--cb-text)"
+        fontSize={20}
+        fontWeight={700}
+      >
+        {value === null ? "—" : fixed(value) + "%"}
+      </text>
+    </svg>
+  );
+}
+
+/** How a profile value reads at a glance, or null for values with no fixed target. */
+function status(key: TrendKey, profile: Profile): Status | null {
+  const v = profile[key];
+  if (v == null) return null;
+  switch (key) {
+    case "blundersPerGame":
+    case "missesPerGame":
+      return v >= 0.8 ? "fix" : v >= 0.4 ? "watch" : "good";
+    case "conversion":
+      return v < 0.65 ? "fix" : v < 0.8 ? "watch" : "good";
+    case "tiltShare":
+      return v >= 0.35 ? "fix" : v >= 0.2 ? "watch" : "good";
+    case "score":
+      return v < 0.4 ? "fix" : v < 0.5 ? "watch" : "good";
+    case "lowRate": {
+      const other = profile.otherRate;
+      if (!other) return null;
+      return v >= other * 2 ? "fix" : v >= other * 1.5 ? "watch" : "good";
+    }
+    default:
+      return null;
+  }
 }
 
 export function StatsWeaknesses({
@@ -202,34 +344,108 @@ export function StatsWeaknesses({
         });
     }
   };
+  /** Card title, big number and the line under it. */
+  const headline = (f: Finding): [string, string, string] => {
+    switch (f.kind) {
+      case "phase":
+        return [
+          t("Weak.Name.phase", { phase: phase(f.phase) }),
+          fixed(f.accuracy) + "%",
+          t("Weak.Label.phase", { best: phase(f.best), accuracy: fixed(f.bestAccuracy) }),
+        ];
+      case "blunders":
+        return [t("Weak.Name.blunders"), fixed(f.perGame), t("Weak.Label.blunders")];
+      case "misses":
+        return [t("Weak.Name.misses"), fixed(f.perGame), t("Weak.Label.misses")];
+      case "theme":
+        return [
+          t("Weak.Theme." + f.theme),
+          String(f.count),
+          t("Weak.Label.theme", { share: percent(f.share) }),
+        ];
+      case "tilt":
+        return [t("Weak.Name.tilt"), percent(f.share), t("Weak.Label.tilt", { n: f.count })];
+      case "conversion":
+        return [t("Weak.Name.conversion"), f.lost + "/" + f.total, t("Weak.Label.conversion")];
+      case "clock":
+        return [
+          t("Weak.Name.clock"),
+          percent(f.low),
+          t("Weak.Label.clock", { normal: percent(f.normal) }),
+        ];
+      case "color":
+        return [
+          t("Weak.Name.color", { color: color(f.weak).toLowerCase() }),
+          percent(f.score),
+          t("Weak.Label.color", { other: percent(f.other) }),
+        ];
+      case "opening":
+        return [
+          f.name,
+          percent(f.score),
+          t("Weak.Label.opening", { n: f.games, average: percent(f.average) }),
+        ];
+    }
+  };
+  const practiceButton = (pool: Example[], label = t("Weak.PracticeThese", { n: pool.length })) =>
+    pool.length > 0 && (
+      <Button
+        className={styles.practice}
+        variant="light"
+        size="xs"
+        radius="xl"
+        leftSection={<IconPuzzle size={14} />}
+        onClick={() => setPractice(pool)}
+      >
+        {label}
+      </Button>
+    );
+  const chips = (examples: Example[]) =>
+    examples.length > 0 && (
+      <div className={styles.chips}>
+        {examples.map((e) => (
+          <ExampleChip key={e.game.at + ":" + e.ply} example={e} onOpen={openExample} />
+        ))}
+      </div>
+    );
   const format = (key: TrendKey, value: number) =>
     key === "accuracy"
       ? fixed(value) + "%"
       : key.endsWith("PerGame")
         ? fixed(value)
         : percent(value);
-  const metric = (key: TrendKey, label: string, value: number | null, hint?: string) => {
-    const change = value === null ? null : trend(profile, before, key);
-    return (
-      <Paper withBorder p="sm" key={key}>
-        <small>
-          {label}
-          {hint && (
-            <Tooltip multiline w={260} label={hint}>
-              <IconInfoCircle size={14} tabIndex={0} />
-            </Tooltip>
-          )}
-        </small>
-        <Group gap={6} align="center">
-          <strong>{value === null ? "—" : format(key, value)}</strong>
-          {change && <Trend direction={change.direction} before={format(key, change.before)} />}
-        </Group>
-      </Paper>
-    );
-  };
+  const kpis: { key: TrendKey; label: string; hint?: string }[] = [
+    { key: "accuracy", label: t("Stats.Accuracy") },
+    { key: "blundersPerGame", label: t("Weak.BlundersPerGame") },
+    { key: "missesPerGame", label: t("Weak.MissesPerGame"), hint: t("Weak.MissesHint") },
+    {
+      key: "conversion",
+      label: t("Weak.Conversion"),
+      hint: t("Weak.ConversionHint", { n: profile.winning }),
+    },
+    { key: "lowRate", label: t("Weak.LowClock"), hint: t("Weak.LowClockHint") },
+    { key: "tiltShare", label: t("Weak.TiltShare"), hint: t("Weak.TiltHint") },
+    { key: "score", label: t("Weak.Score") },
+  ];
+  const statuses = kpis.map((k) => status(k.key, profile));
+  const glance = (s: Status) => statuses.filter((x) => x === s).length;
+  const measured = profile.phases.filter((p) => p.accuracy !== null);
+  const weakest =
+    measured.length > 1
+      ? measured.reduce((a, b) => (b.accuracy! < a.accuracy! ? b : a)).phase
+      : null;
+  const strongest =
+    measured.length > 1
+      ? measured.reduce((a, b) => (b.accuracy! > a.accuracy! ? b : a)).phase
+      : null;
+  const themes = [...profile.themes].filter((th) => th.count > 0).sort((a, b) => b.count - a.count);
+  const topTheme = themes[0]?.count ?? 1;
   const worst = [...report.errors].sort(
     (a, b) => (b.winBefore ?? 0) - (b.winAfter ?? 0) - ((a.winBefore ?? 0) - (a.winAfter ?? 0)),
   );
+  const tilt = findings.find((f) => f.kind === "tilt");
+  const cards = findings.filter((f) => f.kind !== "tilt");
+  const high = findings.filter((f) => f.severity === "high").length;
   const speedLabel = (s: string) =>
     ({
       blitz: t("TimeControl.Blitz"),
@@ -241,168 +457,320 @@ export function StatsWeaknesses({
       daily: t("Home.Personal.Daily"),
     })[s] ?? t("Common.Unknown");
   return (
-    <Stack gap="md">
-      <Paper withBorder className={css.card}>
-        <Heading
-          icon={<IconTargetOff />}
-          extra={
-            <Group gap="sm">
-              <small>{t("Weak.Sample", { n: analyzed, total: games.length })}</small>
-              {worst.length > 0 && (
-                <Button
-                  size="compact-sm"
-                  radius="xl"
-                  leftSection={<IconPuzzle size={14} />}
-                  onClick={() => setPractice(worst.slice(0, 20))}
-                >
-                  {t("Weak.PracticeAll")}
-                </Button>
-              )}
-            </Group>
-          }
-        >
-          {t("Weak.Title")}
-          <Tooltip multiline w={320} label={t("Weak.Method")}>
-            <IconInfoCircle size={16} tabIndex={0} />
-          </Tooltip>
-        </Heading>
+    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      <section className={styles.panel}>
+        <div className={styles.header}>
+          <div className={styles.title}>
+            <div className={styles.emblem}>
+              <IconTarget size={22} />
+            </div>
+            <div>
+              <h3>
+                {t("Weak.Title")}
+                <Tooltip multiline w={320} label={t("Weak.Method")}>
+                  <IconInfoCircle size={16} tabIndex={0} color="var(--cb-text-muted)" />
+                </Tooltip>
+              </h3>
+              <p>
+                {t("Weak.Sample", { n: analyzed, total: games.length })}
+                {findings.length > 0 &&
+                  " · " + t("Weak.Counts", { high, medium: findings.length - high })}
+              </p>
+            </div>
+          </div>
+          {worst.length > 0 && (
+            <Button
+              radius="xl"
+              leftSection={<IconPlayerPlayFilled size={14} />}
+              onClick={() => setPractice(worst.slice(0, 20))}
+            >
+              {t("Weak.PracticeAll")}
+            </Button>
+          )}
+        </div>
         {analyzed < MIN_ANALYZED && (
-          <small>{t("Weak.NeedAnalysis", { n: MIN_ANALYZED, analyzed })}</small>
+          <p className={styles.sub}>{t("Weak.NeedAnalysis", { n: MIN_ANALYZED, analyzed })}</p>
         )}
         {analyzed >= MIN_ANALYZED && detailed < analyzed && (
-          <small>{t("Weak.Indexing", { n: detailed, total: analyzed })}</small>
+          <p className={styles.sub}>{t("Weak.Indexing", { n: detailed, total: analyzed })}</p>
         )}
-        {previous && <small>{t("Weak.Trend.Window", { n: previous.length })}</small>}
-        {findings.length ? (
-          <Stack gap="md">
-            {findings.map((f, i) => (
-              <Stack key={i} gap={6}>
-                <Group gap="sm" wrap="nowrap" align="flex-start">
-                  <Badge
-                    w={74}
-                    style={{ flexShrink: 0 }}
-                    variant="light"
-                    color={f.severity === "high" ? "red" : "orange"}
-                  >
-                    {t("Weak." + (f.severity === "high" ? "High" : "Medium"))}
-                  </Badge>
-                  <span style={{ flex: 1 }}>{text(f)}</span>
-                  {f.pool.length > 0 && (
-                    <Tooltip label={t("Weak.PracticeThese", { n: f.pool.length })}>
-                      <Button
-                        variant="subtle"
-                        size="compact-xs"
-                        aria-label={t("Weak.PracticeThese", { n: f.pool.length })}
-                        onClick={() => setPractice(f.pool)}
-                      >
-                        <IconPuzzle size={16} />
-                      </Button>
-                    </Tooltip>
+        {cards.length > 0 && (
+          <div className={styles.grid}>
+            {cards.map((f, i) => {
+              const Glyph = findingIcon(f);
+              const [name, big, label] = headline(f);
+              return (
+                <article key={i} className={styles.card} data-severity={f.severity}>
+                  <div className={styles.cardTop}>
+                    <div className={styles.cardName}>
+                      <div className={styles.icon}>
+                        <Glyph size={18} />
+                      </div>
+                      <span title={name}>{name}</span>
+                    </div>
+                    <span className={styles.pill}>
+                      {t("Weak." + (f.severity === "high" ? "High" : "Medium"))}
+                    </span>
+                  </div>
+                  <div className={styles.headline}>
+                    <div>
+                      <div className={styles.big}>{big}</div>
+                      <div className={styles.label}>{label}</div>
+                    </div>
+                    <Sparkline series={f.series} lowerIsBetter={f.lowerIsBetter} />
+                  </div>
+                  {f.kind === "phase" && (
+                    <div className={styles.bars}>
+                      {profile.phases.map((p) => (
+                        <div key={p.phase}>
+                          <span style={{ textTransform: "capitalize" }}>{phase(p.phase)}</span>
+                          <div className={styles.track}>
+                            <div
+                              style={{
+                                width: (p.accuracy ?? 0) + "%",
+                                background:
+                                  p.phase === f.phase ? "var(--tone)" : "var(--cb-text-muted)",
+                              }}
+                            />
+                          </div>
+                          <b>{p.accuracy === null ? "—" : fixed(p.accuracy) + "%"}</b>
+                        </div>
+                      ))}
+                    </div>
                   )}
-                </Group>
-                {f.examples.length > 0 && (
-                  <Group gap={6} pl={86}>
-                    {f.examples.map((e) => (
-                      <ExampleChip key={e.game.at + ":" + e.ply} example={e} onOpen={openExample} />
-                    ))}
-                  </Group>
-                )}
-              </Stack>
-            ))}
-          </Stack>
-        ) : (
-          analyzed >= MIN_ANALYZED && (
-            <Group gap="xs">
-              <IconCircleCheck size={18} color="var(--win)" />
-              <span>{t("Weak.None")}</span>
-            </Group>
-          )
+                  <p className={styles.text}>{text(f)}</p>
+                  {chips(f.examples)}
+                  {practiceButton(f.pool)}
+                </article>
+              );
+            })}
+          </div>
         )}
-      </Paper>
+        {tilt?.kind === "tilt" && (
+          <article
+            className={styles.tilt}
+            style={{ "--tilt": "var(--cb-error)" } as React.CSSProperties}
+          >
+            <div>
+              <div className={styles.cardName}>
+                <div
+                  className={styles.icon}
+                  style={{ "--tone": "var(--cb-error)" } as React.CSSProperties}
+                >
+                  <IconFlame size={18} />
+                </div>
+                <span>{t("Weak.Name.tilt")}</span>
+              </div>
+              <div className={styles.big} style={{ marginTop: 14 }}>
+                {percent(tilt.share)}
+              </div>
+              <div className={styles.label}>{t("Weak.Label.tilt", { n: tilt.count })}</div>
+              <Sparkline series={tilt.series} lowerIsBetter={tilt.lowerIsBetter} />
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+              <div className={styles.split} role="img" aria-label={t("Weak.TiltSplit")}>
+                <div style={{ flex: tilt.afterBlunder || 0.001, background: "var(--cb-error)" }} />
+                <div style={{ flex: tilt.context || 0.001, background: "var(--cb-caramel)" }} />
+              </div>
+              <div className={styles.legend}>
+                <div>
+                  <i style={{ background: "var(--cb-error)" }} />
+                  <div>
+                    <b>{tilt.afterBlunder}</b>
+                    <small>{t("Weak.Tilt.AfterBlunder")}</small>
+                  </div>
+                </div>
+                <div>
+                  <i style={{ background: "var(--cb-caramel)" }} />
+                  <div>
+                    <b>{tilt.context}</b>
+                    <small>{t("Weak.Tilt.Context")}</small>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              {chips(tilt.examples)}
+              <p className={styles.text}>{t("Weak.Tilt.Tip")}</p>
+              {practiceButton(tilt.pool, t("Weak.Tilt.Practice"))}
+            </div>
+          </article>
+        )}
+        {!findings.length && analyzed >= MIN_ANALYZED && (
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <IconCircleCheck size={18} color="var(--cb-success)" />
+            <span>{t("Weak.None")}</span>
+          </div>
+        )}
+      </section>
       {analyzed > 0 && (
-        <Paper withBorder className={css.card}>
-          <Heading icon={<IconTargetOff />}>{t("Weak.Profile")}</Heading>
-          <div className={css.trio}>
+        <section className={styles.panel}>
+          <div className={styles.header}>
+            <div className={styles.title}>
+              <div className={styles.emblem}>
+                <IconChartLine size={22} />
+              </div>
+              <div>
+                <h3>{t("Weak.Profile")}</h3>
+                {previous && <p>{t("Weak.Trend.Window", { n: previous.length })}</p>}
+              </div>
+            </div>
+          </div>
+          <div className={styles.phases}>
             {profile.phases.map((p) => {
+              const tag = p.phase === weakest ? "weakest" : p.phase === strongest ? "best" : null;
               const old = before?.phases.find((b) => b.phase === p.phase)?.accuracy;
               const delta = p.accuracy !== null && old != null ? p.accuracy - old : null;
+              const tone =
+                tag === "weakest"
+                  ? "var(--cb-warning)"
+                  : tag === "best"
+                    ? "var(--cb-success)"
+                    : "var(--cb-caramel)";
               return (
-                <div key={p.phase}>
-                  <Group justify="space-between" gap={4} mb={6}>
-                    <small style={{ textTransform: "capitalize" }}>
-                      {phase(p.phase)} · {p.games}
+                <div key={p.phase} className={styles.phase} data-tag={tag ?? undefined}>
+                  <Ring value={p.accuracy} tone={tone} />
+                  <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                    <strong style={{ textTransform: "capitalize" }}>{phase(p.phase)}</strong>
+                    {tag && <span className={styles.tag}>{t("Weak.Tag." + tag)}</span>}
+                    <small style={{ color: "var(--cb-text-secondary)" }}>
+                      {t("Weak.PhaseGames", { n: p.games })}
                     </small>
-                    <Group gap={4}>
-                      <b>{p.accuracy === null ? "—" : fixed(p.accuracy) + "%"}</b>
-                      {delta !== null && (
-                        <Trend
-                          direction={Math.abs(delta) < 2 ? 0 : Math.sign(delta)}
-                          before={fixed(old!) + "%"}
-                        />
-                      )}
-                    </Group>
-                  </Group>
-                  <Progress size="sm" value={p.accuracy ?? 0} />
+                    {delta !== null && (
+                      <small
+                        style={{
+                          color:
+                            Math.abs(delta) < 2
+                              ? "var(--cb-text-muted)"
+                              : delta > 0
+                                ? "var(--cb-success)"
+                                : "var(--cb-error)",
+                        }}
+                      >
+                        {t("Weak.Delta", { delta: (delta > 0 ? "+" : "") + fixed(delta) })}
+                      </small>
+                    )}
+                  </div>
                 </div>
               );
             })}
           </div>
-          <div className={css.metrics}>
-            {metric("accuracy", t("Stats.Accuracy"), profile.accuracy)}
-            {metric("blundersPerGame", t("Weak.BlundersPerGame"), profile.blundersPerGame)}
-            {metric(
-              "missesPerGame",
-              t("Weak.MissesPerGame"),
-              profile.missesPerGame,
-              t("Weak.MissesHint"),
-            )}
-            {metric(
-              "conversion",
-              t("Weak.Conversion"),
-              profile.conversion,
-              t("Weak.ConversionHint", { n: profile.winning }),
-            )}
-            {metric("lowRate", t("Weak.LowClock"), profile.lowRate, t("Weak.LowClockHint"))}
-            {metric("tiltShare", t("Weak.TiltShare"), profile.tiltShare, t("Weak.TiltHint"))}
-            {metric("score", t("Weak.Score"), profile.score)}
+          <div className={styles.kpis}>
+            {kpis.map(({ key, label, hint }, i) => {
+              const value = profile[key];
+              const change = value === null ? null : trend(profile, before, key);
+              const s = statuses[i];
+              return (
+                <div key={key} className={styles.kpi} data-status={s ?? undefined}>
+                  <div className={styles.kpiTop}>
+                    <span>
+                      {label}
+                      {hint && (
+                        <Tooltip multiline w={260} label={hint}>
+                          <IconInfoCircle
+                            size={13}
+                            tabIndex={0}
+                            style={{ marginLeft: 4, verticalAlign: -2 }}
+                          />
+                        </Tooltip>
+                      )}
+                    </span>
+                    {s && <b>{t("Weak.Status." + s)}</b>}
+                  </div>
+                  <div className={styles.kpiValue}>
+                    {value === null ? "—" : format(key, value)}
+                    {change && (
+                      <Trend direction={change.direction} before={format(key, change.before)} />
+                    )}
+                  </div>
+                  {key === "lowRate" && profile.otherRate != null && (
+                    <small>{t("Weak.LowClockOther", { rate: percent(profile.otherRate) })}</small>
+                  )}
+                </div>
+              );
+            })}
+            <div className={`${styles.kpi} ${styles.glance}`}>
+              <div className={styles.kpiTop}>
+                <span>{t("Weak.Glance")}</span>
+              </div>
+              {(["fix", "watch", "good"] as const).map((s) => (
+                <div key={s} className={styles.kpiTop}>
+                  <span>{t("Weak.Status." + s)}</span>
+                  <b
+                    style={{
+                      fontSize: "1rem",
+                      color:
+                        s === "fix"
+                          ? "var(--cb-error)"
+                          : s === "watch"
+                            ? "var(--cb-warning)"
+                            : "var(--cb-success)",
+                    }}
+                  >
+                    {glance(s)}
+                  </b>
+                </div>
+              ))}
+            </div>
           </div>
-          {profile.themes.some((th) => th.count > 0) && (
-            <Stack gap={8}>
-              <small>{t("Weak.ThemesTitle")}</small>
-              {[...profile.themes]
-                .filter((th) => th.count > 0)
-                .sort((a, b) => b.count - a.count)
-                .map((th) => {
+          {themes.length > 0 && (
+            <div className={styles.themes}>
+              <div className={styles.header}>
+                <strong>{t("Weak.ThemesTitle")}</strong>
+                <div className={styles.key}>
+                  <span>
+                    <i style={{ background: "var(--cb-error)" }} />
+                    {t("Weak.Allowed")}
+                  </span>
+                  <span>
+                    <i style={{ background: "var(--cb-caramel)" }} />
+                    {t("Weak.Missed")}
+                  </span>
+                </div>
+              </div>
+              <div className={styles.themeRows}>
+                {themes.map((th) => {
+                  const Glyph = THEME_ICONS[th.theme];
                   const old = before?.themes.find((b) => b.theme === th.theme);
                   return (
-                    <div key={th.theme}>
-                      <Group justify="space-between" gap={4} mb={4}>
-                        <small>{t("Weak.Theme." + th.theme)}</small>
-                        <Group gap={4}>
-                          <small>
-                            {th.count} · {percent(th.share)}
-                          </small>
-                          {old && (
-                            <Trend
-                              direction={
-                                Math.abs(th.share - old.share) < 0.05
-                                  ? 0
-                                  : th.share > old.share
-                                    ? -1
-                                    : 1
-                              }
-                              before={percent(old.share)}
-                            />
-                          )}
-                        </Group>
-                      </Group>
-                      <Progress size="xs" value={th.share * 100} color="orange" />
+                    <div
+                      key={th.theme}
+                      style={
+                        {
+                          display: "contents",
+                          "--tone": themeTone(th.theme),
+                        } as React.CSSProperties
+                      }
+                    >
+                      <div className={styles.themeIcon}>
+                        <Glyph size={16} />
+                      </div>
+                      <span>{t("Weak.Theme." + th.theme)}</span>
+                      <div className={styles.themeBar}>
+                        <div style={{ width: (th.count / topTheme) * 100 + "%" }} />
+                      </div>
+                      <div className={styles.themeCount}>
+                        <b>{th.count}</b> <span>· {percent(th.share)}</span>
+                        {old && (
+                          <Trend
+                            direction={
+                              Math.abs(th.share - old.share) < 0.05
+                                ? 0
+                                : th.share > old.share
+                                  ? -1
+                                  : 1
+                            }
+                            before={percent(old.share)}
+                          />
+                        )}
+                      </div>
                     </div>
                   );
                 })}
-            </Stack>
+              </div>
+            </div>
           )}
-        </Paper>
+        </section>
       )}
       {speeds.length > 1 && (
         <Paper withBorder className={css.card}>
@@ -455,6 +823,6 @@ export function StatsWeaknesses({
           }}
         />
       )}
-    </Stack>
+    </div>
   );
 }
