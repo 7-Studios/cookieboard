@@ -373,8 +373,14 @@ function WinningChances({
       : rounded > 0
         ? BEST_COLOR
         : "var(--cb-text-secondary)";
-  const low = Math.max(0, Math.min(before, after));
-  const high = Math.min(100, Math.max(before, after));
+  // The bar is a White-vs-Black split (light = White, dark = Black), the same for
+  // both colors, so a Black move never shows as an almost empty bar. The changed
+  // slice sits on the border between the two sides.
+  const clamp = (value: number) => Math.min(100, Math.max(0, value));
+  const whiteBefore = clamp(white ? before : 100 - before);
+  const whiteAfter = clamp(white ? after : 100 - after);
+  const low = Math.min(whiteBefore, whiteAfter);
+  const high = Math.max(whiteBefore, whiteAfter);
   const sign = rounded < 0 ? "−" : rounded > 0 ? "+" : "±";
   return (
     <div className={classes.winBox}>
@@ -405,13 +411,19 @@ function WinningChances({
         aria-label={`${before.toFixed(1)}% → ${after.toFixed(1)}%`}
       >
         <div className={classes.winFill} style={{ width: `${low}%` }} />
-        <div
-          className={classes.winFill}
-          style={{ left: `${low}%`, width: `${high - low}%`, backgroundColor: change }}
-        />
+        {rounded !== 0 && (
+          <div
+            className={classes.winDelta}
+            style={{
+              left: `min(${low}%, calc(100% - 4px))`,
+              width: `max(4px, ${high - low}%)`,
+              backgroundColor: change,
+            }}
+          />
+        )}
         <div
           className={classes.winMarker}
-          style={{ left: `${Math.min(99.6, Math.max(0, after))}%` }}
+          style={{ left: `clamp(0px, calc(${whiteAfter}% - 1px), calc(100% - 2px))` }}
         />
       </div>
     </div>
