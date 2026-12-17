@@ -66,6 +66,7 @@ import {
   classificationBoardSvg,
 } from "@/components/icons/classification/glyphs";
 import { findClassifiedMove, findMoveClassification } from "@/utils/classification/lookup";
+import { reportScore } from "@/utils/reports/positionScore";
 import { classificationKey } from "@/utils/classification/classify";
 import { type Classification, nagClassification } from "@/utils/classification/types";
 import ShowMaterial from "../common/ShowMaterial";
@@ -300,7 +301,7 @@ function Board({
     ? hover.score
     : tactic && reportMove
       ? reportState.active?.analysis[reportMove.ply - 1]?.best[0]?.score
-      : currentNode.score;
+      : (currentNode.score ?? reportScore(reportState.active, reportMove, currentNode));
   const missedBest =
     reportMove?.bestUci &&
     reportMove.classification &&
