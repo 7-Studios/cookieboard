@@ -22,6 +22,7 @@ import {
 import useSWR from "swr";
 import { useAtomValue } from "jotai";
 import { reportAccuracies } from "@/utils/accounts/accuracy";
+import { analysisProgressAtom } from "@/utils/accounts/analysisSettings";
 import { detectTilt, flagged } from "@/utils/accounts/tilt";
 import { tiltContext } from "@/utils/accounts/weaknesses";
 import { StatsTilt, tiltOverridesAtom } from "./PersonalCardPanels/StatsTilt";
@@ -85,10 +86,13 @@ export default function AccountStats({
   );
   const [exclude, setExclude] = useState(false);
   const overrides = useAtomValue(tiltOverridesAtom);
+  // Reload as the background queue finishes each report, keeping the numbers on screen meanwhile.
+  const { coverage } = useAtomValue(analysisProgressAtom);
+  const done = Object.values(coverage).reduce((n, c) => n + c.done, 0);
   const { data: scores, error } = useSWR(
-    ["accountAccuracy", all.map((g) => g.report_hash)],
+    ["accountAccuracy", all.map((g) => g.report_hash), done],
     () => reportAccuracies(all),
-    { revalidateOnFocus: false },
+    { revalidateOnFocus: false, keepPreviousData: true },
   );
   // Freeze the selected window before excluding flags. Older games must not silently replace them.
   const windowGames = useMemo(
