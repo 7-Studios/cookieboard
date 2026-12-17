@@ -2,7 +2,15 @@ import { expect, test } from "vitest";
 import type { Game } from "@/utils/accounts/stats";
 import type { Accuracy } from "@/utils/accounts/accuracy";
 import type { ErrorMove } from "@/bindings";
-import { bySpeed, lowClock, tiltContext, trend, weaknesses } from "@/utils/accounts/weaknesses";
+import {
+    bySpeed,
+    lowClock,
+    seriesTrend,
+    smooth,
+    tiltContext,
+    trend,
+    weaknesses,
+} from "@/utils/accounts/weaknesses";
 
 const game = (i: number, over: Partial<Game> = {}): Game => ({
     file: "a",
@@ -227,4 +235,23 @@ test("splits by time control and compares with the previous window", () => {
     expect(trend(before, now, "blundersPerGame")?.direction).toBe(-1);
     expect(trend(now, now, "accuracy")?.direction).toBe(0);
     expect(trend(now, null, "accuracy")).toBeNull();
+});
+
+test("series trends compare the newest third with the oldest", () => {
+    expect(seriesTrend([1, 1, 1, 1, 1])).toBeNull();
+    expect(seriesTrend([2, 2, 1, 1, 0, 0], true)).toBe("improving");
+    expect(seriesTrend([2, 2, 1, 1, 0, 0])).toBe("worsening");
+    expect(seriesTrend([1, 1, 1, 1, 1, 1])).toBe("stable");
+    expect(smooth([0, 4])).toEqual([0, 2]);
+    expect(smooth(Array.from({ length: 50 }, (_, i) => i))).toHaveLength(16);
+});
+
+test("findings carry a per-game series for the sparkline", () => {
+    const games = Array.from({ length: 20 }, (_, i) => game(i));
+    const r = weaknesses(
+        games,
+        scoresFor(games, () => ({ blunder: 3, phases: [90, 60, 50] })),
+    );
+    expect(r.findings.length).toBeGreaterThan(0);
+    for (const f of r.findings) expect(f.series?.length).toBeGreaterThan(0);
 });
