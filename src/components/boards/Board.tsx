@@ -46,7 +46,7 @@ import {
   showVariationArrowsAtom,
   snapArrowsAtom,
 } from "@/state/atoms";
-import { tacticPreviewAtom } from "@/state/tacticPreview";
+import { linePreviewAtom, tacticPreviewAtom } from "@/state/tacticPreview";
 import { keyMapAtom } from "@/state/keybinds";
 import classes from "@/styles/Chessboard.module.css";
 import { getMoveDestination, getVariationLine } from "@/utils/chess";
@@ -282,9 +282,23 @@ function Board({
     preview.move === reportMove
       ? preview.tactic
       : null;
-  const boardFen = tactic?.fen ?? currentNode.fen;
-  const boardScore =
-    tactic && reportMove
+  // Hovering a move of a report line card shows that position on this board.
+  const linePreview = useAtomValue(linePreviewAtom);
+  const hover =
+    analysisBoard &&
+    !editingMode &&
+    !practicing &&
+    !inVariation &&
+    !tactic &&
+    linePreview &&
+    linePreview.move === reportMove
+      ? linePreview
+      : null;
+  const previewing = !!tactic || !!hover;
+  const boardFen = hover?.fen ?? tactic?.fen ?? currentNode.fen;
+  const boardScore = hover
+    ? hover.score
+    : tactic && reportMove
       ? reportState.active?.analysis[reportMove.ply - 1]?.best[0]?.score
       : currentNode.score;
   const missedBest =
@@ -441,6 +455,7 @@ function Board({
   }
 
   if (tactic) shapes = tacticShapes(tactic, orientation);
+  if (hover) shapes = [];
 
   const hasClock =
     whiteTime !== undefined ||
@@ -554,7 +569,7 @@ function Board({
             }}
             gap="sm"
           >
-            {!tactic &&
+            {!previewing &&
               showComments &&
               !badgeClassification &&
               currentNode.annotations.length > 0 &&
@@ -634,8 +649,8 @@ function Board({
               />
 
               <Chessground
-                key={tactic ? "preview" : "position"}
-                viewOnly={!!tactic}
+                key={tactic ? "preview" : hover ? "line" : "position"}
+                viewOnly={previewing}
                 ref={cgRef}
                 setBoardFen={setBoardFen}
                 orientation={orientation}
@@ -704,9 +719,11 @@ function Board({
                 check={false}
                 lastMove={
                   moveHighlight && !editingMode
-                    ? tactic
-                      ? [tactic.from, tactic.to]
-                      : lastMove
+                    ? hover
+                      ? [hover.from, hover.to]
+                      : tactic
+                        ? [tactic.from, tactic.to]
+                        : lastMove
                     : undefined
                 }
                 premovable={{
@@ -717,7 +734,7 @@ function Board({
                   deleteOnDropOff: editingMode,
                 }}
                 drawable={{
-                  enabled: !tactic,
+                  enabled: !previewing,
                   visible: true,
                   defaultSnapToValidMove: snapArrows,
                   autoShapes: shapes,
@@ -740,7 +757,7 @@ function Board({
                   },
                 }}
               />
-              {!is3d && !tactic && (
+              {!is3d && !previewing && (
                 <BoardBadge
                   classification={showBadge ? badgeClassification : null}
                   analysing={!awaitingMove && analysingCurrent}
@@ -750,7 +767,7 @@ function Board({
                 />
               )}
               <BadgeAnimation
-                classification={awaitingMove || tactic ? null : badgeClassification}
+                classification={awaitingMove || previewing ? null : badgeClassification}
                 square={classificationSquare}
                 orientation={orientation}
                 nodeKey={`${currentNode.halfMoves}|${currentNode.fen}`}
@@ -777,7 +794,7 @@ function Board({
               </Text>
             )}
 
-            {!tactic && moveInput && <MoveInput currentNode={currentNode} />}
+            {!previewing && moveInput && <MoveInput currentNode={currentNode} />}
 
             <ShowMaterial fen={boardFen} color={orientation} mode={materialDisplay} />
             {hasClock && (
