@@ -5,11 +5,12 @@ import { info } from "@tauri-apps/plugin-log";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useTranslation } from "react-i18next";
 import { commands, type DatabaseInfo, events } from "@/bindings";
-import { databaseConversionStateAtom, storedDatabasesDirAtom } from "@/state/atoms";
+import { databaseConversionStateAtom, sessionsAtom, storedDatabasesDirAtom } from "@/state/atoms";
 import { downloadChessCom } from "@/utils/chess.com/api";
 import { query_games } from "@/utils/db";
 import { downloadLichess } from "@/utils/lichess/api";
 import { unwrap } from "@/utils/unwrap";
+import { refreshAccountStats } from "./refreshStats";
 import { goesDeeper } from "./retention";
 import { applyAccountRetention, dropStoredGames, syncAccountAvatars } from "./sync";
 import { accountSyncKey, accountSyncSettingsAtom, DEFAULT_SYNC_SETTING } from "./syncSettings";
@@ -51,6 +52,7 @@ export function useAccountSync() {
     const databaseDir = useAtomValue(storedDatabasesDirAtom);
     const setConversionState = useSetAtom(databaseConversionStateAtom);
     const [settings, setSettings] = useAtom(accountSyncSettingsAtom);
+    const setSessions = useSetAtom(sessionsAtom);
 
     return async function syncAccount({
         type,
@@ -119,6 +121,10 @@ export function useAccountSync() {
             events.progressEvent.emit({ id: `${type}_${title}`, progress: 100, finished: true });
             // Retention can replace games without changing the total count.
             void mutate((key) => Array.isArray(key) && key[0] === "accountStats");
+            // Ratings and record on the Accounts card follow the games.
+            refreshAccountStats(type, title, token)
+                .then((update) => update && setSessions(update))
+                .catch((e) => console.error(e));
             if (type === "chesscom") {
                 syncAccountAvatars(dbPath, title).catch((e) => console.error(e));
             }
