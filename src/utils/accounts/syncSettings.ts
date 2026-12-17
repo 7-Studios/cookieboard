@@ -21,6 +21,9 @@ export const DEFAULT_SYNC_SETTING: AccountSyncSetting = {
 export const accountSyncSettingsAtom = atomWithStorage<Record<string, AccountSyncSetting>>(
     "account-sync-settings",
     {},
+    undefined,
+    // The startup sync reads it right away and must not fall back to the default.
+    { getOnInit: true },
 );
 
 export const accountSyncKey = (type: "lichess" | "chesscom", name: string) =>
