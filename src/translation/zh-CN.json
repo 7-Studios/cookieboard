@@ -655,6 +655,8 @@
     "Queue.Threads": "",
     "Queue.Time": "",
     "Queue.Title": "",
+    "Queue.Window": "",
+    "Queue.WindowHint": "",
     "Report.AcplHint": "",
     "Report.Analysing": "",
     "Report.ApplyToTree": "",
