@@ -30,6 +30,7 @@ import {
 } from "@/state/atoms";
 import { keyMapAtom } from "@/state/keybinds";
 import { useAnalysisQueue } from "@/utils/accounts/useAnalysisQueue";
+import { useGameWatch } from "@/utils/accounts/useGameWatch";
 import { useStartupSync } from "@/utils/accounts/useStartupSync";
 import { openFile } from "@/utils/files";
 import { createTab } from "@/utils/tabs";
@@ -97,6 +98,7 @@ export const Route = createRootRouteWithContext<{
 function RootLayout() {
   useAnalysisQueue();
   useStartupSync();
+  useGameWatch();
   const isNative = useAtomValue(nativeBarAtom);
   const navigate = useNavigate();
 
