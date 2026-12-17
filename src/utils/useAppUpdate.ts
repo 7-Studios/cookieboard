@@ -5,14 +5,14 @@ import { atom, useAtom } from "jotai";
 import { useCallback, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
-const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
+const CHECK_INTERVAL_MS = 30 * 60 * 1000;
 
 const availableUpdateAtom = atom<Update | null>(null);
 // 0–1 while downloading, null when idle.
 const updateProgressAtom = atom<number | null>(null);
 
 /**
- * Looks for a new CookieBoard release on startup and every 6 hours. Errors
+ * Looks for a new CookieBoard release on startup and every 30 minutes. Errors
  * (offline, GitHub down, dev builds) are ignored: the button just stays hidden.
  */
 export function useAppUpdate() {
