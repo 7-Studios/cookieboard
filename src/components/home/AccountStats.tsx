@@ -49,7 +49,7 @@ export default function AccountStats({
   const [account, setAccount] = useState("all");
   const [speed, setSpeed] = useState("all");
   const [period, setPeriod] = useState("all");
-  const [quantity, setQuantity] = useState("50");
+  const [quantity, setQuantity] = useState("100");
   const [custom, setCustom] = useState<number | string>(100);
   const limit = quantity === "all" ? null : Number(quantity === "custom" ? custom : quantity);
   const [side, setSide] = useState("all");
