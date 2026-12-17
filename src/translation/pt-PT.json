@@ -237,7 +237,7 @@
     "Coach.Promotion": "A promoção em {{square}} é a primeira escolha do motor.",
     "Coach.Queen": "a dama",
     "Coach.RelativePin": "Com {{best}}, {{first}} fica em uma cravada relativa. Sair dessa linha exporia {{second}}, uma peça mais valiosa.",
-    "Coach.Reply": "Melhor resposta ao lance jogado",
+    "Coach.ReplyAfter": "",
     "Coach.Resist": "Mesmo em uma posição difícil, esta é a defesa que o motor prefere.",
     "Coach.Return": "Voltar à partida",
     "Coach.Reversal": "A vantagem mudou de lado. O motor indica {{best}} para manter a posição favorável.",
