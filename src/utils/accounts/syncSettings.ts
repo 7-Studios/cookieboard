@@ -14,7 +14,7 @@ export interface AccountSyncSetting {
 }
 
 export const DEFAULT_SYNC_SETTING: AccountSyncSetting = {
-    keep: KEEP_RECENT,
+    keep: null,
     fetched: KEEP_RECENT,
 };
 

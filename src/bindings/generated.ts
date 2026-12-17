@@ -13,6 +13,57 @@ async closeSplashscreen() : Promise<Result<null, string>> {
     else return { status: "error", error: e  as any };
 }
 },
+async reportIndex() : Promise<Result<ReportScore[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("report_index") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async reportDetails(hash: string) : Promise<Result<string | null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("report_details", { hash }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async reportInventory() : Promise<Result<ReportFile[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("report_inventory") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async storeSummary(score: ReportScore, details: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("store_summary", { score, details }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async forgetSummary(hash: string, id: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("forget_summary", { hash, id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async externalPower() : Promise<boolean> {
+    return await TAURI_INVOKE("external_power");
+},
+async analysisGames(file: string, player: string) : Promise<Result<AnalysisGame[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("analysis_games", { file, player }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async recognizeChessImage(path: string) : Promise<Result<string, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("recognize_chess_image", { path }) };
@@ -516,6 +567,7 @@ progressEvent: "progress-event"
 
 /** user-defined types **/
 
+export type AnalysisGame = { hash: string; line: string; site: string; date: string | null; time: string | null; white: string; black: string }
 export type AnalysisOptions = { fen: string; moves: string[]; annotateNovelties: boolean; referenceDb: string | null; reversed: boolean; 
 /**
  * Stop a position early once the top lines are stable (live classification).
@@ -568,6 +620,8 @@ export type Puzzle = { id: number; fen: string; moves: string; rating: number; r
 export type PuzzleDatabaseInfo = { title: string; description: string; puzzleCount: number; storageSize: bigint; path: string }
 export type QueryOptions<SortT> = { skipCount: boolean; page?: number | null; pageSize?: number | null; sort: SortT; direction: SortDirection }
 export type QueryResponse<T> = { data: T; count: number | null }
+export type ReportFile = { hash: string; name: string; bytes: number }
+export type ReportScore = { hash: string; id: string; created: string; white: number | null; black: number | null }
 export type Score = { value: ScoreValue; 
 /**
  * The probability of each result (win, draw, loss).
@@ -585,7 +639,7 @@ export type ScoreValue =
 export type Sides = "BlackWhite" | "WhiteBlack" | "Any"
 export type SiteStatsData = { site: string; player: string; data: StatsData[] }
 export type SortDirection = "asc" | "desc"
-export type StatsData = { report_hash?: string | null; utc_time?: string | null; opening?: string | null; opponent_elo?: number | null; date: string; is_player_white: boolean; player_elo: number; result: GameOutcome; time_control: string }
+export type StatsData = { report_hash: string | null; utc_time: string | null; opening: string | null; opponent_elo: number | null; date: string; is_player_white: boolean; player_elo: number; result: GameOutcome; time_control: string }
 export type TimeControl = { initialTime: bigint; increment: bigint }
 export type Token = { type: "ParenOpen" } | { type: "ParenClose" } | { type: "Comment"; value: string } | { type: "San"; value: string } | { type: "Header"; value: { tag: string; value: string } } | { type: "Nag"; value: string } | { type: "Outcome"; value: string }
 export type TournamentQuery = { options: QueryOptions<TournamentSort>; name: string | null }

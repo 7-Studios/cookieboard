@@ -14,6 +14,7 @@ import {
 import { useHotkeys } from "@mantine/hooks";
 import {
   IconBook,
+  IconCpu,
   IconBrush,
   IconChess,
   IconFlag,
@@ -60,6 +61,7 @@ import {
   storedPuzzlesDirAtom,
 } from "@/state/atoms";
 import { keyMapAtom } from "@/state/keybinds";
+import { AnalysisQueue } from "../home/AnalysisQueue";
 import FileInput from "../common/FileInput";
 import BoardSelect from "./BoardSelect";
 import ColorControl from "./ColorControl";
@@ -74,6 +76,7 @@ import SoundSelect from "./SoundSelect";
 import VolumeSlider from "./VolumeSlider";
 
 type SettingCategory =
+  | "analysis"
   | "board"
   | "inputs"
   | "anarchy"
@@ -157,6 +160,25 @@ export default function Page() {
 
   const settings: SettingItem[] = useMemo(
     () => [
+      {
+        id: "account-analysis",
+        category: "analysis",
+        title: t("Queue.Auto"),
+        description: t("Queue.ResourceHint"),
+        keywords: [
+          "threads",
+          "stockfish",
+          "hash",
+          "ram",
+          "sync",
+          "accounts",
+          "queue",
+          t("Queue.Time"),
+          t("Queue.Keep"),
+          t("Queue.OnBattery"),
+        ],
+        render: () => <AnalysisQueue expanded />,
+      },
       // Board settings
       {
         id: "piece-dest",
@@ -671,6 +693,11 @@ export default function Page() {
     { title: string; description: string; icon: React.ReactNode }
   > = useMemo(
     () => ({
+      analysis: {
+        title: t("Queue.Category"),
+        description: t("Queue.Description"),
+        icon: <IconCpu size="1rem" />,
+      },
       board: {
         title: t("Settings.Board"),
         description: t("Settings.Board.Desc"),
@@ -763,11 +790,19 @@ export default function Page() {
                 {categoryInfo[category as SettingCategory].title}
               </Text>
             </Group>
-            {categorySettings.map((setting) => (
-              <SettingRow key={setting.id} title={setting.title} description={setting.description}>
-                {setting.render()}
-              </SettingRow>
-            ))}
+            {category === "analysis" ? (
+              <AnalysisQueue expanded />
+            ) : (
+              categorySettings.map((setting) => (
+                <SettingRow
+                  key={setting.id}
+                  title={setting.title}
+                  description={setting.description}
+                >
+                  {setting.render()}
+                </SettingRow>
+              ))
+            )}
           </div>
         ))}
       </Card>
@@ -827,6 +862,9 @@ export default function Page() {
             <Tabs.Tab value="board" leftSection={<IconChess size="1rem" />}>
               {t("Settings.Board")}
             </Tabs.Tab>
+            <Tabs.Tab value="analysis" leftSection={<IconCpu size="1rem" />}>
+              {t("Queue.Category")}
+            </Tabs.Tab>
             <Tabs.Tab value="inputs" leftSection={<IconMouse size="1rem" />}>
               {t("Settings.Inputs")}
             </Tabs.Tab>
@@ -862,6 +900,15 @@ export default function Page() {
                   {renderCategorySettings("board")}
                 </Tabs.Panel>
 
+                <Tabs.Panel value="analysis">
+                  <Text size="lg" fw={500} className={classes.title}>
+                    {t("Queue.Category")}
+                  </Text>
+                  <Text size="xs" c="dimmed" mt={3} mb="lg">
+                    {t("Queue.Description")}
+                  </Text>
+                  <AnalysisQueue expanded />
+                </Tabs.Panel>
                 <Tabs.Panel value="inputs">
                   <Text size="lg" fw={500} className={classes.title}>
                     {t("Settings.Inputs")}

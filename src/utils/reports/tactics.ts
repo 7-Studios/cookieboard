@@ -33,8 +33,12 @@ export function missedTactic(
         move.bestSan === move.san
     )
         return null;
-    const [pos] = positionFromFen(move.fenBefore);
-    const raw = parseUci(move.bestUci);
+    return tacticAfter(move.fenBefore, move.bestUci);
+}
+
+export function tacticAfter(fen: string, uci: string): Tactic | null {
+    const [pos] = positionFromFen(fen);
+    const raw = parseUci(uci);
     if (!pos || !raw) return null;
     const alternative = normalizeMove(pos, raw);
     if (!("from" in alternative) || !pos.isLegal(alternative) || castlingSide(pos, alternative))

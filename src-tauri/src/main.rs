@@ -3,6 +3,7 @@
     windows_subsystem = "windows"
 )]
 
+mod archive;
 mod chess;
 mod db;
 mod engine;
@@ -77,6 +78,7 @@ use tokio::sync::Semaphore;
 #[derive(Derivative)]
 #[derivative(Default)]
 pub struct AppState {
+    archive: Mutex<Option<duckdb::Connection>>,
     duckdb_connection_pool:
         DashMap<String, Option<Arc<r2d2::Pool<duckdb::DuckdbConnectionManager>>>>,
     player_catalogs: DashMap<String, Arc<Mutex<Option<duckdb::Connection>>>>,
@@ -135,6 +137,13 @@ fn main() {
     let specta_builder = tauri_specta::Builder::new()
         .commands(tauri_specta::collect_commands!(
             close_splashscreen,
+            archive::report_index,
+            archive::report_details,
+            archive::report_inventory,
+            archive::store_summary,
+            archive::forget_summary,
+            archive::external_power,
+            db::analysis_games,
             vision::recognize_chess_image,
             get_best_moves,
             analyze_game,

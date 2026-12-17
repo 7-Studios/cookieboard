@@ -41,7 +41,7 @@ async function lastGameDate(database: DatabaseInfo | null): Promise<number | nul
 /**
  * Account sync (Accounts card and the Home database viewer): downloads the new
  * games, converts them into the account database, keeps the most recent games (as
- * many as the account's sync setting says, 100 by default) and the favorites, and
+ * many as the account's sync setting says, all by default) and the favorites, and
  * refreshes chess.com avatars.
  */
 export function useAccountSync() {

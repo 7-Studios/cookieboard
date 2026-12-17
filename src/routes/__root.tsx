@@ -28,6 +28,7 @@ import {
   tabsAtom,
 } from "@/state/atoms";
 import { keyMapAtom } from "@/state/keybinds";
+import { useAnalysisQueue } from "@/utils/accounts/useAnalysisQueue";
 import { openFile } from "@/utils/files";
 import { createTab } from "@/utils/tabs";
 
@@ -92,6 +93,7 @@ export const Route = createRootRouteWithContext<{
 });
 
 function RootLayout() {
+  useAnalysisQueue();
   const isNative = useAtomValue(nativeBarAtom);
   const navigate = useNavigate();
 
