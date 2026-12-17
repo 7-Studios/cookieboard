@@ -75,6 +75,25 @@ test("ten thousand games retain 1,000 detailed reports and older favorites witho
     const remaining = all.filter((f) => plan.protectedHashes.has(f.hash));
     const resumed = analysisPlan([account], scores, remaining, 1000);
     expect(resumed.queue).toHaveLength(0);
-    expect(resumed.coverage.a.done).toBe(10000);
+    expect(resumed.coverage.a).toEqual({ done: 100, total: 100 });
     expect(resumed.prune).toHaveLength(0);
+});
+
+test("coverage and the queue only include the chosen window of recent games", () => {
+    const history = Array.from({ length: 103 }, (_, i) => ({
+        ...games[0],
+        hash: String(i),
+        site: "https://lichess.org/" + i,
+    }));
+    const account = { key: "a", games: history, favorites: new Set([gameKey(history[102])]) };
+    const plan = analysisPlan([account], new Map(), [], 1000);
+    expect(plan.coverage.a).toEqual({ done: 0, total: 100 });
+    expect(plan.queue).toHaveLength(100);
+    expect(plan.queue.map((g) => g.hash)).not.toContain("100");
+    expect(plan.owners.has("102")).toBe(false);
+    expect(plan.protectedHashes.has("102")).toBe(true);
+    expect(analysisPlan([account], new Map(), [], 1000, 50).coverage.a.total).toBe(50);
+    const all = analysisPlan([account], new Map(), [], 1000, null);
+    expect(all.coverage.a.total).toBe(103);
+    expect(all.queue).toHaveLength(103);
 });

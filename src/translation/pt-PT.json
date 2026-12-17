@@ -657,6 +657,8 @@
     "Queue.Threads": "Threads da CPU",
     "Queue.Time": "Tempo de análise",
     "Queue.Title": "Cobertura de análise",
+    "Queue.Window": "Manter analisadas",
+    "Queue.WindowHint": "Por conta. Só as partidas mais recentes entram na cobertura e na fila; as mais antigas saem quando você joga novas.",
     "Report.AcplHint": "",
     "Report.Analysing": "",
     "Report.ApplyToTree": "Aplicar na árvore da partida",

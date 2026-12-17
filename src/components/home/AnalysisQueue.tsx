@@ -35,6 +35,7 @@ import {
   engineResources,
 } from "@/utils/accounts/analysisSettings";
 import { formatBytes } from "@/utils/accounts/retention";
+import { ANALYSIS_WINDOW } from "@/utils/accounts/analysisPlan";
 
 function ResourceFields() {
   const { t } = useTranslation();
@@ -119,6 +120,17 @@ export function AnalysisQueue({ expanded = false }: { expanded?: boolean }) {
         }))}
         allowDeselect={false}
         onChange={(v) => v && set({ ...settings, ms: Number(v) })}
+      />
+      <Select
+        label={t("Queue.Window")}
+        description={t("Queue.WindowHint")}
+        value={String(settings.window === undefined ? ANALYSIS_WINDOW : settings.window)}
+        data={[50, 100, 200, 300, 1000, null].map((n) => ({
+          value: String(n),
+          label: n === null ? t("Queue.All") : t("Queue.Last", { games: n }),
+        }))}
+        allowDeselect={false}
+        onChange={(v) => v && set({ ...settings, window: v === "null" ? null : Number(v) })}
       />
       <Select
         label={t("Queue.Keep")}

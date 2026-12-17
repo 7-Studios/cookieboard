@@ -19,7 +19,7 @@ import { automaticId, removeDetails, writeReport } from "@/utils/reports/files";
 import { buildReport } from "@/utils/reports/format";
 import { refreshReports } from "@/utils/reports/storage";
 import type { Session } from "@/utils/session";
-import { analysisPlan } from "./analysisPlan";
+import { ANALYSIS_WINDOW, analysisPlan } from "./analysisPlan";
 import {
     batchAtom,
     queuePausedAtom,
@@ -172,6 +172,8 @@ export function useAnalysisQueue() {
                 index,
                 files,
                 settings.keep,
+                // Settings saved before 1.1.2 have no window: use the default.
+                settings.window === undefined ? ANALYSIS_WINDOW : settings.window,
             );
             let bytes = files.reduce((n, f) => n + f.bytes, 0);
             // A one-off run covers every pending game, including games synced while it runs,
