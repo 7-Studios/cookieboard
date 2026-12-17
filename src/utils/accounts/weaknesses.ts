@@ -7,8 +7,12 @@ import { record, type Game } from "./stats";
 export const PHASES = ["opening", "middlegame", "endgame"] as const;
 export type Phase = (typeof PHASES)[number];
 export type Severity = "high" | "medium";
-/** Why an error counts as tilt: an earlier blunder in the same game, or the game's context. */
-export type TiltReason = "afterBlunder" | "flagged" | "streak";
+/**
+ * Why an error counts as tilt: a rushed error right after the player's own
+ * blunder, or the game's context ("flagged": probable tilt or marked by hand;
+ * "possible": possible tilt; "streak": a quick restart after two losses).
+ */
+export type TiltReason = "afterBlunder" | "flagged" | "possible" | "streak";
 
 export interface Example extends ErrorMove {
     game: Game;
@@ -46,8 +50,10 @@ export type Finding = Base &
 
 /** Fewer analysed games than this give no report-based findings. */
 export const MIN_ANALYZED = 10;
-/** Errors this many plies after one of the player's blunders count as tilt. */
-export const AFTER_BLUNDER_PLIES = 12;
+/** Errors up to this many plies (three own moves) after one of the player's blunders may count as tilt. */
+export const AFTER_BLUNDER_PLIES = 6;
+/** Below this winning chance the game is already lost: later errors say little about tilt. */
+const STILL_PLAYING = 15;
 
 export const score = (games: Game[]) => {
     const r = record(games);
@@ -66,13 +72,13 @@ export function lowClock(timeControl: string) {
  * hand), or started within 3 minutes of the end of a second consecutive loss
  * on the same account.
  */
-export function tiltContext(all: Game[], flagged: Set<Game>) {
+export function tiltContext(all: Game[], flagged: Set<Game>, strong: Set<Game> = flagged) {
     const context = new Map<Game, TiltReason>();
     const last = new Map<string, Game[]>();
     for (const g of all) {
         const previous = last.get(g.file) ?? [];
         const [before, prior] = previous.slice(-2);
-        if (flagged.has(g)) context.set(g, "flagged");
+        if (flagged.has(g)) context.set(g, strong.has(g) ? "flagged" : "possible");
         else if (
             prior?.result === "Lost" &&
             before?.result === "Lost" &&
@@ -96,6 +102,58 @@ function analyzed(games: Game[], scores: Map<string, Accuracy>) {
         if (!m || m.moves < 5) return [];
         return [{ game, side, m, phases: data!.patterns!.phases, accuracy: data![side] }] as const;
     });
+}
+
+/**
+ * Whether the player's move at `ply` was played much faster than their usual
+ * pace in that game, outside time trouble. Null when the game has no clocks.
+ */
+export function rushedMove(game: Game, ply: number) {
+    const limit = lowClock(game.time_control);
+    if (limit === null || game.clocks.length < 6) return null;
+    const inc = Number(game.time_control.split("+")[1] ?? 0);
+    // clocks[k] is the player's clock after their move k + 1.
+    const spent = (move: number) => {
+        const before = game.clocks[move - 2],
+            after = game.clocks[move - 1];
+        return before == null || after == null ? null : before + inc - after;
+    };
+    const times = game.clocks
+        .map((_, k) => (k ? spent(k + 1) : null))
+        .filter((t): t is number => t !== null && t >= 0)
+        .sort((a, b) => a - b);
+    const move = Math.ceil(ply / 2);
+    const own = spent(move),
+        before = game.clocks[move - 2];
+    if (own === null || before == null || times.length < 5) return null;
+    if (before < limit) return false;
+    const median = times[Math.floor(times.length / 2)];
+    return own <= Math.max(2, median * 0.5);
+}
+
+/**
+ * Whether an error is tilt, and why. Plain mistakes are not: a later error
+ * must be serious, made while the game was still alive and, when the game has
+ * clocks, played in a hurry. Only games of probable tilt (or marked by hand)
+ * count every error.
+ */
+export function tiltReason(
+    e: ErrorMove,
+    list: ErrorMove[],
+    game: Game,
+    reason: TiltReason | undefined,
+): TiltReason | null {
+    if (reason === "flagged") return reason;
+    const serious = e.kind === "blunder" || e.kind === "mistake";
+    if (!serious || (e.winBefore ?? 100) < STILL_PLAYING) return null;
+    const rushed = rushedMove(game, e.ply);
+    const hurried = rushed ?? e.kind === "blunder";
+    if (!hurried) return null;
+    if (reason) return reason;
+    const blunder = list.some(
+        (b) => b.kind === "blunder" && b.ply < e.ply && e.ply - b.ply <= AFTER_BLUNDER_PLIES,
+    );
+    return blunder ? "afterBlunder" : null;
 }
 
 const loss = (e: ErrorMove) => (e.winBefore ?? 0) - (e.winAfter ?? 0);
@@ -128,17 +186,11 @@ export function weaknesses(
     // Each stored error with the reason it counts as tilt, if any.
     const errors: Example[] = rows.flatMap((r) => {
         const list = r.m.mistakes ?? [];
-        return list.map((e) => {
-            const blunder = list.some(
-                (b) =>
-                    b.kind === "blunder" && b.ply < e.ply && e.ply - b.ply <= AFTER_BLUNDER_PLIES,
-            );
-            return {
-                ...e,
-                game: r.game,
-                tilt: context.get(r.game) ?? (blunder ? ("afterBlunder" as const) : null),
-            };
-        });
+        return list.map((e) => ({
+            ...e,
+            game: r.game,
+            tilt: tiltReason(e, list, r.game, context.get(r.game)),
+        }));
     });
     const detailed = rows.filter((r) => r.m.mistakes).length;
     const calm = errors.filter((e) => !e.tilt);
