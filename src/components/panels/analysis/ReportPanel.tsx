@@ -9,12 +9,14 @@ import EvalChart from "@/components/common/EvalChart";
 import ProgressButton from "@/components/common/ProgressButton";
 import { TreeStateContext } from "@/components/common/TreeStateContext";
 import { activeTabAtom, currentReportModalOpenAtom } from "@/state/atoms";
+import { queueProgressId, queueSavedAtom } from "@/utils/accounts/analysisSettings";
 import { getGameStats, getMainLine } from "@/utils/chess";
 import { resolveReportHash } from "@/utils/reports/storage";
 import ReportModal from "./ReportModal";
 import { AccuracyTiles, ReportSummary } from "./report/ReportSummary";
 import { MoveCoach } from "./report/MoveCoach";
 import { SavedReports } from "./report/SavedReports";
+import { useGameHash, useQueueAnalyzing } from "./report/useAutoOpenReport";
 
 function ReportPanel() {
   const { t } = useTranslation();
@@ -33,6 +35,11 @@ function ReportPanel() {
   const setActiveReport = useStore(store, (s) => s.setActiveReport);
   const mainLine = useMemo(() => getMainLine(root), [root]);
   const [currentHash, setCurrentHash] = useState<string | null>(null);
+  // The automatic analysis queue may be generating this game's report right now.
+  const fullHash = useGameHash();
+  const queueRunning = useQueueAnalyzing(fullHash);
+  const saved = useAtomValue(queueSavedAtom);
+  const savedHere = saved !== null && saved.hash === fullHash ? saved.at : null;
   useEffect(() => {
     let cancelled = false;
     // Re-resolved after a report run: a new report lives under the full main line.
@@ -43,7 +50,7 @@ function ReportPanel() {
     return () => {
       cancelled = true;
     };
-  }, [root.fen, mainLine, inProgress]);
+  }, [root.fen, mainLine, inProgress, savedHere]);
 
   const handleCancel = useCallback(() => {
     commands.cancelAnalysis(`report_${activeTab}`);
@@ -68,22 +75,38 @@ function ReportPanel() {
         setInProgress={setInProgress}
       />
       <Stack mb="lg" gap="0.4rem" mr="xs">
-        <ProgressButton
-          id={`report_${activeTab}`}
-          redoable
-          disabled={root.children.length === 0}
-          leftIcon={<IconZoomCheck size="0.875rem" />}
-          onClick={openReportingMode}
-          onCancel={handleCancel}
-          initInstalled={false}
-          labels={{
-            action: t("Board.Analysis.GenerateReport"),
-            completed: t("Board.Analysis.ReportGenerated"),
-            inProgress: t("Board.Analysis.GeneratingReport"),
-          }}
-          inProgress={inProgress}
-          setInProgress={setInProgress}
-        />
+        {queueRunning ? (
+          <ProgressButton
+            id={queueProgressId}
+            leftIcon={<IconZoomCheck size="0.875rem" />}
+            onClick={() => {}}
+            initInstalled={false}
+            labels={{
+              action: t("Report.QueueGenerating"),
+              completed: t("Report.QueueGenerating"),
+              inProgress: t("Report.QueueGenerating"),
+            }}
+            inProgress
+            setInProgress={() => {}}
+          />
+        ) : (
+          <ProgressButton
+            id={`report_${activeTab}`}
+            redoable
+            disabled={root.children.length === 0}
+            leftIcon={<IconZoomCheck size="0.875rem" />}
+            onClick={openReportingMode}
+            onCancel={handleCancel}
+            initInstalled={false}
+            labels={{
+              action: t("Board.Analysis.GenerateReport"),
+              completed: t("Board.Analysis.ReportGenerated"),
+              inProgress: t("Board.Analysis.GeneratingReport"),
+            }}
+            inProgress={inProgress}
+            setInProgress={setInProgress}
+          />
+        )}
 
         {activeReport && <MoveCoach report={activeReport} />}
 
@@ -102,12 +125,12 @@ function ReportPanel() {
 
         {!activeReport && (
           <Text size="sm" c="dimmed" ta="center">
-            {t("Report.GenerateHint")}
+            {t(queueRunning ? "Report.QueueHint" : "Report.GenerateHint")}
           </Text>
         )}
 
         <Paper withBorder p="md">
-          <EvalChart isAnalysing={inProgress} startAnalysis={openReportingMode} />
+          <EvalChart isAnalysing={inProgress || queueRunning} startAnalysis={openReportingMode} />
         </Paper>
 
         {activeReport && (

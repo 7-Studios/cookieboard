@@ -676,6 +676,8 @@
     "Report.NoSaved": "",
     "Report.Open": "",
     "Report.PhaseAccuracy": "",
+    "Report.QueueGenerating": "",
+    "Report.QueueHint": "",
     "Report.Saved": "",
     "Report.SaveFailed": "",
     "Report.SelectForCompare": "",
