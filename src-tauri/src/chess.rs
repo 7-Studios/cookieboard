@@ -51,7 +51,11 @@ pub struct EngineProcess {
 
 impl EngineProcess {
     async fn new(path: PathBuf) -> Result<(Self, EngineReader), Error> {
-        let mut base = BaseEngine::spawn(path).await?;
+        Self::new_with(path, false).await
+    }
+
+    async fn new_with(path: PathBuf, background: bool) -> Result<(Self, EngineReader), Error> {
+        let mut base = BaseEngine::spawn_with(path, background).await?;
         base.init_uci().await?;
         let reader = base.take_reader().ok_or(Error::EngineDisconnected)?;
 
@@ -534,7 +538,9 @@ pub async fn analyze_game(
     let path = PathBuf::from(&engine);
     let mut analysis: Vec<MoveAnalysis> = Vec::new();
 
-    let (mut proc, mut reader) = EngineProcess::new(path).await?;
+    // The account analysis queue (queueProgressId in analysisSettings.ts) runs unattended.
+    let background = id == "account-background";
+    let (mut proc, mut reader) = EngineProcess::new_with(path, background).await?;
 
     let fen = Fen::from_ascii(options.fen.as_bytes())?;
     let setup = fen.as_setup().clone();
