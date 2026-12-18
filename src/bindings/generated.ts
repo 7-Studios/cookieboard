@@ -627,7 +627,11 @@ export type GameStatus = "playing" | { finished: { result: GameResult } }
 export type GoMode = { t: "PlayersTime"; c: PlayersTime } | { t: "Depth"; c: number } | { t: "Time"; c: number } | { t: "Nodes"; c: number } | { t: "Infinite" }
 export type IndexedScore = { score: ReportScore; patterns: Patterns | null }
 export type MoveAnalysis = { best: BestMoves[]; novelty: boolean; is_sacrifice: boolean }
-export type MovePattern = { moves: number; meanLoss: number | null; averageCpLoss: number; counts: ErrorCounts; errors: number[] | null; final_win: number | null; missedTactics: number | null; hadWinningPosition: boolean | null; hadLosingPosition: boolean | null; mistakes: ErrorMove[] | null }
+export type MovePattern = { moves: number; meanLoss: number | null; averageCpLoss: number; counts: ErrorCounts; errors: number[] | null; final_win: number | null; missedTactics: number | null; hadWinningPosition: boolean | null; hadLosingPosition: boolean | null; mistakes: ErrorMove[] | null;
+/**
+ * One character per own move, in order: the index in CLASSIFICATIONS, or '-'.
+ */
+classes: string | null }
 export type NormalizedGame = { id: number; fen: string; event: string; site: string; date?: string | null; time?: string | null; round?: string | null; white: string; white_elo?: number | null; black: string; black_elo?: number | null; result: Outcome; ply_count?: number | null; moves: string; time_control?: string | null; other?: Partial<{ [key in string]: string }> | null }
 export type OpeningBookConfig = { path: string; maxPly?: bigint }
 export type OutOpening = { name: string; fen: string }

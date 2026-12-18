@@ -35,6 +35,7 @@ function score(accuracy: number, errors: number[] = []): Accuracy {
         hadWinningPosition: null,
         hadLosingPosition: null,
         mistakes: null,
+        classes: null,
     };
     return {
         white: accuracy,

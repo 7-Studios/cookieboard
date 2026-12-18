@@ -65,6 +65,8 @@ pub struct MovePattern {
     #[serde(rename = "hadLosingPosition")]
     had_losing_position: Option<bool>,
     mistakes: Option<Vec<ErrorMove>>,
+    /// One character per own move, in order: the index in CLASSIFICATIONS, or '-'.
+    classes: Option<String>,
 }
 
 #[derive(serde::Serialize, serde::Deserialize, specta::Type)]

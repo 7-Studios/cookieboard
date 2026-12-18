@@ -60,6 +60,7 @@ function score(s: Side): Accuracy {
         hadWinningPosition: s.winning ?? false,
         hadLosingPosition: false,
         mistakes: s.mistakes === undefined ? null : s.mistakes,
+        classes: null,
     };
     const [opening, middlegame, endgame] = s.phases ?? [84, 82, 81];
     const both = (v: number | null) => ({ white: v, black: v });
