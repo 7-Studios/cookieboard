@@ -156,3 +156,19 @@ export function applyViewer(
     });
     return keyed.map((k) => k.g);
 }
+
+const fold = (s: string) =>
+    s
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase();
+
+/** Whether either player's name contains the query (case and accents ignored). */
+export function matchesPlayer(
+    game: Pick<NormalizedGame, "white" | "black">,
+    query: string,
+): boolean {
+    const q = fold(query.trim());
+    if (!q) return true;
+    return fold(game.white ?? "").includes(q) || fold(game.black ?? "").includes(q);
+}

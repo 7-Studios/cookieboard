@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { NormalizedGame } from "@/bindings";
 import { CLASSIFICATIONS, type ClassificationCounts } from "@/utils/classification/types";
-import { applyViewer, NO_FILTERS, type ViewerSort } from "@/utils/viewerFilters";
+import { applyViewer, matchesPlayer, NO_FILTERS, type ViewerSort } from "@/utils/viewerFilters";
 
 const counts = (extra: Partial<ClassificationCounts> = {}) =>
     ({
@@ -92,5 +92,15 @@ describe("applyViewer", () => {
         expect(run("recent", { ...NO_FILTERS, moves: ["brilliant"] })).toEqual([1]);
         expect(run("recent", { ...NO_FILTERS, moves: ["brilliant"] }, null)).toEqual([1, 3]);
         expect(run("recent", { ...NO_FILTERS, analyzed: true })).toEqual([1, 2, 3]);
+    });
+});
+
+describe("matchesPlayer", () => {
+    const g = { white: "Luk7oTemido", black: "José_Silva" };
+    it("matches either player, ignoring case and accents", () => {
+        expect(matchesPlayer(g, "temido")).toBe(true);
+        expect(matchesPlayer(g, "jose")).toBe(true);
+        expect(matchesPlayer(g, "  ")).toBe(true);
+        expect(matchesPlayer(g, "magnus")).toBe(false);
     });
 });

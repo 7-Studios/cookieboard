@@ -15,10 +15,18 @@ import {
   Stack,
   Switch,
   Text,
+  TextInput,
   Tooltip,
   UnstyledButton,
 } from "@mantine/core";
-import { IconFilter, IconRefresh, IconStar, IconStarFilled } from "@tabler/icons-react";
+import {
+  IconFilter,
+  IconRefresh,
+  IconSearch,
+  IconStar,
+  IconStarFilled,
+  IconX,
+} from "@tabler/icons-react";
 import { notifications } from "@mantine/notifications";
 import { useNavigate } from "@tanstack/react-router";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
@@ -50,6 +58,7 @@ import type { Speed } from "@/utils/gameDisplay";
 import {
   activeFilterCount,
   applyViewer,
+  matchesPlayer,
   NO_FILTERS,
   needsStats,
   OWNER_SORTS,
@@ -331,6 +340,7 @@ export function DatabaseViewer() {
   const [stored, setStored] = useAtom(viewerDatabaseAtom);
   const [sort, setSort] = useAtom(viewerSortAtom);
   const [visible, setVisible] = useState(PAGE);
+  const [search, setSearch] = useState("");
 
   const { data: databases } = useSWR("databases", getDatabases);
   const usable = (databases ?? []).filter((d): d is SuccessDatabaseInfo => d.type === "success");
@@ -418,11 +428,12 @@ export function DatabaseViewer() {
         owner,
         stats: (g) => stats?.get(g.id),
         isFavorite: (g) => favorites.has(gameKey(g)),
-      }),
+      }).filter((g) => matchesPlayer(g, search)),
     // effectiveFilters is rebuilt each render; its JSON is stable.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [data, effectiveSort, JSON.stringify(effectiveFilters), owner, stats, favorites],
+    [data, effectiveSort, JSON.stringify(effectiveFilters), owner, stats, favorites, search],
   );
+  const narrowed = activeFilterCount(effectiveFilters) > 0 || search.trim() !== "";
   const waitingStats = withStats && statsLoading && !stats;
   const shown = games.slice(0, visible);
   const hasMore = loadAll ? games.length > visible : (data?.length ?? 0) >= visible;
@@ -446,7 +457,7 @@ export function DatabaseViewer() {
           <Text fw={600} size="lg">
             {t("Home.DatabaseViewer.Title")}
           </Text>
-          {activeFilterCount(effectiveFilters) > 0 && !waitingStats && (
+          {narrowed && !waitingStats && (
             <Badge variant="light" radius="sm">
               {t("Home.DatabaseViewer.Matches", { n: games.length })}
             </Badge>
@@ -479,6 +490,31 @@ export function DatabaseViewer() {
               setStored(v);
               setVisible(PAGE);
             }}
+          />
+          <TextInput
+            size="xs"
+            w={200}
+            leftSection={<IconSearch size="0.9rem" />}
+            placeholder={t("Home.DatabaseViewer.SearchPlayer")}
+            aria-label={t("Home.DatabaseViewer.SearchPlayer")}
+            value={search}
+            onChange={(e) => {
+              setSearch(e.currentTarget.value);
+              setVisible(PAGE);
+            }}
+            rightSection={
+              search ? (
+                <ActionIcon
+                  size="sm"
+                  variant="subtle"
+                  color="gray"
+                  onClick={() => setSearch("")}
+                  aria-label={t("Home.DatabaseViewer.ClearSearch")}
+                >
+                  <IconX size="0.8rem" />
+                </ActionIcon>
+              ) : null
+            }
           />
           <Select
             size="xs"
