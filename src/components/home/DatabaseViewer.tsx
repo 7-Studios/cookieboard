@@ -1,18 +1,24 @@
 import {
   ActionIcon,
+  Badge,
   Button,
   Card,
   Center,
+  Chip,
   Group,
+  Indicator,
   Loader,
+  MultiSelect,
+  Popover,
   SegmentedControl,
   Select,
   Stack,
+  Switch,
   Text,
   Tooltip,
   UnstyledButton,
 } from "@mantine/core";
-import { IconRefresh, IconStar, IconStarFilled } from "@tabler/icons-react";
+import { IconFilter, IconRefresh, IconStar, IconStarFilled } from "@tabler/icons-react";
 import { notifications } from "@mantine/notifications";
 import { useNavigate } from "@tanstack/react-router";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
@@ -38,12 +44,173 @@ import { getDatabases, query_games, type SuccessDatabaseInfo } from "@/utils/db"
 import { accountOwner } from "@/utils/gameDisplay";
 import { ClassificationIcon } from "@/components/icons/classification/ClassificationIcon";
 import { nonZeroCounts, playerSide } from "@/utils/reports/counts";
-import { useGameReportStats } from "@/utils/reports/latest";
+import { gameReportStats, useGameReportStats } from "@/utils/reports/latest";
+import { CLASSIFICATIONS, type Classification } from "@/utils/classification/types";
+import type { Speed } from "@/utils/gameDisplay";
+import {
+  activeFilterCount,
+  applyViewer,
+  NO_FILTERS,
+  needsStats,
+  OWNER_SORTS,
+  type ViewerFilters,
+  type ViewerSort,
+  VIEWER_SORTS,
+} from "@/utils/viewerFilters";
 import { createTab } from "@/utils/tabs";
 import classes from "./DatabaseViewer.module.css";
 
 const viewerDatabaseAtom = atomWithStorage<string | null>("home-db-viewer-database", null);
-const viewerSortAtom = atomWithStorage<"recent" | "favorites">("home-db-viewer-sort", "recent");
+const viewerSortAtom = atomWithStorage<ViewerSort>("home-db-viewer-sort", "recent");
+const viewerFiltersAtom = atomWithStorage<ViewerFilters>("home-db-viewer-filters", NO_FILTERS);
+
+const SPEEDS: Speed[] = ["bullet", "blitz", "rapid", "classical", "daily"];
+
+/** Report stats of many games, a few at a time (shared cache with the cards). */
+async function loadAllStats(games: NormalizedGame[]) {
+  const out = new Map<number, Awaited<ReturnType<typeof gameReportStats>>>();
+  const queue = [...games];
+  const worker = async () => {
+    for (let g = queue.shift(); g; g = queue.shift()) {
+      try {
+        out.set(g.id, await gameReportStats(g));
+      } catch {
+        out.set(g.id, null);
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: 6 }, worker));
+  return out;
+}
+
+/** Filters popover: result, color, pace, move types, analyzed only. */
+function FiltersButton({
+  filters,
+  onChange,
+  hasOwner,
+  disabled,
+}: {
+  filters: ViewerFilters;
+  onChange: (f: ViewerFilters) => void;
+  hasOwner: boolean;
+  disabled: boolean;
+}) {
+  const { t } = useTranslation();
+  const count = activeFilterCount(filters);
+  const set = (patch: Partial<ViewerFilters>) => onChange({ ...filters, ...patch });
+  return (
+    <Popover width={320} position="bottom-end" shadow="md" withArrow>
+      <Popover.Target>
+        <Indicator label={count} size={16} disabled={count === 0} offset={4}>
+          <Button
+            size="xs"
+            variant={count ? "light" : "default"}
+            leftSection={<IconFilter size="0.9rem" />}
+            disabled={disabled}
+          >
+            {t("Home.DatabaseViewer.Filters")}
+          </Button>
+        </Indicator>
+      </Popover.Target>
+      <Popover.Dropdown>
+        <Stack gap="sm">
+          <Stack gap={4}>
+            <Text size="xs" fw={600} c="dimmed">
+              {t("Home.DatabaseViewer.Filter.Result")}
+            </Text>
+            <SegmentedControl
+              size="xs"
+              fullWidth
+              disabled={!hasOwner}
+              value={filters.result}
+              onChange={(v) => set({ result: v as ViewerFilters["result"] })}
+              data={[
+                { value: "all", label: t("Home.DatabaseViewer.Filter.All") },
+                { value: "win", label: t("Databases.Result.win") },
+                { value: "draw", label: t("Databases.Result.draw") },
+                { value: "loss", label: t("Databases.Result.loss") },
+              ]}
+            />
+          </Stack>
+          <Stack gap={4}>
+            <Text size="xs" fw={600} c="dimmed">
+              {t("Home.DatabaseViewer.Filter.Color")}
+            </Text>
+            <SegmentedControl
+              size="xs"
+              fullWidth
+              disabled={!hasOwner}
+              value={filters.color}
+              onChange={(v) => set({ color: v as ViewerFilters["color"] })}
+              data={[
+                { value: "all", label: t("Home.DatabaseViewer.Filter.All") },
+                { value: "white", label: t("Home.DatabaseViewer.Filter.White") },
+                { value: "black", label: t("Home.DatabaseViewer.Filter.Black") },
+              ]}
+            />
+          </Stack>
+          <Stack gap={4}>
+            <Text size="xs" fw={600} c="dimmed">
+              {t("Home.DatabaseViewer.Filter.Pace")}
+            </Text>
+            <Chip.Group
+              multiple
+              value={filters.speeds}
+              onChange={(v) => set({ speeds: v as Speed[] })}
+            >
+              <Group gap={6}>
+                {SPEEDS.map((speed) => (
+                  <Chip key={speed} value={speed} size="xs">
+                    {t(`Databases.Speed.${speed}`)}
+                  </Chip>
+                ))}
+              </Group>
+            </Chip.Group>
+          </Stack>
+          <MultiSelect
+            size="xs"
+            label={t("Home.DatabaseViewer.Filter.Moves")}
+            description={t(
+              hasOwner
+                ? "Home.DatabaseViewer.Filter.MovesMine"
+                : "Home.DatabaseViewer.Filter.MovesAny",
+            )}
+            placeholder={t("Home.DatabaseViewer.Filter.MovesPlaceholder")}
+            clearable
+            value={filters.moves}
+            onChange={(v) => set({ moves: v as Classification[] })}
+            data={CLASSIFICATIONS.map((c) => ({ value: c, label: t(`Classification.${c}`) }))}
+            renderOption={({ option }) => (
+              <Group gap={8} wrap="nowrap">
+                <ClassificationIcon
+                  classification={option.value as Classification}
+                  size={16}
+                  title={false}
+                />
+                {option.label}
+              </Group>
+            )}
+            comboboxProps={{ withinPortal: false }}
+          />
+          <Switch
+            size="sm"
+            label={t("Home.DatabaseViewer.Filter.Analyzed")}
+            checked={filters.analyzed}
+            onChange={(e) => set({ analyzed: e.currentTarget.checked })}
+          />
+          <Button
+            size="xs"
+            variant="subtle"
+            disabled={count === 0}
+            onClick={() => onChange(NO_FILTERS)}
+          >
+            {t("Home.DatabaseViewer.Filter.Clear")}
+          </Button>
+        </Stack>
+      </Popover.Dropdown>
+    </Popover>
+  );
+}
 
 const PAGE = 20;
 /** Databases up to this size are loaded whole, so "favorites first" can sort them. */
@@ -220,15 +387,43 @@ export function DatabaseViewer() {
       ).data,
   );
 
-  const games = useMemo(() => {
-    const all = data ?? [];
-    if (sort !== "favorites" || !loadAll) return all;
-    // Stable: favorites first, each group still newest first.
-    return [
-      ...all.filter((g) => favorites.has(gameKey(g))),
-      ...all.filter((g) => !favorites.has(gameKey(g))),
-    ];
-  }, [data, sort, loadAll, favorites]);
+  const [storedFilters, setFilters] = useAtom(viewerFiltersAtom);
+  // Older saved settings may miss fields.
+  const filters: ViewerFilters = { ...NO_FILTERS, ...storedFilters };
+  // Owner-only orders and filters fall back when the database has no owner.
+  const effectiveSort: ViewerSort = !loadAll
+    ? "recent"
+    : !owner && OWNER_SORTS.has(sort)
+      ? "recent"
+      : VIEWER_SORTS.includes(sort)
+        ? sort
+        : "recent";
+  const effectiveFilters: ViewerFilters = !loadAll
+    ? NO_FILTERS
+    : owner
+      ? filters
+      : { ...filters, result: "all", color: "all" };
+  const withStats = needsStats(effectiveSort, effectiveFilters);
+  const { data: stats, isLoading: statsLoading } = useSWR(
+    withStats && data ? ["home-db-viewer-stats", file, data.length, data[0]?.id ?? 0] : null,
+    () => loadAllStats(data ?? []),
+    { revalidateOnFocus: false },
+  );
+
+  const games = useMemo(
+    () =>
+      applyViewer(data ?? [], {
+        sort: effectiveSort,
+        filters: effectiveFilters,
+        owner,
+        stats: (g) => stats?.get(g.id),
+        isFavorite: (g) => favorites.has(gameKey(g)),
+      }),
+    // effectiveFilters is rebuilt each render; its JSON is stable.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [data, effectiveSort, JSON.stringify(effectiveFilters), owner, stats, favorites],
+  );
+  const waitingStats = withStats && statsLoading && !stats;
   const shown = games.slice(0, visible);
   const hasMore = loadAll ? games.length > visible : (data?.length ?? 0) >= visible;
 
@@ -247,9 +442,16 @@ export function DatabaseViewer() {
   return (
     <Card shadow="sm" p="md" radius="md" withBorder>
       <Group justify="space-between" mb="sm" wrap="wrap" gap="sm">
-        <Text fw={600} size="lg">
-          {t("Home.DatabaseViewer.Title")}
-        </Text>
+        <Group gap="xs">
+          <Text fw={600} size="lg">
+            {t("Home.DatabaseViewer.Title")}
+          </Text>
+          {activeFilterCount(effectiveFilters) > 0 && !waitingStats && (
+            <Badge variant="light" radius="sm">
+              {t("Home.DatabaseViewer.Matches", { n: games.length })}
+            </Badge>
+          )}
+        </Group>
         <Group gap="sm" wrap="wrap">
           {owner && (
             <Tooltip label={t("Home.Accounts.SyncGames")} multiline w={260}>
@@ -278,21 +480,30 @@ export function DatabaseViewer() {
               setVisible(PAGE);
             }}
           />
-          <SegmentedControl
+          <Select
             size="xs"
-            value={loadAll ? sort : "recent"}
+            w={240}
+            allowDeselect={false}
+            aria-label={t("Home.DatabaseViewer.SortBy")}
+            value={effectiveSort}
             onChange={(v) => {
-              setSort(v as "recent" | "favorites");
+              setSort((v ?? "recent") as ViewerSort);
               setVisible(PAGE);
             }}
-            data={[
-              { value: "recent", label: t("Home.DatabaseViewer.Recent") },
-              {
-                value: "favorites",
-                label: t("Home.DatabaseViewer.FavoritesFirst"),
-                disabled: !loadAll,
-              },
-            ]}
+            data={VIEWER_SORTS.map((value) => ({
+              value,
+              label: t(`Home.DatabaseViewer.Sort.${value}`),
+              disabled: value !== "recent" && (!loadAll || (OWNER_SORTS.has(value) && !owner)),
+            }))}
+          />
+          <FiltersButton
+            filters={filters}
+            onChange={(f) => {
+              setFilters(f);
+              setVisible(PAGE);
+            }}
+            hasOwner={!!owner}
+            disabled={!loadAll}
           />
         </Group>
       </Group>
@@ -300,13 +511,24 @@ export function DatabaseViewer() {
         <Center h={120}>
           <Text c="dimmed">{t("Home.DatabaseViewer.NoDatabases")}</Text>
         </Center>
-      ) : isLoading && !data ? (
+      ) : (isLoading && !data) || waitingStats ? (
         <Center h={120}>
-          <Loader size="sm" />
+          <Stack align="center" gap={6}>
+            <Loader size="sm" />
+            {waitingStats && (
+              <Text size="xs" c="dimmed">
+                {t("Home.DatabaseViewer.LoadingStats")}
+              </Text>
+            )}
+          </Stack>
         </Center>
       ) : shown.length === 0 ? (
         <Center h={120}>
-          <Text c="dimmed">{t("Home.DatabaseViewer.NoGames")}</Text>
+          <Text c="dimmed">
+            {(data?.length ?? 0) > 0
+              ? t("Home.DatabaseViewer.NoMatches")
+              : t("Home.DatabaseViewer.NoGames")}
+          </Text>
         </Center>
       ) : (
         <Stack gap={6}>

@@ -57,43 +57,50 @@ export async function latestStockfishReportByHash(hash: string): Promise<GameRep
     return latest;
 }
 
-/**
- * Accuracy, Game Rating and move counts of both players from the game's newest Stockfish
- * report; undefined while loading, null without one.
- */
-export function useGameReportStats(game: {
+type StatsGame = {
     moves: string;
     fen: string;
     white_elo?: number | null;
     black_elo?: number | null;
-}): Record<Side, SideStats> | null | undefined {
-    const { data } = useSWR(
-        ["game-report-stats", game.fen, game.moves, game.white_elo, game.black_elo],
-        async () => {
-            const tree = await parsePGN(game.moves, game.fen);
-            const hash = await gameHash(tree.root.fen, getMainLine(tree.root));
-            const summary = await storedStats(hash, game);
-            if (summary) return summary;
-            const report = await latestStockfishReportByHash(hash);
-            if (!report) return null;
-            const ratings = reportGameRatings(report, {
-                white: game.white_elo,
-                black: game.black_elo,
-            });
-            return {
-                white: {
-                    accuracy: report.summary.white.accuracy,
-                    gameRating: ratings.white,
-                    counts: report.summary.white.counts,
-                },
-                black: {
-                    accuracy: report.summary.black.accuracy,
-                    gameRating: ratings.black,
-                    counts: report.summary.black.counts,
-                },
-            };
+};
+
+/**
+ * Accuracy, Game Rating and move counts of both players from the game's newest
+ * Stockfish report, or null without one.
+ */
+export async function gameReportStats(game: StatsGame): Promise<Record<Side, SideStats> | null> {
+    const tree = await parsePGN(game.moves, game.fen);
+    const hash = await gameHash(tree.root.fen, getMainLine(tree.root));
+    const summary = await storedStats(hash, game);
+    if (summary) return summary;
+    const report = await latestStockfishReportByHash(hash);
+    if (!report) return null;
+    const ratings = reportGameRatings(report, {
+        white: game.white_elo,
+        black: game.black_elo,
+    });
+    return {
+        white: {
+            accuracy: report.summary.white.accuracy,
+            gameRating: ratings.white,
+            counts: report.summary.white.counts,
         },
-        { revalidateOnFocus: false },
-    );
+        black: {
+            accuracy: report.summary.black.accuracy,
+            gameRating: ratings.black,
+            counts: report.summary.black.counts,
+        },
+    };
+}
+
+/** SWR key of a game's report stats (shared by the cards and the viewer's sorting). */
+export const gameReportStatsKey = (game: StatsGame) =>
+    ["game-report-stats", game.fen, game.moves, game.white_elo, game.black_elo] as const;
+
+/** {@link gameReportStats} as a hook: undefined while loading. */
+export function useGameReportStats(game: StatsGame): Record<Side, SideStats> | null | undefined {
+    const { data } = useSWR(gameReportStatsKey(game), () => gameReportStats(game), {
+        revalidateOnFocus: false,
+    });
     return data;
 }
