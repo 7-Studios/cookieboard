@@ -322,7 +322,16 @@ function Board({
     : tactic && reportMove
       ? reportState.active?.analysis[reportMove.ply - 1]?.best[0]?.score
       : (currentNode.score ?? reportScore(reportState.active, reportMove, currentNode));
+  // After a blunder the board explains it with the opponent's reply (red arrow below);
+  // the blue best-move and engine arrows would only crowd it.
+  const blunderReply =
+    !(practicing && practiceState.phase === "waiting") &&
+    currentClassification === "blunder" &&
+    currentClassified
+      ? findBestReply(reportState, currentClassified)
+      : null;
   const missedBest =
+    !blunderReply &&
     reportMove?.bestUci &&
     reportMove.classification &&
     !MISSED_BEST_EXEMPT.has(reportMove.classification) &&
@@ -343,7 +352,7 @@ function Board({
       ),
     );
   }
-  if (!missedBest && showArrows && evalOpen && arrows.size > 0 && pos) {
+  if (!missedBest && !blunderReply && showArrows && evalOpen && arrows.size > 0 && pos) {
     const entries = Array.from(arrows.entries()).sort((a, b) => a[0] - b[0]);
     for (const [i, moves] of entries) {
       if (i < 4) {
@@ -443,20 +452,17 @@ function Board({
 
   // CookieBoard: after a blunder, the opponent's best reply is shown straight away
   // (chess.com's red arrow), without opening the explanation.
-  if (!awaitingMove && currentClassification === "blunder" && currentClassified) {
-    const reply = findBestReply(reportState, currentClassified);
-    if (reply && reply.length >= 4) {
-      const from = reply.slice(0, 2) as Key;
-      const to = reply.slice(2, 4) as Key;
-      shapes = shapes.concat(
-        {
-          orig: to,
-          below: true,
-          customSvg: { html: squareHighlightSvg(ARROW_COLORS.orange, 0.5), center: "orig" },
-        },
-        styledArrow(from, to, orientation, ARROW_COLORS.red),
-      );
-    }
+  if (blunderReply && blunderReply.length >= 4) {
+    const from = blunderReply.slice(0, 2) as Key;
+    const to = blunderReply.slice(2, 4) as Key;
+    shapes = shapes.concat(
+      {
+        orig: to,
+        below: true,
+        customSvg: { html: squareHighlightSvg(ARROW_COLORS.orange, 0.5), center: "orig" },
+      },
+      styledArrow(from, to, orientation, ARROW_COLORS.red),
+    );
   }
 
   // CookieBoard: classification mark in the top-right corner of the destination square.
