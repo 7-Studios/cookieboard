@@ -336,3 +336,46 @@
 .tiltLink:hover {
   text-decoration: underline;
 }
+
+/* Views inside the selected section (e.g. Weak points · Time use · Tilt). */
+.subnav {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  padding-bottom: 2px;
+  border-bottom: 1px solid var(--cb-divider);
+}
+.subnav button {
+  position: relative;
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px 10px 0 0;
+  background: transparent;
+  color: var(--cb-text-muted);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.subnav button:hover {
+  color: var(--cb-text);
+  background: var(--cb-surface);
+}
+.subnav button[aria-current="page"] {
+  color: var(--cb-text);
+}
+.subnav button[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: -3px;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--cb-caramel);
+}
+.subnav button:focus-visible {
+  outline: 2px solid var(--cb-caramel);
+  outline-offset: -2px;
+}
