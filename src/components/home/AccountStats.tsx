@@ -33,8 +33,18 @@ import { Activity } from "./PersonalCardPanels/StatsActivity";
 import { Ratings, Performance } from "./PersonalCardPanels/StatsRatings";
 import { Results, Ranking, TimeControls } from "./PersonalCardPanels/StatsResults";
 import { StatsWeaknesses } from "./PersonalCardPanels/StatsWeaknesses";
+import { StatsTime } from "./PersonalCardPanels/StatsTime";
 import OpeningsPanel from "./PersonalCardPanels/OpeningsPanel";
 import css from "./AccountStats.module.css";
+
+/** Stats views, grouped so the top bar stays short. The view id is kept in the URL. */
+const SECTIONS = [
+  { id: "overview", views: ["overview"] },
+  { id: "progress", views: ["ratings", "activity"] },
+  { id: "openings", views: ["openings"] },
+  { id: "play", views: ["weak", "time", "tilt"] },
+];
+const VIEWS = SECTIONS.flatMap((s) => s.views);
 
 export default function AccountStats({
   sources,
@@ -57,7 +67,24 @@ export default function AccountStats({
   const [side, setSide] = useState("all");
   // The view lives in the URL so the back button returns to it.
   const navigate = useNavigate();
-  const tab = useSearch({ from: "/accounts" }).view ?? "overview";
+  const requested = useSearch({ from: "/accounts" }).view ?? "overview";
+  const tab = VIEWS.includes(requested) ? requested : "overview";
+  const section = SECTIONS.find((g) => g.views.includes(tab))!;
+  const viewLabels: Record<string, string> = {
+    overview: t("Home.Personal.Overview"),
+    ratings: t("Home.Personal.Ratings"),
+    activity: t("Home.Personal.Activity"),
+    openings: t("Home.Personal.Openings"),
+    weak: t("Weak.Tab"),
+    time: t("Time.Tab"),
+    tilt: t("Tilt.Tab"),
+  };
+  const sectionLabels: Record<string, string> = {
+    overview: t("Home.Personal.Overview"),
+    progress: t("Stats.Progress"),
+    openings: t("Home.Personal.Openings"),
+    play: t("Stats.YourPlay"),
+  };
   const setTab = (view: string) =>
     void navigate({ to: "/accounts", search: (prev) => ({ ...prev, view }) });
   const [pool, setPool] = useState("");
@@ -194,23 +221,25 @@ export default function AccountStats({
           )}
           <SegmentedControl
             size="sm"
-            value={tab}
-            onChange={setTab}
-            data={["overview", "ratings", "openings", "activity", "weak", "tilt"].map(
-              (value, i) => ({
-                value,
-                label: [
-                  t("Home.Personal.Overview"),
-                  t("Home.Personal.Ratings"),
-                  t("Home.Personal.Openings"),
-                  t("Home.Personal.Activity"),
-                  t("Weak.Tab"),
-                  t("Tilt.Tab"),
-                ][i],
-              }),
-            )}
+            value={section.id}
+            onChange={(id) => setTab(SECTIONS.find((g) => g.id === id)!.views[0])}
+            data={SECTIONS.map((g) => ({ value: g.id, label: sectionLabels[g.id] }))}
           />
         </Group>
+        {section.views.length > 1 && (
+          <nav className={css.subnav} aria-label={sectionLabels[section.id]}>
+            {section.views.map((view) => (
+              <button
+                key={view}
+                type="button"
+                aria-current={tab === view ? "page" : undefined}
+                onClick={() => setTab(view)}
+              >
+                {viewLabels[view]}
+              </button>
+            ))}
+          </nav>
+        )}
         <div className={css.filters}>
           {sources.length > 1 && (
             <Select
@@ -390,6 +419,12 @@ export default function AccountStats({
                 scores={scores}
                 context={context}
               />
+            ) : (
+              !error && <small>{t("Common.Loading")}</small>
+            ))}
+          {tab === "time" &&
+            (scores ? (
+              <StatsTime games={games} scores={scores} speedLabel={speedLabel} />
             ) : (
               !error && <small>{t("Common.Loading")}</small>
             ))}
