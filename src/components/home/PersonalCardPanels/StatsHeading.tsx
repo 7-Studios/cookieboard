@@ -13,7 +13,7 @@ export function Heading({
   return (
     <Group justify="space-between" gap="xs">
       <h3 className={css.heading}>
-        {icon}
+        <span className={css.headingIcon}>{icon}</span>
         {children}
       </h3>
       {extra}
