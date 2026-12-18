@@ -576,7 +576,11 @@ earlyStop?: boolean;
 /**
  * Lines per position (default 2). The opening trainer asks for more.
  */
-multipv?: number | null }
+multipv?: number | null;
+/**
+ * CPU priority of the engine (default high, the OS default).
+ */
+priority?: EnginePriority }
 export type BestMoves = { nodes: number; depth: number; score: Score; uciMoves: string[]; sanMoves: string[]; multipv: number; nps: number }
 export type BestMovesPayload = { bestLines: BestMoves[]; engine: string; tab: string; fen: string; moves: string[]; progress: number }
 export type ClockUpdateEvent = { gameId: string; whiteTime: bigint | null; blackTime: bigint | null }
@@ -585,6 +589,24 @@ export type DatabaseProgress = { id: string; progress: number }
 export type DrawReason = "stalemate" | "insufficientMaterial" | "threefoldRepetition" | "fiftyMoveRule" | "agreement"
 export type EngineConfig = { name: string; options: UciOptionConfig[] }
 export type EngineLog = { type: "gui"; value: string } | { type: "engine"; value: string }
+/**
+ * CPU priority of an engine process. Reports the user starts run at `High`; the
+ * account analysis queue uses the priority chosen in its settings.
+ */
+export type EnginePriority =
+/**
+ * The OS default, like any other app: fastest, competes with what the user is doing.
+ */
+"high" |
+/**
+ * Lowest nice / below normal: still on the fast cores, yields the CPU to the user.
+ */
+"normal" |
+/**
+ * Background: macOS keeps it on the efficiency cores (cooler, less battery, but on
+ * an M4 ~20% slower per game and ~6 plies shallower); idle priority on Windows.
+ */
+"low"
 export type EngineOption = { name: string; value: string }
 export type EngineOptions = { fen: string; moves: string[]; extraOptions: EngineOption[] }
 export type ErrorCounts = { blunder: number; mistake: number; miss: number | null; inaccuracy: number | null }

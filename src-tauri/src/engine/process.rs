@@ -1,7 +1,7 @@
 use std::{fmt::Display, path::PathBuf, process::Stdio};
 
 use log::error;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use specta::Type;
 use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines},
@@ -33,29 +33,48 @@ pub struct BaseEngine {
     logs: Vec<EngineLog>,
 }
 
+/// CPU priority of an engine process. Reports the user starts run at `High`; the
+/// account analysis queue uses the priority chosen in its settings.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum EnginePriority {
+    /// The OS default, like any other app: fastest, competes with what the user is doing.
+    #[default]
+    High,
+    /// Lowest nice / below normal: still on the fast cores, yields the CPU to the user.
+    Normal,
+    /// Background: macOS keeps it on the efficiency cores (cooler, less battery, but on
+    /// an M4 ~20% slower per game and ~6 plies shallower); idle priority on Windows.
+    Low,
+}
+
 #[cfg(target_os = "windows")]
 const BELOW_NORMAL_PRIORITY_CLASS: u32 = 0x0000_4000;
+#[cfg(target_os = "windows")]
+const IDLE_PRIORITY_CLASS: u32 = 0x0000_0040;
 
-/// Best effort: a failure leaves the engine at normal priority.
+/// Best effort: a failure leaves the engine at the default priority.
 #[cfg(unix)]
-fn lower_priority(pid: u32) {
+fn set_priority(pid: u32, priority: EnginePriority) {
+    if priority == EnginePriority::High {
+        return;
+    }
     // SAFETY: setpriority only reads its integer arguments.
     unsafe {
-        // Only nice: the Darwin background band (PRIO_DARWIN_BG) pins the engine to the
-        // efficiency cores, which cut its depth from ~22 to ~16 and made the queue ~20%
-        // slower on an M4. Nice still yields the CPU to anything the user is doing.
         libc::setpriority(libc::PRIO_PROCESS as _, pid as _, 19);
+        #[cfg(target_os = "macos")]
+        if priority == EnginePriority::Low {
+            libc::setpriority(libc::PRIO_DARWIN_PROCESS, pid as _, libc::PRIO_DARWIN_BG);
+        }
     }
 }
 
 impl BaseEngine {
     pub async fn spawn(path: PathBuf) -> Result<Self, Error> {
-        Self::spawn_with(path, false).await
+        Self::spawn_with(path, EnginePriority::High).await
     }
 
-    /// `background`: run the engine at low priority, for work nobody is watching
-    /// (the account analysis queue), so it never slows down what the user is doing.
-    pub async fn spawn_with(path: PathBuf, background: bool) -> Result<Self, Error> {
+    pub async fn spawn_with(path: PathBuf, priority: EnginePriority) -> Result<Self, Error> {
         let mut command = Command::new(&path);
         command.current_dir(path.parent().unwrap_or(&path));
         command
@@ -64,19 +83,20 @@ impl BaseEngine {
             .stderr(Stdio::piped());
 
         #[cfg(target_os = "windows")]
-        command.creation_flags(if background {
-            CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS
-        } else {
+        command.creation_flags(
             CREATE_NO_WINDOW
-        });
+                | match priority {
+                    EnginePriority::High => 0,
+                    EnginePriority::Normal => BELOW_NORMAL_PRIORITY_CLASS,
+                    EnginePriority::Low => IDLE_PRIORITY_CLASS,
+                },
+        );
 
         let mut child = command.spawn()?;
 
         #[cfg(unix)]
-        if background {
-            if let Some(pid) = child.id() {
-                lower_priority(pid);
-            }
+        if let Some(pid) = child.id() {
+            set_priority(pid, priority);
         }
 
         let stdin = child.stdin.take().ok_or(Error::NoStdin)?;

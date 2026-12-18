@@ -3,7 +3,7 @@ import { resolve } from "@tauri-apps/api/path";
 import { exists } from "@tauri-apps/plugin-fs";
 import { useAtomValue, useSetAtom, useAtom, useStore } from "jotai";
 import { useEffect, useRef, useState } from "react";
-import { commands, type AnalysisGame } from "@/bindings";
+import { commands, type AnalysisGame, type EnginePriority } from "@/bindings";
 import {
     currentTabAtom,
     databaseConversionStateAtom,
@@ -21,6 +21,9 @@ import { refreshReports } from "@/utils/reports/storage";
 import type { Session } from "@/utils/session";
 import { ANALYSIS_WINDOW, analysisPlan } from "./analysisPlan";
 import {
+    addSpeedSample,
+    analysisSpeedAtom,
+    speedKey,
     batchAtom,
     queuePausedAtom,
     queueResourcesAtom,
@@ -67,6 +70,7 @@ async function analyze(
     engine: LocalEngine,
     ms: number,
     resources: ReturnType<typeof engineResources>,
+    priority: EnginePriority,
 ) {
     const [initialFen, line] = game.line.split("\n");
     const moves = line.split(" ");
@@ -80,6 +84,7 @@ async function analyze(
                 fen: initialFen,
                 moves,
                 earlyStop: true,
+                priority,
                 referenceDb: null,
                 annotateNovelties: false,
                 reversed: true,
@@ -258,7 +263,19 @@ export function useAnalysisQueue() {
                 publish({ current: game.hash });
                 try {
                     const resources = engineResources(store.get(queueResourcesAtom), limits);
-                    const report = await analyze(game, engine, settings.ms, resources);
+                    const priority = settings.priority ?? "normal";
+                    const started = performance.now();
+                    const report = await analyze(game, engine, settings.ms, resources, priority);
+                    const moves = report.classified.length;
+                    if (moves)
+                        store.set(analysisSpeedAtom, (stats) =>
+                            addSpeedSample(
+                                stats,
+                                speedKey(priority, settings.ms),
+                                moves,
+                                performance.now() - started,
+                            ),
+                        );
                     analyzing = false;
                     if (stopped) return;
                     // The open board needs the full report to show it, even for an archived game.
