@@ -596,8 +596,6 @@
     "Home.Personal.WinCount_one": "{{count}} win",
     "Home.Personal.WinCount_other": "{{count}} wins",
     "Home.Personal.Wins": "Wins",
-    "Home.RecentFiles.NoRecentFiles": "No files open recently",
-    "Home.RecentFiles.Title": "Recent Files",
     "Import.GameURL": "Game URL (lichess or chess.com)",
     "Import.Image": "Image",
     "Import.Image.Select": "Import from image",

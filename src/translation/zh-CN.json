@@ -573,8 +573,6 @@
     "Home.Personal.WinCount_one": "{{count}} 胜",
     "Home.Personal.WinCount_other": "{{count}} 胜",
     "Home.Personal.Wins": "胜",
-    "Home.RecentFiles.NoRecentFiles": "近期未打开任何文件",
-    "Home.RecentFiles.Title": "最近的文件",
     "Import.GameURL": "对局链接 (lichess 或 chess.com)",
     "Import.Image": "图片",
     "Import.Image.Select": "从图片导入",

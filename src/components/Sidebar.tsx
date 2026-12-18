@@ -204,7 +204,7 @@ export function SideBar() {
   const navigate = useNavigate();
   const match = useMatchRoute();
   const [collapsed, setCollapsed] = useAtom(sidebarCollapsedAtom);
-  const setTabs = useSetAtom(tabsAtom);
+  const [tabs, setTabs] = useAtom(tabsAtom);
   const setActiveTab = useSetAtom(activeTabAtom);
 
   const gamesActive =
@@ -213,6 +213,12 @@ export function SideBar() {
 
   const openTrain = () => {
     navigate({ to: "/" });
+    // One Train tab: clicking Train again goes back to it.
+    const open = tabs.find((tab) => tab.type === "train");
+    if (open) {
+      setActiveTab(open.value);
+      return;
+    }
     createTab({
       tab: { name: t("Train.TabName"), type: "train" },
       setTabs,
