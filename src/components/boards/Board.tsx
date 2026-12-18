@@ -91,7 +91,19 @@ import MoveInput from "./MoveInput";
 import PromotionModal from "./PromotionModal";
 
 /** Classifications that found the best move (no "missed best move" arrow). */
-const MISSED_BEST_EXEMPT = new Set<Classification>(["best", "book", "brilliant", "great"]);
+// The review's blue "best move" arrow only shows when the played move lost something
+// real (Excellent and Good are close enough to the best move not to need it).
+const MISSED_BEST_EXEMPT = new Set<Classification>([
+  "best",
+  "book",
+  "brilliant",
+  "great",
+  "excellent",
+  "good",
+]);
+// Engine arrows: an alternative line gets an arrow only when it is about as good as
+// the best one (win chance within this many points). A clearly best move stands alone.
+const ALTERNATIVE_MAX_GAP = 2.5;
 const LARGE_BRUSH = 11;
 const MEDIUM_BRUSH = 7.5;
 const SMALL_BRUSH = 4;
@@ -337,6 +349,7 @@ function Board({
       if (i < 4) {
         const bestWinChance = moves[0].winChance;
         for (const [j, { pv, winChance }] of moves.entries()) {
+          if (j > 0 && bestWinChance - winChance >= ALTERNATIVE_MAX_GAP) continue;
           const posClone = pos.clone();
           let prevSquare = null;
           for (const [ii, uci] of pv.entries()) {
