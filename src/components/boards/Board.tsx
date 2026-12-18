@@ -58,6 +58,7 @@ import {
   DRAWING_BRUSHES,
   ENGINE_ARROW_COLORS,
   ENGINE_ARROW_OPACITY,
+  squareHighlightOf,
   squareHighlightSvg,
   styledArrow,
   stylizeShapes,
@@ -456,14 +457,19 @@ function Board({
   if (blunderReply && blunderReply.length >= 4) {
     const from = blunderReply.slice(0, 2) as Key;
     const to = blunderReply.slice(2, 4) as Key;
-    shapes = shapes.concat(
-      {
+    // The target square is marked too, unless it is the blunder's own square, which
+    // keeps the blunder color.
+    const dest = getMoveDestination(currentNode);
+    const moved: string[] = currentNode.move ? chessgroundMove(currentNode.move) : [];
+    if (dest !== undefined) moved.push(makeSquare(dest)!);
+    if (!moved.includes(to)) {
+      shapes.push({
         orig: to,
         below: true,
         customSvg: { html: squareHighlightSvg(ARROW_COLORS.orange, 0.5), center: "orig" },
-      },
-      styledArrow(from, to, orientation, ARROW_COLORS.red),
-    );
+      });
+    }
+    shapes.push(styledArrow(from, to, orientation, ARROW_COLORS.red));
   }
 
   // CookieBoard: classification mark in the top-right corner of the destination square.
@@ -508,6 +514,17 @@ function Board({
   // the 3D board keeps them in chessground, which follows its perspective.
   const overlayShapes = is3d ? [] : shapes.filter((s) => s.customSvg && !s.below);
   if (!is3d) shapes = shapes.filter((s) => !(s.customSvg && !s.below));
+  // Square highlights become classes on chessground's squares (no SVG, no seam).
+  const squareClasses = new Map<Key, string>();
+  if (!is3d) {
+    shapes = shapes.filter((s) => {
+      const name = squareHighlightOf(s);
+      if (!name) return true;
+      const prev = squareClasses.get(s.orig);
+      squareClasses.set(s.orig, prev ? `${prev} cb-hl-${name}` : `cb-hl-${name}`);
+      return false;
+    });
+  }
 
   const hasClock =
     whiteTime !== undefined ||
@@ -782,6 +799,7 @@ function Board({
                         : lastMove
                     : undefined
                 }
+                highlight={{ lastMove: true, check: true, custom: squareClasses }}
                 premovable={{
                   enabled: enablePremoves && !editingMode && !viewOnly,
                 }}

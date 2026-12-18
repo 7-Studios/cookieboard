@@ -122,9 +122,36 @@ export function arrowSvg(
     return `<polygon points="${coords}" fill="${color}" fill-opacity="${opacity ?? g.opacity}"/>`;
 }
 
+/**
+ * Full-square highlights by name. The 2D board draws them as classes on chessground's
+ * squares (cb-hl-<name>, styled in Chessboard.module.css with these colors): as SVG,
+ * WebKit (macOS) sometimes drew a see-through line across the middle of the square.
+ */
+export const SQUARE_HIGHLIGHTS = {
+    red: ["#EC614F", 0.788],
+    orange: [ARROW_COLORS.orange, 0.8],
+    blue: [ARROW_COLORS.blue, 0.8],
+    green: [ARROW_COLORS.green, 0.8],
+    grey: ["#9A9A9A", 0.8],
+    target: [ARROW_COLORS.orange, 0.5],
+} as const satisfies Record<string, readonly [string, number]>;
+
+export type SquareHighlight = keyof typeof SQUARE_HIGHLIGHTS;
+
 /** Full-square highlight (right-click on a square). */
 export function squareHighlightSvg(color: string, opacity = 0.8): string {
-    return `<rect x="0" y="0" width="100" height="100" fill="${color}" opacity="${opacity}"/>`;
+    const name = (Object.keys(SQUARE_HIGHLIGHTS) as SquareHighlight[]).find(
+        (key) => SQUARE_HIGHLIGHTS[key][0] === color && SQUARE_HIGHLIGHTS[key][1] === opacity,
+    );
+    const tag = name ? ` data-hl="${name}"` : "";
+    return `<rect x="0" y="0" width="100" height="100" fill="${color}" opacity="${opacity}"${tag}/>`;
+}
+
+/** The named highlight a below-the-pieces shape draws, if it is one. */
+export function squareHighlightOf(shape: DrawShape): SquareHighlight | undefined {
+    if (!shape.below || !shape.customSvg) return undefined;
+    const match = /data-hl="(\w+)"/.exec(shape.customSvg.html);
+    return match ? (match[1] as SquareHighlight) : undefined;
 }
 
 // Measured sRGB blend on light and dark wood: #EC7A64 and #E16953.

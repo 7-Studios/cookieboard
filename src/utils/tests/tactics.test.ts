@@ -1,5 +1,11 @@
 import { expect, test } from "vitest";
-import { ARROW_COLORS, stylizeShapes, tacticShapes } from "@/chessground/arrows";
+import {
+    ARROW_COLORS,
+    squareHighlightOf,
+    squareHighlightSvg,
+    stylizeShapes,
+    tacticShapes,
+} from "@/chessground/arrows";
 import { missedTactic } from "@/utils/reports/tactics";
 
 function preview(fenBefore: string, bestUci: string, bestSan: string) {
@@ -63,4 +69,16 @@ test("right-click squares reproduce the two sampled tones without changing arrow
         );
     expect(blend([237, 214, 176])).toEqual([236, 122, 100]);
     expect(blend([185, 135, 97])).toEqual([225, 105, 83]);
+});
+
+test("square highlights carry their name for the 2D board's square classes", () => {
+    const red = stylizeShapes([{ orig: "e4", brush: "red" }], "white")[0];
+    expect(squareHighlightOf(red)).toBe("red");
+    const target = {
+        orig: "e4",
+        below: true,
+        customSvg: { html: squareHighlightSvg("#FFAA00", 0.5) },
+    };
+    expect(squareHighlightOf(target as never)).toBe("target");
+    expect(squareHighlightOf({ orig: "e4" })).toBeUndefined();
 });

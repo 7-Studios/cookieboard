@@ -63,3 +63,39 @@
 .chessboard[data-classification="blunder"] :global(cg-board square.last-move) {
   background: color-mix(in srgb, #e7513c 50%, transparent);
 }
+
+/*
+ * Square highlights (right-click, tactic targets, blunder reply target) as classes on
+ * chessground's squares, painted over the square's own color like the old SVG rects.
+ * Colors match SQUARE_HIGHLIGHTS in src/chessground/arrows.ts.
+ */
+.chessboard :global(cg-board square[class*="cb-hl-"])::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--cb-hl);
+}
+
+.chessboard :global(cg-board square.cb-hl-red) {
+  --cb-hl: color-mix(in srgb, #ec614f 78.8%, transparent);
+}
+
+.chessboard :global(cg-board square.cb-hl-orange) {
+  --cb-hl: color-mix(in srgb, #ffaa00 80%, transparent);
+}
+
+.chessboard :global(cg-board square.cb-hl-blue) {
+  --cb-hl: color-mix(in srgb, #48c1f9 80%, transparent);
+}
+
+.chessboard :global(cg-board square.cb-hl-green) {
+  --cb-hl: color-mix(in srgb, #9fcf3f 80%, transparent);
+}
+
+.chessboard :global(cg-board square.cb-hl-grey) {
+  --cb-hl: color-mix(in srgb, #9a9a9a 80%, transparent);
+}
+
+.chessboard :global(cg-board square.cb-hl-target) {
+  --cb-hl: color-mix(in srgb, #ffaa00 50%, transparent);
+}
