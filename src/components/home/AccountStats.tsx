@@ -179,7 +179,7 @@ export default function AccountStats({
     })[s] ?? t("Common.Unknown");
   const poolLabel = (g: Game) => [g.site, g.player, speedLabel(g.speed)].join(" · ");
   const ratingPanel = selected && (
-    <Stack gap="sm">
+    <Paper withBorder className={css.card}>
       <Group justify="space-between">
         <Heading icon={<IconChessKing />}>
           {t("Stats.Performance")}
@@ -202,7 +202,7 @@ export default function AccountStats({
         )}
       </Group>
       <Performance games={selected.games} side={side} />
-    </Stack>
+    </Paper>
   );
   return (
     <div className={css.dashboard}>
