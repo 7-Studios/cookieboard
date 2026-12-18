@@ -21,8 +21,17 @@ export type QueueState = {
     bytes: number;
     pending?: number;
     error?: string;
+    // The game Stockfish is analyzing right now, so its open board can show the run.
+    current?: string;
 };
 export const analysisProgressAtom = atom<QueueState>({ status: "loading", coverage: {}, bytes: 0 });
+/** Progress id of the queue's Stockfish run. */
+export const queueProgressId = "account-background";
+// Full main-line hash of the game in the open board tab. The queue analyzes that game
+// even while the board is open, so its report appears there without leaving the game.
+export const openGameAtom = atom<string | null>(null);
+// The last game the queue saved a report for, so an open board can show it right away.
+export const queueSavedAtom = atom<{ hash: string; at: number } | null>(null);
 
 // Keep one-off batches independent of the policy for subsequent syncs.
 export const batchAtom = atomWithStorage<"all" | string[] | null>(

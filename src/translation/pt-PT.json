@@ -684,6 +684,8 @@
     "Report.NoSaved": "Ainda não há reports salvos para esta partida.",
     "Report.Open": "Abrir report",
     "Report.PhaseAccuracy": "Precisão por fase",
+    "Report.QueueGenerating": "Analisando esta partida automaticamente",
+    "Report.QueueHint": "A análise automática está revisando esta partida agora. O relatório abre aqui assim que terminar.",
     "Report.Saved": "Reports salvos",
     "Report.SaveFailed": "Não foi possível salvar o report",
     "Report.SelectForCompare": "Selecionar para comparar",

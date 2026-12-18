@@ -2,7 +2,7 @@ import { useRouterState } from "@tanstack/react-router";
 import { resolve } from "@tauri-apps/api/path";
 import { exists } from "@tauri-apps/plugin-fs";
 import { useAtomValue, useSetAtom, useAtom, useStore } from "jotai";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { commands, type AnalysisGame } from "@/bindings";
 import {
     currentTabAtom,
@@ -29,12 +29,15 @@ import {
     analysisProgressAtom,
     analysisSettingsAtom,
     foregroundReportsAtom,
+    openGameAtom,
+    queueProgressId,
+    queueSavedAtom,
     type QueueState,
 } from "./analysisSettings";
 import { loadFavorites } from "./favorites";
 import { accountSyncKey } from "./syncSettings";
 
-const id = "account-background";
+const id = queueProgressId;
 // An interrupted run releases Stockfish before another effect starts a new process.
 let worker = Promise.resolve();
 
@@ -134,9 +137,29 @@ export function useAnalysisQueue() {
     const converting = useAtomValue(databaseConversionStateAtom).inProgress;
     const tab = useAtomValue(currentTabAtom);
     const board = useRouterState({ select: (s) => s.location.pathname === "/" });
-    const busy = useAtomValue(foregroundReportsAtom) > 0 || (board && !!tab && tab.type !== "new");
+    const manual = useAtomValue(foregroundReportsAtom) > 0;
+    const busy = manual || (board && !!tab && tab.type !== "new");
+    // A board tab pauses the queue, except for the game it shows: that one is analyzed
+    // there, so the report fills in instead of staying empty until the board is closed.
+    const openGame = useAtomValue(openGameAtom);
+    // A report the user started still pauses the queue completely.
+    const focus = busy && !manual ? openGame : null;
+    const saved = useSetAtom(queueSavedAtom);
     const update = useSetAtom(analysisProgressAtom);
     const [revision, reload] = useState(0);
+    // Read by the run, so opening the game Stockfish is already on keeps that run going.
+    const gate = useRef({ busy, focus });
+    const running = useRef<string | null>(null);
+    useEffect(() => {
+        const previous = gate.current;
+        gate.current = { busy, focus };
+        if (previous.busy === busy && previous.focus === focus) return;
+        const game = running.current;
+        // Keep the game Stockfish is on when the board closes or shows that same game.
+        // The run re-checks this before its next game.
+        if (game && (!busy || game === focus)) return;
+        reload((n) => n + 1);
+    }, [busy, focus]);
     useEffect(() => {
         const refresh = () => reload((n) => n + 1);
         window.addEventListener("analysis-refresh", refresh);
@@ -151,15 +174,16 @@ export function useAnalysisQueue() {
         }
         async function run() {
             if (stopped) return;
+            const { busy, focus } = gate.current;
             if (!sessions.length) {
                 publish({ status: "idle", coverage: {}, bytes: 0, pending: 0, error: undefined });
                 return;
             }
-            if (converting || busy) {
-                publish({ status: "busy" });
+            if (converting || (busy && !focus)) {
+                publish({ status: "busy", current: undefined });
                 return;
             }
-            publish({ status: "loading", error: undefined });
+            publish({ status: "loading", error: undefined, current: undefined });
             const [sources, index, inventory] = await Promise.all([
                 accounts(sessions),
                 reportIndex(),
@@ -175,6 +199,7 @@ export function useAnalysisQueue() {
                 // Settings saved before 1.1.2 have no window: use the default.
                 settings.window === undefined ? ANALYSIS_WINDOW : settings.window,
             );
+            const total = queue.length;
             let bytes = files.reduce((n, f) => n + f.bytes, 0);
             // A one-off run covers every pending game, including games synced while it runs,
             // newest first. Lists saved by older versions are widened the same way.
@@ -186,6 +211,14 @@ export function useAnalysisQueue() {
             if (!active) {
                 publish({ status: paused ? "paused" : !queue.length ? "done" : "idle" });
                 return;
+            }
+            if (busy) {
+                const game = queue.find((g) => g.hash === focus);
+                if (!game) {
+                    publish({ status: "busy", current: undefined });
+                    return;
+                }
+                queue.splice(0, queue.length, game);
             }
             const pruned = new Set<string>();
             for (const hash of prune) {
@@ -209,18 +242,27 @@ export function useAnalysisQueue() {
             const limits = resourceLimits(await commands.memorySize().catch(() => 128));
             if (stopped) return;
             publish({ status: "running" });
-            let remaining = queue.length;
+            // Counts every pending game, also when only the open board's game runs now.
+            let remaining = total;
             let error: string | undefined;
             let failures = 0;
             for (const game of queue) {
                 if (stopped) return;
+                const now = gate.current;
+                if (now.busy !== busy || now.focus !== focus) {
+                    reload((n) => n + 1);
+                    return;
+                }
                 analyzing = true;
+                running.current = game.hash;
+                publish({ current: game.hash });
                 try {
                     const resources = engineResources(store.get(queueResourcesAtom), limits);
                     const report = await analyze(game, engine, settings.ms, resources);
                     analyzing = false;
                     if (stopped) return;
-                    if (protectedHashes.has(game.hash))
+                    // The open board needs the full report to show it, even for an archived game.
+                    if (protectedHashes.has(game.hash) || game.hash === focus)
                         bytes += await writeReport(report, settings.compress);
                     await indexReport(report);
                     if (!index.has(game.hash)) {
@@ -231,6 +273,7 @@ export function useAnalysisQueue() {
                     remaining--;
                     publish({ coverage: { ...coverage }, bytes, pending: remaining });
                     refreshReports(game.hash);
+                    saved({ hash: game.hash, at: Date.now() });
                     failures = 0;
                 } catch (e) {
                     if (stopped) return;
@@ -238,12 +281,23 @@ export function useAnalysisQueue() {
                     if (++failures >= 3) break;
                 } finally {
                     analyzing = false;
+                    running.current = null;
                 }
             }
-            if (!stopped && batch && !error) setBatch(null);
-            publish({ status: error ? "error" : "done", error });
+            if (!stopped && batch && !error && !busy) setBatch(null);
+            // After the open board's game the rest of the queue waits for the board to close.
+            publish({
+                status: error ? "error" : busy ? "busy" : "done",
+                error,
+                current: undefined,
+            });
+            // The board closed or changed while its game ran: start over with the new state.
+            const now = gate.current;
+            if (!stopped && (now.busy !== busy || now.focus !== focus)) reload((n) => n + 1);
         }
-        worker = worker.then(run).catch((e) => publish({ status: "error", error: String(e) }));
+        worker = worker
+            .then(run)
+            .catch((e) => publish({ status: "error", error: String(e), current: undefined }));
         return () => {
             stopped = true;
             if (analyzing) void commands.cancelAnalysis(id);
@@ -254,7 +308,7 @@ export function useAnalysisQueue() {
         engine,
         sessions,
         dir,
-        busy,
+        saved,
         converting,
         update,
         active,

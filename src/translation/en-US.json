@@ -704,6 +704,8 @@
     "Report.NoSaved": "No saved reports for this game yet.",
     "Report.Open": "Open report",
     "Report.PhaseAccuracy": "Accuracy by phase",
+    "Report.QueueGenerating": "Analyzing this game automatically",
+    "Report.QueueHint": "The automatic analysis is reviewing this game now. The report opens here as soon as it is done.",
     "Report.Saved": "Saved reports",
     "Report.SaveFailed": "Could not save the report",
     "Report.SelectForCompare": "Select for comparison",
