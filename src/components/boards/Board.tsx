@@ -1,4 +1,5 @@
 import type { DrawBrushes, DrawShape } from "@lichess-org/chessground/draw";
+import type { Key } from "@lichess-org/chessground/types";
 import { ActionIcon, Box, Center, Group, Text } from "@mantine/core";
 import { useElementSize } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
@@ -53,9 +54,11 @@ import { getMoveDestination, getVariationLine } from "@/utils/chess";
 import { chessopsError, forceEnPassant, positionFromFen } from "@/utils/chessops";
 import { getTabFile, getTabGameNumber } from "@/utils/tabs";
 import {
+  ARROW_COLORS,
   DRAWING_BRUSHES,
   ENGINE_ARROW_COLORS,
   ENGINE_ARROW_OPACITY,
+  squareHighlightSvg,
   styledArrow,
   stylizeShapes,
   tacticShapes,
@@ -65,7 +68,11 @@ import {
   badgeOnTop,
   classificationBoardSvg,
 } from "@/components/icons/classification/glyphs";
-import { findClassifiedMove, findMoveClassification } from "@/utils/classification/lookup";
+import {
+  findBestReply,
+  findClassifiedMove,
+  findMoveClassification,
+} from "@/utils/classification/lookup";
 import { reportScore } from "@/utils/reports/positionScore";
 import { classificationKey } from "@/utils/classification/classify";
 import { type Classification, nagClassification } from "@/utils/classification/types";
@@ -137,11 +144,12 @@ function Board({
   const currentNode = useStore(store, (s) => s.currentNode());
   const inVariation = useStore(store, (s) => s.position.some((index) => index !== 0));
   const reportState = useStore(store, (s) => s.report);
-  const currentClassification = findMoveClassification(
+  const currentClassified = findMoveClassification(
     reportState,
     currentNode.halfMoves,
     currentNode.fen,
-  )?.classification;
+  );
+  const currentClassification = currentClassified?.classification;
 
   const arrows = useAtomValue(
     bestMovesFamily({
@@ -420,6 +428,24 @@ function Board({
   // CookieBoard: user arrows, highlights and variation arrows in chess.com style.
   shapes = stylizeShapes(shapes, orientation);
 
+  // CookieBoard: after a blunder, the opponent's best reply is shown straight away
+  // (chess.com's red arrow), without opening the explanation.
+  if (!awaitingMove && currentClassification === "blunder" && currentClassified) {
+    const reply = findBestReply(reportState, currentClassified);
+    if (reply && reply.length >= 4) {
+      const from = reply.slice(0, 2) as Key;
+      const to = reply.slice(2, 4) as Key;
+      shapes = shapes.concat(
+        {
+          orig: to,
+          below: true,
+          customSvg: { html: squareHighlightSvg(ARROW_COLORS.orange, 0.5), center: "orig" },
+        },
+        styledArrow(from, to, orientation, ARROW_COLORS.red),
+      );
+    }
+  }
+
   // CookieBoard: classification mark in the top-right corner of the destination square.
   // Hidden while the badge animation plays (its last frame is this badge).
   const [badgeAnimating, setBadgeAnimating] = useState(false);
@@ -610,6 +636,10 @@ function Board({
             </Box>
             <Box
               className={`${classes.chessboard} ${is3d ? "is3d" : ""}`}
+              data-classification={
+                (!hover && !tactic && !awaitingMove && !editingMode && badgeClassification) ||
+                undefined
+              }
               data-explore={
                 (analysisBoard && !practicing && !editingMode && inVariation) || undefined
               }

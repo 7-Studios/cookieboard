@@ -40,3 +40,24 @@ export function findMoveClassification(
         (live && live.fenAfter === fen ? live : null)
     );
 }
+
+/**
+ * The opponent's best reply to a move (UCI): the engine's first choice in the
+ * position after it, from the active report, else from the next live classification.
+ */
+export function findBestReply(
+    report: { active?: GameReport | null; live?: Record<string, ClassifiedMove> } | undefined,
+    move: ClassifiedMove,
+): string | null {
+    const active = report?.active;
+    if (active && active.classified[move.ply - 1]?.fenAfter === move.fenAfter) {
+        const best = active.analysis[move.ply]?.best[0]?.uciMoves[0];
+        if (best) return best;
+        const next = active.classified[move.ply];
+        if (next?.fenBefore === move.fenAfter && next.bestUci) return next.bestUci;
+    }
+    for (const next of Object.values(report?.live ?? {})) {
+        if (next.fenBefore === move.fenAfter && next.bestUci) return next.bestUci;
+    }
+    return null;
+}
