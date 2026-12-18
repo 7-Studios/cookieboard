@@ -5,29 +5,50 @@ import type { Classification } from "@/utils/classification/types";
 import { squareToCoordinates } from "@/utils/chessops";
 import { classificationIconUrl } from "@/utils/packs/classification";
 
-/** cg-board's box inside `containerRef` (which must be positioned), kept current on resize. */
+/**
+ * cg-board's box inside `containerRef` (which must be positioned), kept current on
+ * resize. Chessground rebuilds cg-board when the board flips (and on return from
+ * Explain), so the box follows whichever cg-board is in the container: measuring the
+ * old, detached one put the badge in the corner with no size.
+ */
 export function useBoardBox(containerRef: RefObject<HTMLElement | null>, active: boolean) {
   const [box, setBox] = useState<{ x: number; y: number; size: number } | null>(null);
-  // Chessground creates cg-board in its passive effect, including on return from Explain.
   useEffect(() => {
     const container = containerRef.current;
-    const cgBoard = container?.querySelector("cg-board");
-    if (!active || !container || !cgBoard) return;
+    if (!active || !container) return;
+    let observed: Element | null = null;
+    const resize = new ResizeObserver(() => measure());
     const measure = () => {
+      const cgBoard = container.querySelector("cg-board");
+      if (cgBoard !== observed) {
+        if (observed) resize.unobserve(observed);
+        if (cgBoard) resize.observe(cgBoard);
+        observed = cgBoard;
+      }
+      if (!cgBoard) return;
       const c = container.getBoundingClientRect();
       const b = cgBoard.getBoundingClientRect();
       // Absolute positions start inside the container's border.
-      setBox({
-        x: b.left - c.left - container.clientLeft,
-        y: b.top - c.top - container.clientTop,
-        size: b.width,
+      setBox((prev) => {
+        const next = {
+          x: b.left - c.left - container.clientLeft,
+          y: b.top - c.top - container.clientTop,
+          size: b.width,
+        };
+        return prev && prev.x === next.x && prev.y === next.y && prev.size === next.size
+          ? prev
+          : next;
       });
     };
     measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(cgBoard);
-    observer.observe(container);
-    return () => observer.disconnect();
+    resize.observe(container);
+    // A new cg-board (flip, Explain) replaces the old one inside the container.
+    const swap = new MutationObserver(() => measure());
+    swap.observe(container, { childList: true, subtree: true });
+    return () => {
+      resize.disconnect();
+      swap.disconnect();
+    };
   }, [active, containerRef]);
   return box;
 }
