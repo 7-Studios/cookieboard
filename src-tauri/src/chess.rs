@@ -29,7 +29,8 @@ use vampirc_uci::{
 use crate::{
     db::{is_position_in_db, GameQuery, PositionQueryJs},
     engine::{
-        parse_fen_and_apply_moves, BaseEngine, EngineLog, EngineOption, EngineReader, GoMode,
+        parse_fen_and_apply_moves, BaseEngine, EngineLog, EngineOption, EnginePriority,
+        EngineReader, GoMode,
     },
     error::Error,
     progress::update_progress,
@@ -51,11 +52,14 @@ pub struct EngineProcess {
 
 impl EngineProcess {
     async fn new(path: PathBuf) -> Result<(Self, EngineReader), Error> {
-        Self::new_with(path, false).await
+        Self::new_with(path, EnginePriority::High).await
     }
 
-    async fn new_with(path: PathBuf, background: bool) -> Result<(Self, EngineReader), Error> {
-        let mut base = BaseEngine::spawn_with(path, background).await?;
+    async fn new_with(
+        path: PathBuf,
+        priority: EnginePriority,
+    ) -> Result<(Self, EngineReader), Error> {
+        let mut base = BaseEngine::spawn_with(path, priority).await?;
         base.init_uci().await?;
         let reader = base.take_reader().ok_or(Error::EngineDisconnected)?;
 
@@ -484,6 +488,10 @@ pub struct AnalysisOptions {
     #[serde(default)]
     #[specta(optional)]
     pub multipv: Option<u16>,
+    /// CPU priority of the engine (default high, the OS default).
+    #[serde(default)]
+    #[specta(optional)]
+    pub priority: EnginePriority,
 }
 
 /// Win% of a score (Lichess curve, cp clamped to ±1000), for stability checks.
@@ -538,9 +546,7 @@ pub async fn analyze_game(
     let path = PathBuf::from(&engine);
     let mut analysis: Vec<MoveAnalysis> = Vec::new();
 
-    // The account analysis queue (queueProgressId in analysisSettings.ts) runs unattended.
-    let background = id == "account-background";
-    let (mut proc, mut reader) = EngineProcess::new_with(path, background).await?;
+    let (mut proc, mut reader) = EngineProcess::new_with(path, options.priority).await?;
 
     let fen = Fen::from_ascii(options.fen.as_bytes())?;
     let setup = fen.as_setup().clone();

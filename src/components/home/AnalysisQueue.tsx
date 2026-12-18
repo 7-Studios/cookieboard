@@ -24,10 +24,13 @@ import { useAtom, useAtomValue } from "jotai";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import useSWRImmutable from "swr/immutable";
-import { commands } from "@/bindings";
+import { commands, type EnginePriority } from "@/bindings";
 import {
   analysisProgressAtom,
   analysisSettingsAtom,
+  analysisSpeedAtom,
+  QUEUE_PRIORITIES,
+  speedKey,
   queueResourcesAtom,
   queuePausedAtom,
   batchAtom,
@@ -71,7 +74,7 @@ function ResourceFields() {
 }
 
 export function AnalysisQueue({ expanded = false }: { expanded?: boolean }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(false);
   const [settings, set] = useAtom(analysisSettingsAtom);
   const [batch, setBatch] = useAtom(batchAtom);
@@ -92,6 +95,28 @@ export function AnalysisQueue({ expanded = false }: { expanded?: boolean }) {
     error: t("Queue.Error"),
   }[status];
   const queued = settings.enabled || batch !== null;
+  const priority = settings.priority ?? "normal";
+  const priorityLabels = {
+    high: t("Queue.PriorityHigh"),
+    normal: t("Queue.PriorityNormal"),
+    low: t("Queue.PriorityLow"),
+  };
+  const priorityHints = {
+    high: t("Queue.PriorityHighHint"),
+    normal: t("Queue.PriorityNormalHint"),
+    low: t("Queue.PriorityLowHint"),
+  };
+  const speed = useAtomValue(analysisSpeedAtom);
+  const perMove = (ms: number) => {
+    const stat = speed[speedKey(priority, ms)];
+    if (!stat?.moves) return null;
+    return t("Queue.PerMove", {
+      seconds: (stat.ms / stat.moves / 1000).toLocaleString(i18n.language, {
+        maximumFractionDigits: 1,
+        minimumFractionDigits: 1,
+      }),
+    });
+  };
   const toggle = paused ? t("Queue.Resume") : t("Queue.Pause");
   const automatic = (
     <Switch
@@ -111,13 +136,24 @@ export function AnalysisQueue({ expanded = false }: { expanded?: boolean }) {
     <>
       <ResourceFields />
       <Select
+        label={t("Queue.Priority")}
+        description={priorityHints[priority]}
+        value={priority}
+        data={QUEUE_PRIORITIES.map((p) => ({
+          value: p,
+          label: priorityLabels[p],
+        }))}
+        allowDeselect={false}
+        onChange={(v) => v && set({ ...settings, priority: v as EnginePriority })}
+      />
+      <Select
         label={t("Queue.Time")}
         description={t("Queue.Adaptive")}
         value={String(settings.ms)}
-        data={[500, 1000, 2000, 3000, 5000].map((ms) => ({
-          value: String(ms),
-          label: ms + " ms",
-        }))}
+        data={[500, 1000, 2000, 3000, 5000].map((ms) => {
+          const avg = perMove(ms);
+          return { value: String(ms), label: avg ? `${ms} ms · ${avg}` : ms + " ms" };
+        })}
         allowDeselect={false}
         onChange={(v) => v && set({ ...settings, ms: Number(v) })}
       />

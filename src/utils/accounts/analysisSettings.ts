@@ -1,5 +1,6 @@
 import { atom } from "jotai";
 import { atomWithStorage } from "jotai/utils";
+import type { EnginePriority } from "@/bindings";
 
 export const foregroundReportsAtom = atom(0);
 export const analysisSettingsAtom = atomWithStorage(
@@ -11,10 +12,38 @@ export const analysisSettingsAtom = atomWithStorage(
         // Most recent games per account that coverage and the queue include (null = all).
         window: 100 as number | null,
         compress: true,
+        // Stockfish's CPU priority (EnginePriority). Saved settings without it use "normal".
+        priority: "normal" as EnginePriority,
     },
     undefined,
     { getOnInit: true },
 );
+export const QUEUE_PRIORITIES: EnginePriority[] = ["high", "normal", "low"];
+
+/** Real seconds the queue spent per move, by priority and analysis time ("normal:3000"). */
+export const analysisSpeedAtom = atomWithStorage<Record<string, { moves: number; ms: number }>>(
+    "account-analysis-speed",
+    {},
+    undefined,
+    { getOnInit: true },
+);
+export const speedKey = (priority: EnginePriority, ms: number) => priority + ":" + ms;
+
+/** Adds one analyzed game. Old samples fade so the average follows the current machine. */
+export function addSpeedSample(
+    stats: Record<string, { moves: number; ms: number }>,
+    key: string,
+    moves: number,
+    ms: number,
+) {
+    const prev = stats[key] ?? { moves: 0, ms: 0 };
+    const fade = prev.moves + moves > 2000 ? 0.5 : 1;
+    return {
+        ...stats,
+        [key]: { moves: prev.moves * fade + moves, ms: prev.ms * fade + ms },
+    };
+}
+
 export type QueueState = {
     status: "idle" | "paused" | "busy" | "engine" | "loading" | "running" | "done" | "error";
     coverage: Record<string, { done: number; total: number }>;
