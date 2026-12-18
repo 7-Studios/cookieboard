@@ -24,43 +24,43 @@
  * Game Review. Colors solved from Luka's prints (50% over the light #E9D7B4 and
  * dark #B18967 squares); brilliant is extrapolated from its icon.
  */
-.chessboard[data-classification="brilliant"] :global(cg-board square.last-move) {
+.chessboard :global(cg-board square.last-move.cb-cls-brilliant) {
   background: color-mix(in srgb, #2cbfb0 50%, transparent);
 }
 
-.chessboard[data-classification="great"] :global(cg-board square.last-move) {
+.chessboard :global(cg-board square.last-move.cb-cls-great) {
   background: color-mix(in srgb, #7d99bb 50%, transparent);
 }
 
-.chessboard[data-classification="best"] :global(cg-board square.last-move) {
+.chessboard :global(cg-board square.last-move.cb-cls-best) {
   background: color-mix(in srgb, #8dad52 50%, transparent);
 }
 
-.chessboard[data-classification="excellent"] :global(cg-board square.last-move) {
+.chessboard :global(cg-board square.last-move.cb-cls-excellent) {
   background: color-mix(in srgb, #8dad52 50%, transparent);
 }
 
-.chessboard[data-classification="good"] :global(cg-board square.last-move) {
+.chessboard :global(cg-board square.last-move.cb-cls-good) {
   background: color-mix(in srgb, #9bb77d 50%, transparent);
 }
 
-.chessboard[data-classification="book"] :global(cg-board square.last-move) {
+.chessboard :global(cg-board square.last-move.cb-cls-book) {
   background: color-mix(in srgb, #cda580 50%, transparent);
 }
 
-.chessboard[data-classification="inaccuracy"] :global(cg-board square.last-move) {
+.chessboard :global(cg-board square.last-move.cb-cls-inaccuracy) {
   background: color-mix(in srgb, #efc752 50%, transparent);
 }
 
-.chessboard[data-classification="mistake"] :global(cg-board square.last-move) {
+.chessboard :global(cg-board square.last-move.cb-cls-mistake) {
   background: color-mix(in srgb, #f3a966 50%, transparent);
 }
 
-.chessboard[data-classification="miss"] :global(cg-board square.last-move) {
+.chessboard :global(cg-board square.last-move.cb-cls-miss) {
   background: color-mix(in srgb, #ef7f6f 50%, transparent);
 }
 
-.chessboard[data-classification="blunder"] :global(cg-board square.last-move) {
+.chessboard :global(cg-board square.last-move.cb-cls-blunder) {
   background: color-mix(in srgb, #e7513c 50%, transparent);
 }
 
