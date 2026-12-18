@@ -4,6 +4,7 @@ import { positionFromFen } from "@/utils/chessops";
 import { averageCentipawnLoss } from "@/utils/classification/acpl";
 import { averageLoss, estimateGameRating } from "@/utils/classification/gameRating";
 import { phaseAccuracy, phaseOfPly } from "@/utils/classification/phases";
+import { CLASSIFICATIONS } from "@/utils/classification/types";
 import { getGamePhases } from "@/utils/phase";
 import { type GameReport, reportDirectory } from "./format";
 import { automaticId, readReport } from "./files";
@@ -25,7 +26,8 @@ export function summarize(report: GameReport) {
         report.classified.map((m) => m.color),
     );
     const side = (color: "white" | "black") => {
-        const moves = report.classified.filter((m) => m.color === color && m.loss !== null);
+        const own = report.classified.filter((m) => m.color === color);
+        const moves = own.filter((m) => m.loss !== null);
         const meanLoss = averageLoss(moves.map((m) => m.loss));
         const last = report.classified.at(-1);
         const { accuracy, counts } = report.summary[color];
@@ -79,6 +81,13 @@ export function summarize(report: GameReport) {
                     winBefore: m.winBefore,
                     winAfter: m.winAfter,
                 })),
+            // Every own move's category, to match with the clock (time spent per category).
+            classes: own
+                .map((m) => {
+                    const i = m.classification ? CLASSIFICATIONS.indexOf(m.classification) : -1;
+                    return i < 0 ? "-" : String(i);
+                })
+                .join(""),
         };
     };
     return {
@@ -136,7 +145,7 @@ async function backfill() {
             {
                 ...score,
                 complete: patterns?.white.errors != null,
-                detailed: patterns?.white.mistakes != null,
+                detailed: patterns?.white.classes != null,
             },
         ]),
     );
@@ -149,7 +158,7 @@ async function backfill() {
             console.warn("Could not index report", name, error);
         }
     };
-    // Summaries from before the error list are complete enough for the stats:
+    // Summaries from before the error list or the move categories are complete enough for the stats:
     // they are upgraded in the background, without delaying the first load.
     const later: [string, string, string][] = [];
     for (const { hash, name } of checked(files)) {
