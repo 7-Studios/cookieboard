@@ -33,8 +33,30 @@ pub struct BaseEngine {
     logs: Vec<EngineLog>,
 }
 
+#[cfg(target_os = "windows")]
+const BELOW_NORMAL_PRIORITY_CLASS: u32 = 0x0000_4000;
+
+/// Best effort: a failure leaves the engine at normal priority.
+#[cfg(unix)]
+fn lower_priority(pid: u32) {
+    // SAFETY: setpriority only reads its integer arguments.
+    unsafe {
+        libc::setpriority(libc::PRIO_PROCESS as _, pid as _, 19);
+        // Darwin background band: efficiency cores and throttled I/O.
+        #[cfg(target_os = "macos")]
+        libc::setpriority(libc::PRIO_DARWIN_PROCESS, pid as _, libc::PRIO_DARWIN_BG);
+    }
+}
+
 impl BaseEngine {
     pub async fn spawn(path: PathBuf) -> Result<Self, Error> {
+        Self::spawn_with(path, false).await
+    }
+
+    /// `background`: run the engine at low priority, for work nobody is watching
+    /// (the account analysis queue). On Apple Silicon this keeps it on the efficiency
+    /// cores, so a long queue does not heat up a laptop or drain its battery.
+    pub async fn spawn_with(path: PathBuf, background: bool) -> Result<Self, Error> {
         let mut command = Command::new(&path);
         command.current_dir(path.parent().unwrap_or(&path));
         command
@@ -43,9 +65,20 @@ impl BaseEngine {
             .stderr(Stdio::piped());
 
         #[cfg(target_os = "windows")]
-        command.creation_flags(CREATE_NO_WINDOW);
+        command.creation_flags(if background {
+            CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS
+        } else {
+            CREATE_NO_WINDOW
+        });
 
         let mut child = command.spawn()?;
+
+        #[cfg(unix)]
+        if background {
+            if let Some(pid) = child.id() {
+                lower_priority(pid);
+            }
+        }
 
         let stdin = child.stdin.take().ok_or(Error::NoStdin)?;
         let stdout = child.stdout.take().ok_or(Error::NoStdout)?;

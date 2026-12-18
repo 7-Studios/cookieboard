@@ -33,13 +33,16 @@ export const openGameAtom = atom<string | null>(null);
 // The last game the queue saved a report for, so an open board can show it right away.
 export const queueSavedAtom = atom<{ hash: string; at: number } | null>(null);
 
-// Keep one-off batches independent of the policy for subsequent syncs.
-export const batchAtom = atomWithStorage<"all" | string[] | null>(
-    "account-analysis-batch",
-    null,
-    undefined,
-    { getOnInit: true },
-);
+// "Analyze all" is a one-off run, independent of the automatic analysis setting. It lasts
+// until the app closes: a batch saved across restarts kept Stockfish running on every
+// launch (and on every new game) with automatic analysis switched off.
+export const batchAtom = atom<"all" | string[] | null>(null);
+// Drop the batch earlier versions saved.
+try {
+    localStorage.removeItem("account-analysis-batch");
+} catch {
+    // No storage (tests): nothing saved.
+}
 // Pausing lasts until the app closes or a new game is synced: a pause saved across
 // restarts left new games unanalyzed with automatic analysis on.
 export const queuePausedAtom = atom(false);
