@@ -2,7 +2,8 @@
 import { AppShellSection, Loader, Tooltip, UnstyledButton } from "@mantine/core";
 import {
   type Icon,
-  IconArrowLeft,
+  IconChevronLeft,
+  IconChevronRight,
   IconBarbell,
   IconChess,
   IconCpu,
@@ -18,7 +19,7 @@ import {
 import { Link, useCanGoBack, useMatchRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import cx from "clsx";
 import { useAtom, useSetAtom } from "jotai";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { activeTabAtom, sidebarCollapsedAtom, tabsAtom } from "@/state/atoms";
 import { createTab } from "@/utils/tabs";
@@ -97,32 +98,73 @@ function NavAction({
   );
 }
 
-function BackButton({ collapsed }: { collapsed: boolean }) {
+/** Index of the current entry in the app's history, as TanStack's history stores it. */
+function historyIndex(state: unknown): number {
+  const index = (state as { __TSR_index?: number } | null)?.__TSR_index;
+  return typeof index === "number" ? index : 0;
+}
+
+/** Back and forward through the pages already visited, like a browser (‹ ›). */
+function HistoryButtons({ collapsed }: { collapsed: boolean }) {
   const { t } = useTranslation();
   const router = useRouter();
   const canGoBack = useCanGoBack();
-  // The mouse's back button works everywhere too.
+  // The history API can't tell whether there is a page ahead, so remember the
+  // furthest entry reached: a new page drops everything after it.
+  const [entries, setEntries] = useState(() => {
+    const index = historyIndex(router.history.location.state);
+    return { index, last: index };
+  });
+  useEffect(
+    () =>
+      router.history.subscribe(({ location, action }) => {
+        const index = historyIndex(location.state);
+        setEntries((current) => ({
+          index,
+          last: action.type === "PUSH" ? index : Math.max(current.last, index),
+        }));
+      }),
+    [router],
+  );
+  const canGoForward = entries.index < entries.last;
+  // The mouse's back and forward buttons work everywhere too.
   useEffect(() => {
     const onMouse = (e: MouseEvent) => {
-      if (e.button !== 3 || !router.history.canGoBack()) return;
-      e.preventDefault();
-      router.history.back();
+      if (e.button === 3 && router.history.canGoBack()) {
+        e.preventDefault();
+        router.history.back();
+      } else if (e.button === 4) {
+        e.preventDefault();
+        router.history.forward();
+      }
     };
     window.addEventListener("mouseup", onMouse);
     return () => window.removeEventListener("mouseup", onMouse);
   }, [router]);
+  const size = collapsed ? 18 : 22;
   return (
-    <NavTooltip label={t("SideBar.Back")} collapsed={collapsed}>
-      <UnstyledButton
-        aria-label={t("SideBar.Back")}
-        className={cx(classes.link, classes.back)}
-        disabled={!canGoBack}
-        onClick={() => router.history.back()}
-      >
-        <IconArrowLeft className={classes.icon} size={22} stroke={1.8} />
-        {!collapsed && <span className={classes.label}>{t("SideBar.Back")}</span>}
-      </UnstyledButton>
-    </NavTooltip>
+    <div className={classes.history}>
+      <Tooltip label={t("SideBar.Back")} position="right" openDelay={150}>
+        <UnstyledButton
+          aria-label={t("SideBar.Back")}
+          className={cx(classes.link, classes.historyButton)}
+          disabled={!canGoBack}
+          onClick={() => router.history.back()}
+        >
+          <IconChevronLeft className={classes.icon} size={size} stroke={2} />
+        </UnstyledButton>
+      </Tooltip>
+      <Tooltip label={t("SideBar.Forward")} position="right" openDelay={150}>
+        <UnstyledButton
+          aria-label={t("SideBar.Forward")}
+          className={cx(classes.link, classes.historyButton)}
+          disabled={!canGoForward}
+          onClick={() => router.history.forward()}
+        >
+          <IconChevronRight className={classes.icon} size={size} stroke={2} />
+        </UnstyledButton>
+      </Tooltip>
+    </div>
   );
 }
 
@@ -188,7 +230,7 @@ export function SideBar() {
       </AppShellSection>
 
       <AppShellSection grow className={classes.nav}>
-        <BackButton collapsed={collapsed} />
+        <HistoryButtons collapsed={collapsed} />
         <NavLink url="/" icon={IconChess} label={t("SideBar.Analyze")} collapsed={collapsed} />
 
         {collapsed ? (
