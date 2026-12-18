@@ -85,6 +85,7 @@ import AnnotationHint from "./AnnotationHint";
 import { BadgeAnimation } from "./BadgeAnimation";
 import { BoardBadge } from "./BoardBadge";
 import { BoardBar } from "./BoardBar";
+import { ShapeOverlay } from "./ShapeOverlay";
 import Clock from "./Clock";
 import EvalBar from "./EvalBar";
 import MoveInput from "./MoveInput";
@@ -503,6 +504,11 @@ function Board({
   if (tactic) shapes = tacticShapes(tactic, orientation);
   if (hover) shapes = [];
 
+  // Custom shapes over the pieces (arrows) go to one board-sized SVG (ShapeOverlay);
+  // the 3D board keeps them in chessground, which follows its perspective.
+  const overlayShapes = is3d ? [] : shapes.filter((s) => s.customSvg && !s.below);
+  if (!is3d) shapes = shapes.filter((s) => !(s.customSvg && !s.below));
+
   const hasClock =
     whiteTime !== undefined ||
     blackTime !== undefined ||
@@ -807,6 +813,13 @@ function Board({
                   },
                 }}
               />
+              {!is3d && (
+                <ShapeOverlay
+                  shapes={overlayShapes}
+                  orientation={orientation}
+                  containerRef={boardRef}
+                />
+              )}
               {!is3d && !previewing && (
                 <BoardBadge
                   classification={showBadge ? badgeClassification : null}

@@ -42,6 +42,7 @@ test("returning from Explain restores the badge on the recreated board", async (
     "ResizeObserver",
     class {
       observe() {}
+      unobserve() {}
       disconnect() {}
     },
   );
