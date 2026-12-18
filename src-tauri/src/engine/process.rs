@@ -41,10 +41,10 @@ const BELOW_NORMAL_PRIORITY_CLASS: u32 = 0x0000_4000;
 fn lower_priority(pid: u32) {
     // SAFETY: setpriority only reads its integer arguments.
     unsafe {
+        // Only nice: the Darwin background band (PRIO_DARWIN_BG) pins the engine to the
+        // efficiency cores, which cut its depth from ~22 to ~16 and made the queue ~20%
+        // slower on an M4. Nice still yields the CPU to anything the user is doing.
         libc::setpriority(libc::PRIO_PROCESS as _, pid as _, 19);
-        // Darwin background band: efficiency cores and throttled I/O.
-        #[cfg(target_os = "macos")]
-        libc::setpriority(libc::PRIO_DARWIN_PROCESS, pid as _, libc::PRIO_DARWIN_BG);
     }
 }
 
@@ -54,8 +54,7 @@ impl BaseEngine {
     }
 
     /// `background`: run the engine at low priority, for work nobody is watching
-    /// (the account analysis queue). On Apple Silicon this keeps it on the efficiency
-    /// cores, so a long queue does not heat up a laptop or drain its battery.
+    /// (the account analysis queue), so it never slows down what the user is doing.
     pub async fn spawn_with(path: PathBuf, background: bool) -> Result<Self, Error> {
         let mut command = Command::new(&path);
         command.current_dir(path.parent().unwrap_or(&path));
