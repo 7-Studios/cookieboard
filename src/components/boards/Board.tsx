@@ -578,6 +578,19 @@ function Board({
       ? [chessgroundMove(currentNode.move)[0], makeSquare(square)!]
       : undefined;
 
+  // The last move's squares take its classification color. As a class set in the same
+  // update as the last move itself, the color lands with the move (a wrapper attribute
+  // changed a frame earlier and briefly painted the previous move's squares).
+  const shownClassification =
+    !hover && !tactic && !awaitingMove && !editingMode ? badgeClassification : null;
+  if (shownClassification && lastMove) {
+    for (const key of lastMove as Key[]) {
+      const prev = squareClasses.get(key);
+      const cls = `cb-cls-${shownClassification}`;
+      squareClasses.set(key, prev ? `${prev} ${cls}` : cls);
+    }
+  }
+
   const topPlayer = orientation === "white" ? headers.black : headers.white;
   const bottomPlayer = orientation === "white" ? headers.white : headers.black;
   const { ref: containerRef, height: containerHeight } = useElementSize();
@@ -678,10 +691,6 @@ function Board({
             </Box>
             <Box
               className={`${classes.chessboard} ${is3d ? "is3d" : ""}`}
-              data-classification={
-                (!hover && !tactic && !awaitingMove && !editingMode && badgeClassification) ||
-                undefined
-              }
               data-explore={
                 (analysisBoard && !practicing && !editingMode && inVariation) || undefined
               }
