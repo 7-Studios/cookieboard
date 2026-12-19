@@ -46,7 +46,7 @@ export function BadgeAnimation({
   }, [nodeKey]);
 
   // From BADGE_SWITCH_S on, the video's own (raster) badge forms in the corner:
-  // it is masked out of the video and the board's static SVG badge shows through
+  // it is masked out of the video and the board's static badge shows through
   // the hole (scaling in), so the icon is the same element until the end.
   const [switched, setSwitched] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);

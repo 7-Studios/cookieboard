@@ -3,7 +3,7 @@ import { type RefObject, useEffect, useState } from "react";
 import { BOARD_BADGE_SIZE, boardBadgeCenter } from "@/components/icons/classification/glyphs";
 import type { Classification } from "@/utils/classification/types";
 import { squareToCoordinates } from "@/utils/chessops";
-import { classificationIconUrl } from "@/utils/packs/classification";
+import { classificationBoardIconUrl } from "@/utils/packs/classification";
 
 /**
  * cg-board's box inside `containerRef` (which must be positioned), kept current on
@@ -72,7 +72,7 @@ export function BoardBadge({
   orientation: Color;
   containerRef: RefObject<HTMLElement | null>;
 }) {
-  const url = classification ? classificationIconUrl(classification) : undefined;
+  const url = classification ? classificationBoardIconUrl(classification) : undefined;
   const visible = square !== undefined && (!!url || analysing);
   const board = useBoardBox(containerRef, visible);
   if (!visible || !board || square === undefined) return null;
