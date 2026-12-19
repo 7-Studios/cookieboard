@@ -23,13 +23,10 @@ import {
   IconSettings,
   IconTargetArrow,
 } from "@tabler/icons-react";
-import { parseUci } from "chessops";
-import { INITIAL_FEN, makeFen } from "chessops/fen";
 import equal from "fast-deep-equal";
 import { useAtom, useAtomValue } from "jotai";
-import { memo, startTransition, useCallback, useDeferredValue, useEffect, useMemo } from "react";
+import { memo, startTransition, useCallback, useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { match } from "ts-pattern";
 import type { BestMoves } from "@/bindings";
 import {
   activeTabAtom,
@@ -40,8 +37,8 @@ import {
   enginesAtom,
   tabEngineSettingsFamily,
 } from "@/state/atoms";
-import { chessopsError, positionFromFen, swapMove } from "@/utils/chessops";
-import type { Engine } from "@/utils/engines";
+import { chessopsError, positionFromFen } from "@/utils/chessops";
+import { type Engine, engineSearchPosition } from "@/utils/engines";
 import { formatNodes } from "@/utils/format";
 import { formatScore } from "@/utils/score";
 import AnalysisRow from "./AnalysisRow";
@@ -59,6 +56,7 @@ interface BestMovesProps {
   id: number;
   engine: Engine;
   fen: string;
+  currentFen: string;
   moves: string[];
   halfMoves: number;
   dragHandleProps: any;
@@ -69,6 +67,7 @@ function BestMovesComponent({
   id,
   engine,
   fen,
+  currentFen,
   moves,
   halfMoves,
   dragHandleProps,
@@ -120,44 +119,10 @@ function BestMovesComponent({
   const isDetached = detachedEngineId === engine.id;
   const theme = useMantineTheme();
 
-  const [pos, error] = positionFromFen(fen);
-  if (pos) {
-    for (const uci of moves) {
-      const move = parseUci(uci);
-      if (!move) {
-        console.log("Invalid move", uci);
-        break;
-      }
-      pos.play(move);
-    }
-  }
-
+  const [pos, error] = positionFromFen(currentFen);
   const isGameOver = pos?.isEnd() ?? false;
-  const isCheck = pos?.isCheck() ?? false;
-  const effectiveThreat = threat && !isCheck;
-  const finalFen = useMemo(() => (pos ? makeFen(pos.toSetup()) : null), [pos]);
-
-  const { searchingFen, searchingMoves } = useMemo(
-    () =>
-      match(effectiveThreat)
-        .with(true, () => ({
-          searchingFen: swapMove(finalFen || INITIAL_FEN),
-          searchingMoves: [],
-        }))
-        .with(false, () => ({
-          searchingFen: fen,
-          searchingMoves: moves,
-        }))
-        .exhaustive(),
-    [fen, moves, effectiveThreat, finalFen],
-  );
-
-  const engineVariations = useDeferredValue(
-    useMemo(
-      () => ev.get(`${searchingFen}:${searchingMoves.join(",")}`),
-      [ev, searchingFen, searchingMoves],
-    ),
-  );
+  const search = engineSearchPosition(fen, moves, pos, threat);
+  const engineVariations = ev.get(search.key);
 
   return (
     <>
@@ -301,7 +266,6 @@ function BestMovesComponent({
               ))}
             {!isGameOver &&
               !error &&
-              finalFen &&
               engineVariations &&
               engineVariations.map((engineVariation, index) => {
                 return (
@@ -311,8 +275,8 @@ function BestMovesComponent({
                     moves={engineVariation.sanMoves}
                     score={engineVariation.score}
                     halfMoves={halfMoves}
-                    threat={effectiveThreat}
-                    fen={effectiveThreat ? swapMove(finalFen) : finalFen}
+                    threat={search.threat}
+                    fen={search.threat ? search.fen : currentFen}
                     orientation={orientation}
                   />
                 );
@@ -403,6 +367,7 @@ export default memo(BestMovesComponent, (prev, next) => {
     prev.id === next.id &&
     prev.engine === next.engine &&
     prev.fen === next.fen &&
+    prev.currentFen === next.currentFen &&
     equal(prev.moves, next.moves) &&
     prev.halfMoves === next.halfMoves &&
     prev.orientation === next.orientation

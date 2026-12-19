@@ -197,6 +197,7 @@ function AnalysisPanel() {
                                       id={i}
                                       engine={engine}
                                       fen={rootFen}
+                                      currentFen={currentNodeFen}
                                       moves={moves}
                                       halfMoves={currentNodeHalfMoves}
                                       dragHandleProps={provided.dragHandleProps}

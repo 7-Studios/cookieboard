@@ -2,7 +2,6 @@ import type { MantineColor } from "@mantine/core";
 import { resolve } from "@tauri-apps/api/path";
 import { exists, mkdir, readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
 import { parseUci } from "chessops";
-import { INITIAL_FEN, makeFen } from "chessops/fen";
 import equal from "fast-deep-equal";
 import { atom, type PrimitiveAtom } from "jotai";
 import {
@@ -24,9 +23,14 @@ import { commands, type BestMoves, type GoMode } from "@/bindings";
 import { DEFAULT_TIME_CONTROL, type OpponentSettings } from "@/components/boards/OpponentForm";
 import { type Position, positionSchema } from "@/components/files/opening";
 import type { LocalOptions } from "@/components/panels/database/DatabasePanel";
-import { positionFromFen, swapMove } from "@/utils/chessops";
+import { positionFromFen } from "@/utils/chessops";
 import type { SuccessDatabaseInfo } from "@/utils/db";
-import { type Engine, type EngineSettings, engineSchema } from "@/utils/engines";
+import {
+    type Engine,
+    type EngineSettings,
+    engineSchema,
+    engineSearchPosition,
+} from "@/utils/engines";
 import {
     type LichessGamesOptions,
     lichessGamesOptionsSchema,
@@ -647,30 +651,27 @@ export const bestMovesFamily = atomFamily(
             const engines = get(enginesAtom);
             if (!engines) return new Map();
             const bestMoves = new Map<number, { pv: string[]; winChance: number }[]>();
+            const [pos] = positionFromFen(fen);
+            if (pos) {
+                for (const uci of gameMoves) {
+                    const move = parseUci(uci);
+                    if (move) pos.play(move);
+                }
+            }
+            const search = engineSearchPosition(fen, gameMoves, pos, get(threatFamily(tab)));
             let n = 0;
             for (const engine of engines.filter((e) => e.loaded)) {
                 const engineMoves = get(engineMovesFamily({ tab, engine: engine.id }));
-                const [pos] = positionFromFen(fen);
-                let finalFen = INITIAL_FEN;
-                if (pos) {
-                    for (const move of gameMoves) {
-                        const m = parseUci(move);
-                        pos.play(m!);
-                    }
-                    finalFen = makeFen(pos.toSetup());
-                }
-                const moves =
-                    engineMoves.get(`${swapMove(finalFen)}:`) ||
-                    engineMoves.get(`${fen}:${gameMoves.join(",")}`);
+                const moves = engineMoves.get(search.key);
                 if (moves && moves.length > 0) {
                     const bestWinChange = getWinChance(
-                        normalizeScore(moves[0].score.value, pos?.turn || "white"),
+                        normalizeScore(moves[0].score.value, search.turn),
                     );
                     bestMoves.set(
                         n,
                         moves.reduce<{ pv: string[]; winChance: number }[]>((acc, m) => {
                             const winChance = getWinChance(
-                                normalizeScore(m.score.value, pos?.turn || "white"),
+                                normalizeScore(m.score.value, search.turn),
                             );
                             if (bestWinChange - winChance < 10) {
                                 acc.push({ pv: m.uciMoves, winChance });
@@ -694,21 +695,9 @@ export const firstEngineWithLinesFamily = atomFamily(
             const engines = get(enginesAtom);
             if (!engines) return null;
 
-            const [pos] = positionFromFen(fen);
-            let finalFen = INITIAL_FEN;
-            if (pos) {
-                for (const move of gameMoves) {
-                    const m = parseUci(move);
-                    if (m) pos.play(m);
-                }
-                finalFen = makeFen(pos.toSetup());
-            }
-
             for (const engine of engines.filter((e) => e.loaded)) {
                 const engineMoves = get(engineMovesFamily({ tab, engine: engine.id }));
-                const moves =
-                    engineMoves.get(`${swapMove(finalFen)}:`) ||
-                    engineMoves.get(`${fen}:${gameMoves.join(",")}`);
+                const moves = engineMoves.get(`${fen}:${gameMoves.join(",")}`);
 
                 if (moves && moves.length > 0) {
                     return engine.id;
@@ -778,6 +767,37 @@ export const enableAllAtom = atom(null, (get, set, value: boolean) => {
         });
         set(atom, { ...get(atom), enabled: value });
     }
+});
+
+const positionAnalysisRequestedFamily = atomFamily((_tab: string) => atom(false));
+
+export const requestPositionAnalysisAtom = atom(null, (get, set) => {
+    const tab = get(activeTabAtom);
+    if (!tab) return;
+    set(threatFamily(tab), false);
+    set(positionAnalysisRequestedFamily(tab), true);
+});
+
+export const startPositionAnalysisAtom = atom(null, (get, set) => {
+    const tab = get(activeTabAtom);
+    if (!tab || !get(positionAnalysisRequestedFamily(tab))) return;
+
+    const engines = (get(enginesAtom) ?? []).filter((engine) => engine.loaded);
+    if (!engines.length) return;
+    set(positionAnalysisRequestedFamily(tab), false);
+    const settings = engines.map((engine) => ({
+        engine,
+        atom: tabEngineSettingsFamily({
+            tab,
+            engineId: engine.id,
+            defaultSettings: engine.settings ?? undefined,
+            defaultGo: engine.go ?? undefined,
+        }),
+    }));
+    if (settings.some((entry) => get(entry.atom).enabled)) return;
+
+    const preferred = settings.find((entry) => entry.engine.type === "local") ?? settings[0];
+    if (preferred) set(preferred.atom, { ...get(preferred.atom), enabled: true });
 });
 
 // CookieBoard: left navigation collapsed to icons only

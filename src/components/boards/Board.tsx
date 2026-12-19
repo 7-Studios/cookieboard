@@ -361,12 +361,10 @@ function Board({
         const bestWinChance = moves[0].winChance;
         for (const [j, { pv, winChance }] of moves.entries()) {
           if (j > 0 && bestWinChance - winChance >= ALTERNATIVE_MAX_GAP) continue;
-          const posClone = pos.clone();
           let prevSquare = null;
           for (const [ii, uci] of pv.entries()) {
             const m = parseUci(uci)! as NormalMove;
 
-            posClone.play(m);
             const from = makeSquare(m.from)!;
             const to = makeSquare(m.to)!;
             if (prevSquare === null) {

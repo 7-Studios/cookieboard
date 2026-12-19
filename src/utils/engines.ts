@@ -1,3 +1,6 @@
+import { opposite } from "chessops";
+import type { Chess } from "chessops/chess";
+import { makeFen } from "chessops/fen";
 import { fetch } from "@tauri-apps/plugin-http";
 import type { Platform } from "@tauri-apps/plugin-os";
 import useSWR from "swr";
@@ -68,6 +71,22 @@ export type RemoteEngine = z.output<typeof remoteEngineSchema>;
 
 export const engineSchema = z.union([localEngineSchema, remoteEngineSchema]);
 export type Engine = z.output<typeof engineSchema>;
+
+export function engineSearchPosition(
+    fen: string,
+    moves: string[],
+    position: Chess | null,
+    showThreat: boolean,
+) {
+    const threat = !!(showThreat && position && !position.isCheck());
+    const turn = position?.turn ?? "white";
+    if (threat) {
+        const threatTurn = opposite(turn);
+        const threatFen = makeFen({ ...position.toSetup(), turn: threatTurn, epSquare: undefined });
+        return { fen: threatFen, moves: [], key: `${threatFen}:`, threat, turn: threatTurn };
+    }
+    return { fen, moves, key: `${fen}:${moves.join(",")}`, threat, turn };
+}
 
 export function stopEngine(engine: LocalEngine, tab: string): Promise<void> {
     return commands.stopEngine(engine.id, tab).then((r) => {
