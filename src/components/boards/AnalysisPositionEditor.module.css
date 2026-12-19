@@ -41,13 +41,20 @@
   align-self: center;
 }
 .palette button {
+  display: grid;
+  place-items: center;
   cursor: pointer;
+  width: 100%;
   aspect-ratio: 1;
   min-width: 0;
   border: 1px solid var(--mantine-color-default-border);
   border-radius: 12px;
   background: var(--mantine-color-default);
-  padding: 7%;
+  padding: 0;
+}
+.palette button > span {
+  width: 80%;
+  aspect-ratio: 1;
 }
 .palette button:hover {
   background: var(--mantine-color-default-hover);
