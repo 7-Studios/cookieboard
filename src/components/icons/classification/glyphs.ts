@@ -1,5 +1,5 @@
 import type { Classification } from "@/utils/classification/types";
-import { classificationIconUrl } from "@/utils/packs/classification";
+import { classificationBoardIconUrl } from "@/utils/packs/classification";
 
 /**
  * Category colors, sampled from chess.com's Game Review icons, used for labels and
@@ -48,7 +48,7 @@ export function boardBadgeCenter(col: number, row: number): { x: number; y: numb
  * square, slightly outside it, over the piece, with a soft shadow.
  */
 export function classificationBoardSvg(classification: Classification): string {
-    const url = classificationIconUrl(classification);
+    const url = classificationBoardIconUrl(classification);
     if (!url) return "";
     const x = BOARD_BADGE_CENTER.x - BOARD_BADGE_SIZE / 2;
     const y = BOARD_BADGE_CENTER.y - BOARD_BADGE_SIZE / 2;

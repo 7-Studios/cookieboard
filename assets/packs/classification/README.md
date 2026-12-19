@@ -23,5 +23,4 @@ One folder per pack, one file per Game Review category (`.svg` preferred, `.png`
 - `neo/` holds chess.com's Game Review icons that Luka received for personal use
   (`.png`, 128 px, cleaned up from `Chess.com-icon-set-main/IconsOnly`) and vector
   redraws of the same icons (`.svg`: flat circle in the sampled color, white glyph
-  with a soft darker shadow), which the app prefers because they stay sharp at any
-  size.
+  with a soft darker shadow), for the report and move list. Board overlays use the original PNGs when available.

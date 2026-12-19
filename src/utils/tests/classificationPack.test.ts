@@ -3,6 +3,7 @@ import { CLASSIFICATIONS, normalizeClassification } from "@/utils/classification
 import {
     activeClassificationPack,
     CLASSIFICATION_PACKS,
+    classificationBoardIconUrl,
     classificationIconUrl,
     groupClassificationPacks,
     isCompleteClassificationPack,
@@ -46,6 +47,13 @@ describe("classification icon packs", () => {
         const cookie = CLASSIFICATION_PACKS.find((p) => p.name === "cookie");
         expect(cookie && isCompleteClassificationPack(cookie)).toBe(true);
         for (const c of CLASSIFICATIONS) expect(classificationIconUrl(c)).toBeTruthy();
+    });
+
+    test("board badges use the original Neo art while the report uses vector icons", () => {
+        for (const category of CLASSIFICATIONS) {
+            expect(classificationBoardIconUrl(category)).toMatch(/\.png$|^data:image\/png[;,]/);
+            expect(classificationIconUrl(category)).toMatch(/\.svg$|^data:image\/svg\+xml[;,]/);
+        }
     });
 
     test("exactly chess.com's ten categories, in Game Review order", () => {

@@ -44,13 +44,12 @@ export function activeClassificationPack(packs: ClassificationPack[]): Classific
     return packs.find((p) => p.name === FALLBACK_CLASSIFICATION_PACK) ?? null;
 }
 
-export const CLASSIFICATION_PACKS = groupClassificationPacks(
-    import.meta.glob("/assets/packs/classification/*/*.{svg,png,webp,SVG,PNG,WEBP}", {
-        eager: true,
-        query: "?url",
-        import: "default",
-    }) as Record<string, string>,
+const bundledIcons = import.meta.glob<string>(
+    "/assets/packs/classification/*/*.{svg,png,webp,SVG,PNG,WEBP}",
+    { eager: true, query: "?url", import: "default" },
 );
+
+export const CLASSIFICATION_PACKS = groupClassificationPacks(bundledIcons);
 
 const fallback = CLASSIFICATION_PACKS.find((p) => p.name === FALLBACK_CLASSIFICATION_PACK);
 const active = activeClassificationPack(CLASSIFICATION_PACKS);
@@ -58,4 +57,18 @@ const active = activeClassificationPack(CLASSIFICATION_PACKS);
 /** URL of the icon for a classification (active pack, then the CookieBoard fallback). */
 export function classificationIconUrl(c: Classification): string | undefined {
     return active?.icons[c] ?? fallback?.icons[c];
+}
+
+// The Neo pack contains the original badges alongside its SVG redraws.
+const neoBoardIcons = groupClassificationPacks(
+    Object.fromEntries(
+        Object.entries(bundledIcons).filter(([path]) => /\/neo\/[^/]+\.png$/i.test(path)),
+    ),
+)[0];
+
+export function classificationBoardIconUrl(c: Classification): string | undefined {
+    return (
+        (active?.name.toLowerCase() === "neo" ? neoBoardIcons?.icons[c] : undefined) ??
+        classificationIconUrl(c)
+    );
 }
