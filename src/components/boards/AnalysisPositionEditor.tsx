@@ -35,7 +35,9 @@ import {
   currentPositionDraftAtom,
   currentTabAtom,
   currentTabSelectedAtom,
+  is3dAtom,
   isCompactLayoutAtom,
+  pieceSetAtom,
   requestPositionAnalysisAtom,
   tabsAtom,
 } from "@/state/atoms";
@@ -64,6 +66,9 @@ export default function AnalysisPositionEditor() {
   const store = useContext(TreeStateContext)!;
   const tab = useAtomValue(currentTabAtom)!;
   const compact = useAtomValue(isCompactLayoutAtom);
+  const pieceSet = useAtomValue(pieceSetAtom);
+  const is3d = useAtomValue(is3dAtom);
+  const centerNeo = !is3d && pieceSet === "pack:Neo";
   const setActiveTab = useSetAtom(activeTabAtom);
   const setTabs = useSetAtom(tabsAtom);
   const setEditing = useSetAtom(currentBoardEditingAtom);
@@ -194,7 +199,7 @@ export default function AnalysisPositionEditor() {
           {t("Editor.Erase")}
         </Button>
       </Group>
-      <div className={css.palette}>
+      <div className={css.palette} data-center-neo={centerNeo || undefined}>
         {COLORS.map((color) =>
           ROLES.map((role) => {
             const piece = { role, color };
@@ -350,6 +355,7 @@ export default function AnalysisPositionEditor() {
             <div
               ref={board}
               className={css.board}
+              data-center-neo={centerNeo || undefined}
               data-tool={typeof tool === "object" ? "paint" : tool}
               onClick={(e) => {
                 if (tool !== "move") paint(e, tool === "erase" ? null : tool);
