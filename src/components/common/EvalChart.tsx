@@ -1,4 +1,4 @@
-import { Alert, Box, Group, LoadingOverlay, SegmentedControl, Stack, Text } from "@mantine/core";
+import { Alert, Group, LoadingOverlay, Paper, SegmentedControl, Stack, Text } from "@mantine/core";
 import { useAtom } from "jotai";
 import { useCallback, useContext, useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -175,7 +175,7 @@ function EvalChart(props: EvalChartProps) {
 
   return (
     <Stack gap="xs">
-      <Box pos="relative">
+      <Paper withBorder p="md" pos="relative">
         <LoadingOverlay visible={props.isAnalysing === true} />
         <Group justify="space-between" mb={6}>
           <SegmentedControl
@@ -202,7 +202,7 @@ function EvalChart(props: EvalChartProps) {
             renderTooltip={renderTooltip}
           />
         )}
-      </Box>
+      </Paper>
       {report && (
         <PhaseAccuracy
           report={report}

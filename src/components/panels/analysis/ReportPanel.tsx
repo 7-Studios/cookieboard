@@ -129,9 +129,7 @@ function ReportPanel() {
           </Text>
         )}
 
-        <Paper withBorder p="md">
-          <EvalChart isAnalysing={inProgress || queueRunning} startAnalysis={openReportingMode} />
-        </Paper>
+        <EvalChart isAnalysing={inProgress || queueRunning} startAnalysis={openReportingMode} />
 
         {activeReport && (
           <ReportSummary report={activeReport} onClose={() => setActiveReport(null)} />

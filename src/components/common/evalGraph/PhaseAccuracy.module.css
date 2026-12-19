@@ -1,0 +1,47 @@
+.table {
+  margin-top: 4px;
+}
+
+.phaseColumn {
+  width: 45%;
+}
+
+.table thead th {
+  font-size: var(--mantine-font-size-xs);
+  color: var(--cb-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.table tbody :is(th, td) {
+  padding: 8px 4px;
+}
+
+.phase {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+
+.phase svg {
+  flex-shrink: 0;
+  color: var(--mantine-primary-color-filled);
+}
+
+.score {
+  display: grid;
+  gap: 5px;
+}
+
+.result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.number {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

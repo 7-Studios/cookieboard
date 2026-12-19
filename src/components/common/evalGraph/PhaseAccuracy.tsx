@@ -1,27 +1,59 @@
-import { Group, Paper, Progress, Stack, Text } from "@mantine/core";
+import { Paper, Progress, Table, Text } from "@mantine/core";
+import { IconChess, IconChessKing, IconChessKnight } from "@tabler/icons-react";
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
+import { ClassificationIcon } from "@/components/icons/classification/ClassificationIcon";
+import { CLASSIFICATION_COLORS } from "@/components/icons/classification/glyphs";
 import { GAME_PHASES, phaseAccuracy } from "@/utils/classification/phases";
+import type { Classification } from "@/utils/classification/types";
 import type { GameReport } from "@/utils/reports/format";
+import classes from "./PhaseAccuracy.module.css";
 
-function Bar({ value, light }: { value: number | null; light: boolean }) {
-  return (
-    <Group gap={6} wrap="nowrap" style={{ flex: 1 }}>
-      <Progress
-        value={value ?? 0}
-        size="sm"
-        radius="xl"
-        color={light ? "#F7F2EC" : "#77736E"}
-        style={{ flex: 1 }}
-        bg="var(--cb-hover)"
-      />
-      <Text size="xs" fw={700} w="2.4rem" ta="right" c={value === null ? "dimmed" : undefined}>
-        {value === null ? "–" : value.toFixed(0)}
+const PHASE_ICONS = {
+  opening: IconChess,
+  middlegame: IconChessKnight,
+  endgame: IconChessKing,
+};
+
+/** Grades for phase averages on the CookieBoard accuracy scale. */
+const GRADES: readonly { min: number; classification: Classification }[] = [
+  { min: 95, classification: "best" },
+  { min: 85, classification: "excellent" },
+  { min: 75, classification: "good" },
+  { min: 60, classification: "inaccuracy" },
+  { min: 40, classification: "mistake" },
+];
+
+function PhaseScore({ value, format }: { value: number | null; format: Intl.NumberFormat }) {
+  if (value === null) {
+    return (
+      <Text c="dimmed" size="sm" ta="center">
+        —
       </Text>
-    </Group>
+    );
+  }
+
+  const accuracy = Math.round(value * 10) / 10;
+  const grade = GRADES.find(({ min }) => accuracy >= min)?.classification ?? "blunder";
+  return (
+    <div className={classes.score}>
+      <div className={classes.result}>
+        <ClassificationIcon classification={grade} size={18} title={false} />
+        <Text span size="sm" fw={700} className={classes.number}>
+          {format.format(accuracy / 100)}
+        </Text>
+      </div>
+      <Progress
+        aria-hidden="true"
+        value={accuracy}
+        color={CLASSIFICATION_COLORS[grade]}
+        bg="var(--cb-hover)"
+        size={3}
+      />
+    </div>
   );
 }
 
-/** Accuracy per game phase (opening / middlegame / endgame) for both players. */
 export function PhaseAccuracy({
   report,
   middlegamePly,
@@ -31,39 +63,64 @@ export function PhaseAccuracy({
   middlegamePly: number | null;
   endgamePly: number | null;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const titleId = useId();
   const acc = phaseAccuracy(report.classified, middlegamePly, endgamePly);
+  const format = new Intl.NumberFormat(i18n.resolvedLanguage, {
+    style: "percent",
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
   const labels = {
     opening: t("Board.Analysis.Opening"),
     middlegame: t("Board.Analysis.Middlegame"),
     endgame: t("Board.Analysis.Endgame"),
   };
+
   return (
-    <Paper withBorder p="sm" radius="sm">
-      <Stack gap={6}>
-        <Group justify="space-between">
-          <Text size="xs" fw={700} c="dimmed" tt="uppercase">
-            {t("Report.PhaseAccuracy")}
-          </Text>
-          <Group gap="lg">
-            <Text size="xs" c="dimmed">
+    <Paper component="section" aria-labelledby={titleId} withBorder p="md">
+      <Text id={titleId} component="h3" size="sm" fw={700}>
+        {t("Report.PhaseAccuracy")}
+      </Text>
+      <Table aria-labelledby={titleId} layout="fixed" className={classes.table}>
+        <colgroup>
+          <col className={classes.phaseColumn} />
+          <col />
+          <col />
+        </colgroup>
+        <Table.Thead>
+          <Table.Tr>
+            <Table.Td />
+            <Table.Th scope="col" ta="center">
               {t("Common.WHITE")}
-            </Text>
-            <Text size="xs" c="dimmed">
+            </Table.Th>
+            <Table.Th scope="col" ta="center">
               {t("Common.BLACK")}
-            </Text>
-          </Group>
-        </Group>
-        {GAME_PHASES.map((phase) => (
-          <Group key={phase} gap="sm" wrap="nowrap">
-            <Text size="sm" fw={600} w="6.5rem">
-              {labels[phase]}
-            </Text>
-            <Bar value={acc[phase].white} light />
-            <Bar value={acc[phase].black} light={false} />
-          </Group>
-        ))}
-      </Stack>
+            </Table.Th>
+          </Table.Tr>
+        </Table.Thead>
+        <Table.Tbody>
+          {GAME_PHASES.map((phase) => {
+            const Icon = PHASE_ICONS[phase];
+            return (
+              <Table.Tr key={phase}>
+                <Table.Th scope="row">
+                  <div className={classes.phase}>
+                    <Icon size={17} stroke={1.65} aria-hidden />
+                    {labels[phase]}
+                  </div>
+                </Table.Th>
+                <Table.Td>
+                  <PhaseScore value={acc[phase].white} format={format} />
+                </Table.Td>
+                <Table.Td>
+                  <PhaseScore value={acc[phase].black} format={format} />
+                </Table.Td>
+              </Table.Tr>
+            );
+          })}
+        </Table.Tbody>
+      </Table>
     </Paper>
   );
 }
