@@ -23,6 +23,46 @@
 .board[data-tool="erase"] :global(cg-board) {
   cursor: not-allowed;
 }
+/* Neo pieces share a baseline on the playing board. Center their silhouettes
+   optically only on the editor board and in its palette. */
+.board :global(.cg-wrap:not(.is3d) piece) {
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+}
+
+[data-center-neo] :global(:is(piece, .white, .black)) {
+  translate: var(--piece-center-x, 0%) var(--piece-center-y, 0%);
+}
+
+[data-center-neo] :global(.pawn) {
+  --piece-center-y: -6.667%;
+}
+
+[data-center-neo] :global(.knight) {
+  --piece-center-x: 1.333%;
+  --piece-center-y: -0.667%;
+}
+
+[data-center-neo] :global(.bishop) {
+  --piece-center-x: 0.667%;
+  --piece-center-y: 0.333%;
+}
+
+[data-center-neo] :global(.bishop.white),
+[data-center-neo] :global(.king) {
+  --piece-center-y: 0.667%;
+}
+
+[data-center-neo] :global(.rook) {
+  --piece-center-y: -3.333%;
+}
+
+[data-center-neo] :global(.queen) {
+  --piece-center-x: -0.333%;
+  --piece-center-y: -0.667%;
+}
+
 .panel {
   height: 100%;
   overflow: auto;
