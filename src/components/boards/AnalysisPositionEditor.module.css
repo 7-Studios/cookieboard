@@ -35,7 +35,7 @@
   translate: var(--piece-center-x, 0%) var(--piece-center-y, 0%);
 }
 
-[data-center-neo] :global(.pawn) {
+.palette[data-center-neo] :global(.pawn) {
   --piece-center-y: -6.667%;
 }
 
