@@ -224,7 +224,9 @@ export default function AnalysisPositionEditor() {
                 }}
                 onClick={() => setTool(selected ? "move" : piece)}
               >
-                <Piece piece={piece} />
+                <span aria-hidden="true">
+                  <Piece piece={piece} />
+                </span>
               </button>
             );
           }),
