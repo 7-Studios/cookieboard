@@ -49,6 +49,7 @@ import {
 } from "@/state/atoms";
 import { linePreviewAtom, tacticPreviewAtom } from "@/state/tacticPreview";
 import { keyMapAtom } from "@/state/keybinds";
+import { REVIEW_BEST_ARROW_COLOR } from "@/styles/boardColors";
 import classes from "@/styles/Chessboard.module.css";
 import { getMoveDestination, getVariationLine } from "@/utils/chess";
 import { chessopsError, forceEnPassant, positionFromFen } from "@/utils/chessops";
@@ -93,7 +94,7 @@ import MoveInput from "./MoveInput";
 import PromotionModal from "./PromotionModal";
 
 /** Classifications that found the best move (no "missed best move" arrow). */
-// The review's blue "best move" arrow only shows when the played move lost something
+// The review's "best move" arrow only shows when the played move lost something
 // real (Excellent and Good are close enough to the best move not to need it).
 const MISSED_BEST_EXEMPT = new Set<Classification>([
   "best",
@@ -324,8 +325,7 @@ function Board({
     : tactic && reportMove
       ? reportState.active?.analysis[reportMove.ply - 1]?.best[0]?.score
       : (currentNode.score ?? reportScore(reportState.active, reportMove, currentNode));
-  // After a blunder the board explains it with the opponent's reply (red arrow below);
-  // the blue best-move and engine arrows would only crowd it.
+  // After a blunder, show the opponent's reply alongside the missed best move.
   const blunderReply =
     !(practicing && practiceState.phase === "waiting") &&
     currentClassification === "blunder" &&
@@ -333,7 +333,6 @@ function Board({
       ? findBestReply(reportState, currentClassified)
       : null;
   const missedBest =
-    !blunderReply &&
     reportMove?.bestUci &&
     reportMove.classification &&
     !MISSED_BEST_EXEMPT.has(reportMove.classification) &&
@@ -348,9 +347,7 @@ function Board({
         makeSquare(missedBest.from)!,
         makeSquare(missedBest.to)!,
         orientation,
-        ENGINE_ARROW_COLORS[0],
-        "primary",
-        ENGINE_ARROW_OPACITY,
+        REVIEW_BEST_ARROW_COLOR,
       ),
     );
   }
