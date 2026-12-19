@@ -49,11 +49,17 @@ describe("classification icon packs", () => {
         for (const c of CLASSIFICATIONS) expect(classificationIconUrl(c)).toBeTruthy();
     });
 
-    test("board badges use the original Neo art while the report uses vector icons", () => {
+    test("board badges use SVG at every size, with separate variants where provided", () => {
         for (const category of CLASSIFICATIONS) {
-            expect(classificationBoardIconUrl(category)).toMatch(/\.png$|^data:image\/png[;,]/);
-            expect(classificationIconUrl(category)).toMatch(/\.svg$|^data:image\/svg\+xml[;,]/);
+            expect(classificationBoardIconUrl(category)).toMatch(
+                /\.svg$|^data:image\/svg\+xml[;,]/,
+            );
         }
+        expect(classificationBoardIconUrl("best")).not.toBe(classificationIconUrl("best"));
+        expect(classificationBoardIconUrl("excellent")).not.toBe(
+            classificationIconUrl("excellent"),
+        );
+        expect(classificationBoardIconUrl("brilliant")).toBe(classificationIconUrl("brilliant"));
     });
 
     test("exactly chess.com's ten categories, in Game Review order", () => {

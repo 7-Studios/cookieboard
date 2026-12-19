@@ -1,6 +1,10 @@
 import type { Color, Square } from "chessops";
 import { type RefObject, useEffect, useState } from "react";
-import { BOARD_BADGE_SIZE, boardBadgeCenter } from "@/components/icons/classification/glyphs";
+import {
+  BOARD_BADGE_SIZE,
+  boardBadgeCenter,
+  boardBadgeShadow,
+} from "@/components/icons/classification/glyphs";
 import type { Classification } from "@/utils/classification/types";
 import { squareToCoordinates } from "@/utils/chessops";
 import { classificationBoardIconUrl } from "@/utils/packs/classification";
@@ -88,6 +92,7 @@ export function BoardBadge({
     width: size,
     height: size,
     pointerEvents: "none",
+    filter: boardBadgeShadow(size),
     // Over the board's pieces and arrows (z-index 9), under a dragged piece (11).
     zIndex: 10,
   } as const;

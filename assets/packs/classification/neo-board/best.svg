@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <circle cx="50" cy="50" r="49" fill="#81B64C"/>
+  <defs>
+    <path id="star" d="M50 15l9.7 24.65 26.44 1.61L65.69 58.1l6.65 25.64L50 69.5 27.66 83.74l6.65-25.64-20.45-16.84 26.44-1.61Z"/>
+  </defs>
+  <g stroke-width="3.5" stroke-linejoin="round" transform="translate(8 7) scale(.84)">
+    <use href="#star" y="2.8" fill="#67913D" stroke="#67913D"/>
+    <use href="#star" fill="#fff" stroke="#fff"/>
+  </g>
+</svg>
