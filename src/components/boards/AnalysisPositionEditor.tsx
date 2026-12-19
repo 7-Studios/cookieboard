@@ -36,6 +36,7 @@ import {
   currentTabAtom,
   currentTabSelectedAtom,
   isCompactLayoutAtom,
+  requestPositionAnalysisAtom,
   tabsAtom,
 } from "@/state/atoms";
 import { chessopsError, positionFromFen } from "@/utils/chessops";
@@ -68,6 +69,7 @@ export default function AnalysisPositionEditor() {
   const setEditing = useSetAtom(currentBoardEditingAtom);
   const setPanel = useSetAtom(currentTabSelectedAtom);
   const setAnalysis = useSetAtom(currentAnalysisTabAtom);
+  const requestAnalysis = useSetAtom(requestPositionAnalysisAtom);
   const root = useStore(store, (s) => s.root);
   const headers = useStore(store, (s) => s.headers);
   const original = useStore(store, (s) => s.currentNode().fen);
@@ -113,6 +115,7 @@ export default function AnalysisPositionEditor() {
             setActiveTab(id);
             setPanel("analysis");
             setAnalysis("engines");
+            requestAnalysis();
           },
           pgn: "*",
           headers: tree.headers,
@@ -131,6 +134,7 @@ export default function AnalysisPositionEditor() {
     close();
     setPanel("analysis");
     setAnalysis("engines");
+    requestAnalysis();
   };
   useHotkeys([
     ["Escape", () => setTool("move")],

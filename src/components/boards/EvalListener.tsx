@@ -1,7 +1,5 @@
-import { parseUci } from "chessops";
-import { INITIAL_FEN, makeFen } from "chessops/fen";
 import equal from "fast-deep-equal";
-import { useAtom, useAtomValue } from "jotai";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { startTransition, useContext, useEffect, useMemo } from "react";
 import { match } from "ts-pattern";
 import { useStore } from "zustand";
@@ -14,23 +12,29 @@ import {
   engineProgressFamily,
   enginesAtom,
   firstEngineWithLinesFamily,
+  startPositionAnalysisAtom,
   tabEngineSettingsFamily,
 } from "@/state/atoms";
 import { getVariationLine } from "@/utils/chess";
 import { getBestMoves as chessdbGetBestMoves } from "@/utils/chessdb/api";
-import { positionFromFen, swapMove } from "@/utils/chessops";
+import { positionFromFen } from "@/utils/chessops";
 import {
   type Engine,
   type LocalEngine,
+  engineSearchPosition,
   getBestMoves as localGetBestMoves,
   stopEngine,
 } from "@/utils/engines";
 import { getBestMoves as lichessGetBestMoves } from "@/utils/lichess/api";
-import { useThrottledEffect } from "@/utils/misc";
 import { TreeStateContext } from "../common/TreeStateContext";
 
 function EvalListener() {
-  const [engines] = useAtom(enginesAtom);
+  const engines = useAtomValue(enginesAtom);
+  const activeTab = useAtomValue(activeTabAtom);
+  const startPositionAnalysis = useSetAtom(startPositionAnalysisAtom);
+  useEffect(() => {
+    startPositionAnalysis();
+  }, [activeTab, engines, startPositionAnalysis]);
   const threat = useAtomValue(currentThreatAtom);
   const store = useContext(TreeStateContext)!;
   const fen = useStore(store, (s) => s.root.fen);
@@ -40,42 +44,18 @@ function EvalListener() {
     useShallow((s) => getVariationLine(s.root, s.position)),
   );
 
-  const [pos, error] = positionFromFen(fen);
-  if (pos) {
-    for (const uci of moves) {
-      const move = parseUci(uci);
-      if (!move) {
-        console.log("Invalid move", uci);
-        break;
-      }
-      pos.play(move);
-    }
-  }
-
-  const isGameOver = pos?.isEnd() ?? false;
-  const isCheck = pos?.isCheck() ?? false;
-  const effectiveThreat = (threat as boolean) && !isCheck;
-  const finalFen = useMemo(() => (pos ? makeFen(pos.toSetup()) : null), [pos]);
-
-  const { searchingFen, searchingMoves } = useMemo(
-    () =>
-      match(effectiveThreat)
-        .with(true, () => ({
-          searchingFen: swapMove(finalFen || INITIAL_FEN),
-          searchingMoves: [],
-        }))
-        .with(false, () => ({
-          searchingFen: fen,
-          searchingMoves: moves,
-        }))
-        .exhaustive(),
-    [fen, moves, effectiveThreat, finalFen],
+  const currentFen = useStore(store, (s) => s.currentNode().fen);
+  const [pos] = useMemo(() => positionFromFen(currentFen), [currentFen]);
+  const isGameOver = !pos || pos.isEnd();
+  const search = useMemo(
+    () => engineSearchPosition(fen, moves, pos, threat),
+    [fen, moves, pos, threat],
   );
 
   const firstEngineWithLines = useAtomValue(
     firstEngineWithLinesFamily({
-      fen: searchingFen,
-      gameMoves: searchingMoves,
+      fen: search.fen,
+      gameMoves: search.moves,
     }),
   );
 
@@ -87,13 +67,10 @@ function EvalListener() {
         engine={e}
         firstEngineWithLines={firstEngineWithLines}
         isGameOver={isGameOver}
-        finalFen={finalFen || ""}
-        searchingFen={searchingFen}
-        searchingMoves={searchingMoves}
-        fen={fen}
-        moves={moves}
-        threat={effectiveThreat}
-        isCheck={isCheck}
+        currentFen={currentFen}
+        searchingFen={search.fen}
+        searchingMoves={search.moves}
+        searchKey={search.key}
       />
     ));
 }
@@ -102,24 +79,18 @@ function EngineListener({
   engine,
   firstEngineWithLines,
   isGameOver,
-  isCheck,
-  finalFen,
+  currentFen,
   searchingFen,
   searchingMoves,
-  fen,
-  moves,
-  threat,
+  searchKey,
 }: {
   engine: Engine;
   firstEngineWithLines: string | null;
   isGameOver: boolean;
-  isCheck: boolean;
-  finalFen: string;
+  currentFen: string;
   searchingFen: string;
   searchingMoves: string[];
-  fen: string;
-  moves: string[];
-  threat: boolean;
+  searchKey: string;
 }) {
   const store = useContext(TreeStateContext)!;
   const setScore = useStore(store, (s) => s.setScore);
@@ -138,57 +109,47 @@ function EngineListener({
   );
   useEffect(() => {
     if (!settings.enabled) return;
+    let active = true;
     const unlisten = events.bestMovesPayload.listen(({ payload }) => {
-      const ev = payload.bestLines;
       if (
-        payload.engine === engine.id &&
-        payload.tab === activeTab &&
-        payload.fen === searchingFen &&
-        equal(payload.moves, searchingMoves) &&
-        settings.enabled &&
-        !isGameOver
+        !active ||
+        payload.engine !== engine.id ||
+        payload.tab !== activeTab ||
+        payload.fen !== searchingFen ||
+        !equal(payload.moves, searchingMoves) ||
+        isGameOver ||
+        store.getState().currentNode().fen !== currentFen
       ) {
-        startTransition(() => {
-          setProgress(payload.progress);
-          if (ev.length === 0) {
-            return;
-          }
-          setEngineVariation((prev) => {
-            const newMap = new Map(prev);
-            newMap.set(`${searchingFen}:${searchingMoves.join(",")}`, ev);
-            if (threat) {
-              newMap.delete(`${fen}:${moves.join(",")}`);
-            } else if (finalFen && !isCheck) {
-              newMap.delete(`${swapMove(finalFen)}:`);
-            }
-            return newMap;
-          });
-          const shouldSetScore =
-            firstEngineWithLines === engine.id || firstEngineWithLines === null;
-          if (shouldSetScore) {
-            setScore(ev[0].score);
-          }
-        });
+        return;
       }
+      const lines = payload.bestLines;
+      startTransition(() => {
+        setProgress(payload.progress);
+        if (lines.length === 0) return;
+        setEngineVariation((prev) => new Map(prev).set(searchKey, lines));
+        if (firstEngineWithLines === engine.id || firstEngineWithLines === null) {
+          setScore(lines[0].score);
+        }
+      });
     });
     return () => {
+      active = false;
       unlisten.then((f) => f());
     };
   }, [
     activeTab,
+    currentFen,
+    engine.id,
+    firstEngineWithLines,
+    isGameOver,
+    searchKey,
+    searchingFen,
+    searchingMoves,
+    setEngineVariation,
+    setProgress,
     setScore,
     settings.enabled,
-    isGameOver,
-    isCheck,
-    searchingFen,
-    JSON.stringify(searchingMoves),
-    engine.id,
-    setEngineVariation,
-    firstEngineWithLines,
-    threat,
-    fen,
-    JSON.stringify(moves),
-    finalFen,
+    store,
   ]);
 
   const getBestMoves = useMemo(
@@ -202,58 +163,54 @@ function EngineListener({
         .with("chessdb", () => chessdbGetBestMoves)
         .with("lichess", () => lichessGetBestMoves)
         .exhaustive(),
-    [engine.type, engine],
+    [engine],
   );
 
-  useThrottledEffect(
-    () => {
-      if (settings.enabled) {
-        if (isGameOver) {
-          if (engine.type === "local") {
-            stopEngine(engine, activeTab!);
-          }
-        } else {
-          const options =
-            settings.settings?.map((s) => ({
-              name: s.name,
-              value: s.value?.toString() || "",
-            })) ?? [];
-          getBestMoves(activeTab!, settings.go, {
-            moves: searchingMoves,
-            fen: searchingFen,
-            extraOptions: options,
-          }).then((moves) => {
-            if (moves) {
-              const [progress, bestMoves] = moves;
-              setEngineVariation((prev) => {
-                const newMap = new Map(prev);
-                newMap.set(`${searchingFen}:${searchingMoves.join(",")}`, bestMoves);
-                return newMap;
-              });
-              setProgress(progress);
-            }
-          });
-        }
-      } else {
-        if (engine.type === "local") {
-          stopEngine(engine, activeTab!);
-        }
+  useEffect(() => {
+    if (!activeTab) return;
+    let active = true;
+    const timer = setTimeout(() => {
+      if (!settings.enabled || isGameOver) {
+        if (engine.type === "local") void stopEngine(engine, activeTab);
+        return;
       }
-    },
-    50,
-    [
-      settings.enabled,
-      JSON.stringify(settings.settings),
-      settings.go,
-      searchingFen,
-      JSON.stringify(searchingMoves),
-      isGameOver,
-      activeTab,
-      getBestMoves,
-      setEngineVariation,
-      engine,
-    ],
-  );
+
+      setProgress(0);
+      const options =
+        settings.settings?.map((s) => ({
+          name: s.name,
+          value: s.value?.toString() || "",
+        })) ?? [];
+      getBestMoves(activeTab, settings.go, {
+        moves: searchingMoves,
+        fen: searchingFen,
+        extraOptions: options,
+      }).then((result) => {
+        if (!active || !result) return;
+        const [progress, lines] = result;
+        setEngineVariation((prev) => new Map(prev).set(searchKey, lines));
+        setProgress(progress);
+      });
+    }, 50);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [
+    activeTab,
+    engine,
+    getBestMoves,
+    isGameOver,
+    searchKey,
+    searchingFen,
+    searchingMoves,
+    setEngineVariation,
+    setProgress,
+    settings.enabled,
+    settings.go,
+    settings.settings,
+  ]);
   return null;
 }
 
