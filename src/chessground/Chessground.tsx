@@ -3,7 +3,7 @@ import type { Api } from "@lichess-org/chessground/api";
 import type { Config } from "@lichess-org/chessground/config";
 import { Box } from "@mantine/core";
 import { useAtomValue } from "jotai";
-import { type Ref, useEffect, useImperativeHandle, useRef } from "react";
+import { type Ref, useEffect, useImperativeHandle, useLayoutEffect, useRef } from "react";
 import { boardImageAtom, is3dAtom, moveMethodAtom, pieceAnimationAtom } from "@/state/atoms";
 import { playSoundEvent } from "@/utils/sound";
 import { syncBoardBounds } from "./syncBoardBounds";
@@ -146,7 +146,7 @@ export function Chessground({ ref, ...props }: ChessgroundProps) {
     },
   };
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const element = boardRef.current;
     if (!element) return;
     const config: Config = {
@@ -172,8 +172,18 @@ export function Chessground({ ref, ...props }: ChessgroundProps) {
       addPieceZIndex: is3d,
       animation: pieceAnimation(animationSpeed, props.animation),
     };
-    if (apiRef.current) {
-      apiRef.current.set(config);
+    const api = apiRef.current;
+    if (api) {
+      const nextHighlights = config.highlight?.custom;
+      const previousHighlights = nextHighlights && api.state.highlight.custom;
+      const highlightsChanged =
+        nextHighlights &&
+        (previousHighlights?.size !== nextHighlights.size ||
+          [...nextHighlights].some(([key, value]) => previousHighlights?.get(key) !== value));
+      api.set(config);
+      // Chessground normally queues its render for the next frame. Paint the new
+      // square classes now so the React badge and the move color appear together.
+      if (highlightsChanged) api.state.dom.redrawNow(true);
     } else {
       apiRef.current = NativeChessground(element, { ...config, addDimensionsCssVarsTo: element });
     }
