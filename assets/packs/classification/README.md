@@ -23,4 +23,6 @@ One folder per pack, one file per Game Review category (`.svg` preferred, `.png`
 - `neo/` holds chess.com's Game Review icons that Luka received for personal use
   (`.png`, 128 px, cleaned up from `Chess.com-icon-set-main/IconsOnly`) and vector
   redraws of the same icons (`.svg`: flat circle in the sampled color, white glyph
-  with a soft darker shadow), for the report and move list. Board overlays use the original PNGs when available.
+  with a soft darker shadow), for the report, move list, and board overlays.
+- `neo-board/` supplies optional SVG variants tuned for the larger badges on
+  the board. Other categories use the same vectors as the report.

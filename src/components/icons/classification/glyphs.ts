@@ -19,15 +19,17 @@ export const CLASSIFICATION_COLORS: Record<Classification, string> = {
     blunder: "#CA3431",
 };
 
+const BOARD_BADGE_SHADOW = { offset: 0.023, blur: 0.008, color: "#0005" } as const;
+
 const escapeAttr = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
 
-/** Badge diameter, in 1/100 of a square (measured on chess.com: 38–40%). */
+/** A 98%-wide SVG circle takes up about 38% of the destination square. */
 export const BOARD_BADGE_SIZE = 39;
 /**
  * Where the badge's center sits, in 1/100 of a square: practically on the
- * square's top-right corner, 5% inside, so about half the badge is outside.
+ * square's top-right corner, 6% in from the right and 5% down from the top.
  */
-export const BOARD_BADGE_CENTER = { x: 95, y: 5 } as const;
+export const BOARD_BADGE_CENTER = { x: 94, y: 5 } as const;
 
 /**
  * The badge's center for a square at column `col` (0 = left) and row `row`
@@ -42,6 +44,11 @@ export function boardBadgeCenter(col: number, row: number): { x: number; y: numb
     };
 }
 
+export function boardBadgeShadow(size: number): string {
+    const { offset, blur, color } = BOARD_BADGE_SHADOW;
+    return `drop-shadow(0 ${size * offset}px ${size * blur}px ${color})`;
+}
+
 /**
  * Overlay for chessground's `customSvg`, drawn in the square's 100×100 space so it
  * scales with the board: the icon in the top-right corner of the destination
@@ -52,13 +59,8 @@ export function classificationBoardSvg(classification: Classification): string {
     if (!url) return "";
     const x = BOARD_BADGE_CENTER.x - BOARD_BADGE_SIZE / 2;
     const y = BOARD_BADGE_CENTER.y - BOARD_BADGE_SIZE / 2;
-    return (
-        `<defs><filter id="cb-badge-shadow" x="-30%" y="-30%" width="160%" height="170%">` +
-        `<feDropShadow dx="0" dy="1" stdDeviation="1.6" flood-color="#000" flood-opacity="0.2"/>` +
-        `</filter></defs>` +
-        `<g class="cb-classification-mark" filter="url(#cb-badge-shadow)">` +
-        `<image href="${escapeAttr(url)}" x="${x}" y="${y}" width="${BOARD_BADGE_SIZE}" height="${BOARD_BADGE_SIZE}"/></g>`
-    );
+    const shadow = boardBadgeShadow(BOARD_BADGE_SIZE);
+    return `<image class="cb-classification-mark" href="${escapeAttr(url)}" x="${x}" y="${y}" width="${BOARD_BADGE_SIZE}" height="${BOARD_BADGE_SIZE}" style="filter:${shadow}"/>`;
 }
 
 /**

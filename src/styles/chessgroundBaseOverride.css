@@ -325,6 +325,5 @@ piece.fading {
 
 /* CookieBoard: the classification badge over the board (BoardBadge.tsx). */
 .cb-board-badge {
-  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.2));
   user-select: none;
 }
