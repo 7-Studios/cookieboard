@@ -98,7 +98,10 @@ export function BoardBadge({
   } as const;
 
   if (url) {
-    return <img className="cb-board-badge" src={url} alt="" draggable={false} style={style} />;
+    // WebKit can keep painting the previous image while a new src loads.
+    return (
+      <img key={url} className="cb-board-badge" src={url} alt="" draggable={false} style={style} />
+    );
   }
   const r = 49;
   const ring = 34;

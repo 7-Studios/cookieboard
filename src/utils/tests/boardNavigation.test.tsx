@@ -5,6 +5,8 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { expect, test, vi } from "vitest";
 import { Chessground } from "@/chessground/Chessground";
+import type { Classification } from "@/utils/classification/types";
+import { classificationBoardIconUrl } from "@/utils/packs/classification";
 
 vi.mock("@mantine/core", () => ({ Box: "div" }));
 const api = vi.hoisted(() => ({ set: vi.fn<Api["set"]>(), destroy: vi.fn<Api["destroy"]>() }));
@@ -34,7 +36,7 @@ test("stepping forward and back sends one update per position", () => {
   expect(api.destroy).toHaveBeenCalledTimes(1);
 });
 
-test("returning from Explain restores the badge on the recreated board", async () => {
+test("returning from Explain restores the badge and changing the grade replaces its image", async () => {
   const host = document.createElement("div");
   const root = createRoot(host);
   const ref = createRef<HTMLDivElement>();
@@ -46,13 +48,18 @@ test("returning from Explain restores the badge on the recreated board", async (
       disconnect() {}
     },
   );
-  const render = (preview: boolean) =>
+  const render = (preview: boolean, classification: Classification = "best") =>
     flushSync(() =>
       root.render(
         <div ref={ref}>
           <Chessground key={preview ? "preview" : "position"} viewOnly={preview} />
           {!preview && (
-            <BoardBadge classification="miss" square={18} orientation="white" containerRef={ref} />
+            <BoardBadge
+              classification={classification}
+              square={classification === "best" ? 20 : 44}
+              orientation="white"
+              containerRef={ref}
+            />
           )}
         </div>,
       ),
@@ -62,6 +69,13 @@ test("returning from Explain restores the badge on the recreated board", async (
     expect(host.querySelector(".cb-board-badge")).toBeNull();
     render(false);
     await vi.waitFor(() => expect(host.querySelector(".cb-board-badge")).not.toBeNull());
+    const best = host.querySelector(".cb-board-badge");
+    expect(best?.getAttribute("src")).toBe(classificationBoardIconUrl("best"));
+
+    render(false, "mistake");
+    const mistake = host.querySelector(".cb-board-badge");
+    expect(mistake?.getAttribute("src")).toBe(classificationBoardIconUrl("mistake"));
+    expect(best?.parentElement).toBeNull();
   } finally {
     root.unmount();
     vi.unstubAllGlobals();
