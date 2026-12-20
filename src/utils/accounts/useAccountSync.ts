@@ -28,6 +28,8 @@ export interface AccountSyncParams {
     quiet?: boolean;
 }
 
+const activeAccountSyncs = new Map<string, Promise<void>>();
+
 async function lastGameDate(file: string | null): Promise<number | null> {
     if (!file) return null;
     const games = await query_games(file, {
@@ -54,7 +56,7 @@ export function useAccountSync() {
     const [settings, setSettings] = useAtom(accountSyncSettingsAtom);
     const setSessions = useSetAtom(sessionsAtom);
 
-    return async function syncAccount({
+    async function runSync({
         type,
         title,
         database,
@@ -158,5 +160,15 @@ export function useAccountSync() {
                 sourceFileName: null,
             }));
         }
+    }
+
+    return function syncAccount(params: AccountSyncParams): Promise<void> {
+        const key = accountSyncKey(params.type, params.title);
+        const active = activeAccountSyncs.get(key);
+        if (active) return active;
+
+        const pending = runSync(params).finally(() => activeAccountSyncs.delete(key));
+        activeAccountSyncs.set(key, pending);
+        return pending;
     };
 }
