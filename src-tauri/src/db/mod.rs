@@ -271,10 +271,23 @@ pub async fn convert_pgn(
     let db = db_pool.get()?;
     let _invalidate_caches = DatabaseCacheInvalidation::new(&state, &db_path);
 
-    prepare_pgn_import(&db, db_exists, &title, description.as_deref())?;
+    // Account sync can retry a batch or refetch an overlapping archive. Import
+    // and remove identical copies together, before readers or retention see them.
+    let account_import = db_path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| {
+            let name = name.to_ascii_lowercase();
+            name.ends_with("_chesscom.duckdb") || name.ends_with("_lichess.duckdb")
+        });
+    let transaction = account_import
+        .then(|| db.unchecked_transaction())
+        .transpose()?;
+    let import_db = transaction.as_deref().unwrap_or(&db);
+    prepare_pgn_import(import_db, db_exists, &title, description.as_deref())?;
 
     let start = Instant::now();
-    let appender = game_appender(&db)?;
+    let appender = game_appender(import_db)?;
     let mut proc = pgn::PgnProcessor::new(appender, AixCompressionLevel::Low, true, timestamp);
     let mut next_progress_emit = 10_000u32;
 
@@ -320,9 +333,14 @@ pub async fn convert_pgn(
     }
 
     proc.flush()?;
+    let total_games = proc.count();
+    drop(proc);
+    if let Some(transaction) = transaction {
+        remove_duplicate_account_games(&transaction)?;
+        transaction.commit()?;
+    }
     db.execute("CHECKPOINT", [])?;
 
-    let total_games = proc.count();
     let elapsed = start.elapsed().as_millis() as u32;
     let _ = app.emit(
         "convert_progress",
@@ -332,13 +350,41 @@ pub async fn convert_pgn(
     Ok(())
 }
 
+fn remove_duplicate_account_games(db: &Connection) -> duckdb::Result<usize> {
+    // Chess.com imports store a generic Site tag. Match the stored metadata
+    // and moves, and keep the original ID so existing references stay valid.
+    db.execute(
+        "DELETE FROM games WHERE id IN (
+            SELECT id FROM (
+                SELECT id, row_number() OVER (
+                    PARTITION BY event, site, round, fen, white, black, white_rating,
+                        black_rating, white_title, black_title, result, time_control,
+                        ply_count, utc_timestamp, movedata, annotations
+                    ORDER BY id
+                ) AS copy_number
+                FROM games
+                WHERE utc_timestamp IS NOT NULL AND movedata IS NOT NULL
+            ) WHERE copy_number > 1
+        )",
+        [],
+    )
+}
+
 fn prepare_pgn_import(
     db: &Connection,
     db_exists: bool,
     title: &str,
     description: Option<&str>,
 ) -> Result<(), Error> {
-    if db_exists {
+    if db_exists
+        && db
+            .query_row(
+                "SELECT COUNT(*) FROM information_schema.tables
+                 WHERE table_schema = 'main' AND table_name = 'games'",
+                [],
+                |row| row.get::<_, i64>(0),
+            )? > 0
+    {
         return Ok(());
     }
 
@@ -1915,6 +1961,58 @@ mod tests {
         let exported = db.query_row(READ_TEST_GAME, [], export_game).unwrap();
         assert!(!exported.contains("[WhiteElo "));
         assert!(!exported.contains("[BlackElo "));
+    }
+
+    #[test]
+    fn duplicate_account_import_keeps_original_and_distinct_games() {
+        let db = Connection::open_in_memory().unwrap();
+        prepare_pgn_import(&db, false, "Chess.com", None).unwrap();
+        let original = r#"[Site "Chess.com"]
+[White "White"]
+[Black "Black"]
+[UTCDate "2026.12.20"]
+[UTCTime "03:15:15"]
+
+1. e4 e5 *"#;
+        let different_moves = original.replace("e4 e5", "d4 d5");
+        let later = original.replace("03:15:15", "03:16:15");
+
+        for (games, removed) in [
+            (vec![original, original, &different_moves, &later], 1),
+            (vec![original, &later], 2),
+            (vec![], 0),
+        ] {
+            let transaction = db.unchecked_transaction().unwrap();
+            let mut processor = pgn::PgnProcessor::new(
+                game_appender(&transaction).unwrap(),
+                AixCompressionLevel::Low,
+                true,
+                None,
+            );
+            for game in games {
+                pgn_reader::Reader::new(game.as_bytes())
+                    .read_game(&mut processor)
+                    .unwrap()
+                    .unwrap()
+                    .unwrap();
+            }
+            processor.flush().unwrap();
+            drop(processor);
+            assert_eq!(
+                remove_duplicate_account_games(&transaction).unwrap(),
+                removed
+            );
+            transaction.commit().unwrap();
+        }
+
+        let ids: Vec<i32> = db
+            .prepare("SELECT id FROM games ORDER BY id")
+            .unwrap()
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<duckdb::Result<_>>()
+            .unwrap();
+        assert_eq!(ids, vec![0, 2, 3]);
     }
 
     #[test]
