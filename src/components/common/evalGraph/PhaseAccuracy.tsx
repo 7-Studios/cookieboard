@@ -4,7 +4,7 @@ import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { ClassificationIcon } from "@/components/icons/classification/ClassificationIcon";
 import { CLASSIFICATION_COLORS } from "@/components/icons/classification/glyphs";
-import { GAME_PHASES, phaseAccuracy } from "@/utils/classification/phases";
+import { GAME_PHASES, phaseAccuracy, phaseOfPly } from "@/utils/classification/phases";
 import type { Classification } from "@/utils/classification/types";
 import type { GameReport } from "@/utils/reports/format";
 import classes from "./PhaseAccuracy.module.css";
@@ -24,7 +24,16 @@ const GRADES: readonly { min: number; classification: Classification }[] = [
   { min: 40, classification: "mistake" },
 ];
 
-function PhaseScore({ value, format }: { value: number | null; format: Intl.NumberFormat }) {
+function PhaseScore({
+  value,
+  format,
+  count,
+}: {
+  value: number | null;
+  format: Intl.NumberFormat;
+  count: number;
+}) {
+  const { t } = useTranslation();
   if (value === null) {
     return (
       <Text c="dimmed" size="sm" ta="center">
@@ -43,6 +52,9 @@ function PhaseScore({ value, format }: { value: number | null; format: Intl.Numb
           {format.format(accuracy / 100)}
         </Text>
       </div>
+      <Text size="xs" c="dimmed" ta="center">
+        {t("Databases.Moves", { count })}
+      </Text>
       <Progress
         aria-hidden="true"
         value={accuracy}
@@ -66,6 +78,15 @@ export function PhaseAccuracy({
   const { t, i18n } = useTranslation();
   const titleId = useId();
   const acc = phaseAccuracy(report.classified, middlegamePly, endgamePly);
+  const counts = {
+    opening: { white: 0, black: 0 },
+    middlegame: { white: 0, black: 0 },
+    endgame: { white: 0, black: 0 },
+  };
+  for (const move of report.classified) {
+    if (move.accuracy !== null)
+      counts[phaseOfPly(move.ply, middlegamePly, endgamePly)][move.color]++;
+  }
   const format = new Intl.NumberFormat(i18n.resolvedLanguage, {
     style: "percent",
     minimumFractionDigits: 1,
@@ -93,9 +114,19 @@ export function PhaseAccuracy({
             <Table.Td />
             <Table.Th scope="col" ta="center">
               {t("Common.WHITE")}
+              {report.players.white && (
+                <Text size="xs" truncate title={report.players.white}>
+                  {report.players.white}
+                </Text>
+              )}
             </Table.Th>
             <Table.Th scope="col" ta="center">
               {t("Common.BLACK")}
+              {report.players.black && (
+                <Text size="xs" truncate title={report.players.black}>
+                  {report.players.black}
+                </Text>
+              )}
             </Table.Th>
           </Table.Tr>
         </Table.Thead>
@@ -111,10 +142,18 @@ export function PhaseAccuracy({
                   </div>
                 </Table.Th>
                 <Table.Td>
-                  <PhaseScore value={acc[phase].white} format={format} />
+                  <PhaseScore
+                    value={acc[phase].white}
+                    count={counts[phase].white}
+                    format={format}
+                  />
                 </Table.Td>
                 <Table.Td>
-                  <PhaseScore value={acc[phase].black} format={format} />
+                  <PhaseScore
+                    value={acc[phase].black}
+                    count={counts[phase].black}
+                    format={format}
+                  />
                 </Table.Td>
               </Table.Tr>
             );

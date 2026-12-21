@@ -1,6 +1,6 @@
 import { type Chess, SquareSet } from "chessops";
 
-// Logic copied from Lichess
+// Opening heuristics adapted from Lichess
 // https://github.com/lichess-org/scalachess/blob/master/core/src/main/scala/Divider.scala
 
 function majorsAndMinors(pos: Chess): number {
@@ -74,6 +74,15 @@ export type GamePhases = {
     endgamePly: number | null;
 };
 
+// A queen and two rooks carry the same phase weight. Six pieces alone
+// can still mean both players have a queen, rook and knight.
+function isEndgame({ board }: Chess): boolean {
+    const weight =
+        4 * board.queen.size() + 2 * board.rook.size() + board.bishop.size() + board.knight.size();
+    return weight <= 8 && board.occupied.diff(board.king).diff(board.pawn).size() <= 6;
+}
+
+/** Each board is the position before the corresponding move. */
 export function getGamePhases(boards: Chess[]): GamePhases {
     let middlegamePly: number | null = null;
     let endgamePly: number | null = null;
@@ -87,7 +96,7 @@ export function getGamePhases(boards: Chess[]): GamePhases {
         }
 
         if (middlegamePly !== null && endgamePly === null) {
-            if (majorsAndMinors(board) <= 6) {
+            if (isEndgame(board)) {
                 endgamePly = i;
             }
         }
