@@ -494,16 +494,19 @@ function Board({
   // Hidden while the badge animation plays (its last frame is this badge).
   const [badgeAnimating, setBadgeAnimating] = useState(false);
   // Badge: the report classification, else the official icon for the move's NAG.
+  const destination = getMoveDestination(currentNode);
+  // A result owns its king's corner. Elsewhere only show a verified report grade.
   const badgeClassification = outcomes.length
-    ? null
+    ? outcomes.some((badge) => badge.square === destination)
+      ? null
+      : (currentClassification ?? null)
     : (currentClassification ?? nagClassification(currentNode.annotations[0]));
   // A move being classified live shows a spinner where its badge will go.
   const analysingCurrent =
     !badgeClassification &&
     outcomes.length === 0 &&
     reportState.livePending === classificationKey(currentNode.halfMoves, currentNode.fen);
-  const classificationSquare =
-    badgeClassification || analysingCurrent ? getMoveDestination(currentNode) : undefined;
+  const classificationSquare = badgeClassification || analysingCurrent ? destination : undefined;
   // The badge is an image over the board (BoardBadge); the 3D board keeps it as a shape.
   const showBadge = !awaitingMove && !!badgeClassification && !badgeAnimating;
   if (
@@ -604,7 +607,7 @@ function Board({
 
   useHotkeys(keyMap.TOGGLE_EVAL_BAR.keys, () => setEvalOpen((e) => !e));
 
-  const square = getMoveDestination(currentNode);
+  const square = destination;
 
   const lastMove =
     currentNode.move && square !== undefined
@@ -686,6 +689,7 @@ function Board({
           >
             {!previewing &&
               showComments &&
+              outcomes.length === 0 &&
               !badgeClassification &&
               currentNode.annotations.length > 0 &&
               currentNode.move &&

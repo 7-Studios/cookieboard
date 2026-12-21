@@ -11,6 +11,7 @@ import { query_games } from "@/utils/db";
 import { downloadLichess } from "@/utils/lichess/api";
 import { unwrap } from "@/utils/unwrap";
 import { refreshAccountStats } from "./refreshStats";
+import { rememberTerminations } from "./terminations";
 import { goesDeeper } from "./retention";
 import { applyAccountRetention, dropStoredGames, syncAccountAvatars } from "./sync";
 import { accountSyncKey, accountSyncSettingsAtom, DEFAULT_SYNC_SETTING } from "./syncSettings";
@@ -73,6 +74,7 @@ export function useAccountSync() {
         const deeper = last !== null && goesDeeper(keep, fetched);
         const since = deeper ? null : last;
         const downloaded = database?.type === "success" ? database.game_count : 0;
+        const pgn = await resolve(databaseDir, `${title}_${type}.pgn`);
         if (type === "lichess") {
             const known = total ?? downloaded + (keep ?? 0);
             await downloadLichess(
@@ -88,9 +90,10 @@ export function useAccountSync() {
                 keep,
             );
         } else {
+            await rememberTerminations(pgn).catch(console.warn);
             await downloadChessCom(title, since, keep);
+            await rememberTerminations(pgn).catch(console.warn);
         }
-        const pgn = await resolve(databaseDir, `${title}_${type}.pgn`);
         const dbPath = pgn.replace(".pgn", ".duckdb");
         if (deeper) {
             const fresh = await dropStoredGames(pgn, dbPath);

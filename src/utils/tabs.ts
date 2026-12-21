@@ -1,3 +1,4 @@
+import { accountTermination } from "./accounts/terminations";
 import { resolve, tempDir } from "@tauri-apps/api/path";
 import { save } from "@tauri-apps/plugin-dialog";
 import { copyFile } from "@tauri-apps/plugin-fs";
@@ -123,6 +124,12 @@ export async function createTab({
                 ...headers,
                 other: { ...tree.headers.other, ...headers.other },
             };
+            if (gameOrigin?.kind === "database" && !tree.headers.other?.Termination) {
+                const reason = await accountTermination(gameOrigin.database, tree.headers).catch(
+                    () => undefined,
+                );
+                if (reason) tree.headers.other = { ...tree.headers.other, Termination: reason };
+            }
             if (position) {
                 tree.position = position;
             }
