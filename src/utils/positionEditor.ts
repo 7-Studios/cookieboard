@@ -73,3 +73,28 @@ export function changeTurn(fen: string, turn: Color) {
     if (turn === setup.turn) return fen;
     return makeFen({ ...setup, turn, epSquare: undefined });
 }
+
+/** Match the recognizer's piece locations to the screenshot before assigning coordinates. */
+export function imagePosition(
+    placement: string,
+    bottom: Color,
+    turn: Color,
+    detail: number[],
+): string {
+    const setup = parseFen(placement).unwrap();
+    const alignment = [...setup.board].reduce(
+        (score, [square]) => score + detail[square] - detail[63 - square],
+        0,
+    );
+    // A symmetric layout has no clear evidence for rotating the model's FEN.
+    const rotate = bottom === "white" ? alignment < -1 : alignment > 1;
+    const fen = makeFen({ ...setup, turn });
+    return rotate ? rotateImagePosition(fen) : fen;
+}
+
+export function rotateImagePosition(fen: string): string {
+    const [placement] = fen.split(" ");
+    const { turn } = parseFen(fen).unwrap();
+    const reversed = Array.from(placement).reverse().join("");
+    return makeFen({ ...parseFen(reversed).unwrap(), turn });
+}

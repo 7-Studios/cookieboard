@@ -5,7 +5,9 @@ import {
     castleRook,
     changeTurn,
     editorSquare,
+    imagePosition,
     putPiece,
+    rotateImagePosition,
     startDraft,
     stepDraft,
     updateDraft,
@@ -55,4 +57,21 @@ test("turn changes clear en passant and invalid drafts remain editable", () => {
     expect(previous.fen).toBe(one);
     expect(stepDraft(previous, false).fen).toBe(valid);
     expect(updateDraft(previous, EMPTY_FEN).future).toEqual([]);
+});
+
+test("image positions keep the selected turn and correct for a black-side screenshot", () => {
+    const placement = "4k3/8/8/8/8/8/p7/4K3";
+    const rotated = "3K4/7p/8/8/8/8/8/3k4";
+    const expected = `${placement} b - - 0 1`;
+    const detail = (squares: number[]) =>
+        Array.from({ length: 64 }, (_, square) => (squares.includes(square) ? 10 : 0));
+    const whiteBottom = detail([4, 8, 60]);
+    const blackBottom = detail([3, 55, 59]);
+    expect(imagePosition(placement, "white", "black", whiteBottom)).toBe(expected);
+    expect(imagePosition(rotated, "white", "black", whiteBottom)).toBe(expected);
+    expect(imagePosition(placement, "black", "black", blackBottom)).toBe(expected);
+    expect(imagePosition(rotated, "black", "black", blackBottom)).toBe(expected);
+    expect(rotateImagePosition(expected)).toBe(`${rotated} b - - 0 1`);
+    const original = startDraft(INITIAL_FEN, false);
+    expect(stepDraft(updateDraft(original, expected), true).fen).toBe(INITIAL_FEN);
 });

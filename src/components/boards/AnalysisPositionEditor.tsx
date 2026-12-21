@@ -17,6 +17,7 @@ import {
   IconArrowsExchange,
   IconChess,
   IconEraser,
+  IconPhotoPlus,
   IconPointer,
   IconTrash,
   IconZoomCheck,
@@ -47,7 +48,9 @@ import {
   changeTurn,
   editBoard,
   editorSquare,
+  imagePosition,
   putPiece,
+  rotateImagePosition,
   startDraft,
   stepDraft,
   updateDraft,
@@ -55,6 +58,7 @@ import {
 import { createTab } from "@/utils/tabs";
 import { defaultTree } from "@/utils/treeReducer";
 import Piece from "../common/Piece";
+import PositionImageImport from "./PositionImageImport";
 import { TreeStateContext } from "../common/TreeStateContext";
 import FenSearch from "../panels/info/FenSearch";
 import css from "./AnalysisPositionEditor.module.css";
@@ -96,6 +100,8 @@ export default function AnalysisPositionEditor() {
   const [orientation, setOrientation] = useState<Color>(headers.orientation ?? "white");
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState("");
+  const [importingImage, setImportingImage] = useState(false);
+  const [importedImage, setImportedImage] = useState(false);
   const board = useRef<HTMLDivElement>(null);
   const dragging = useRef<ChessPiece | null>(null);
   const commit = (next: string) => setSaved((current) => updateDraft(current ?? draft, next));
@@ -264,6 +270,20 @@ export default function AnalysisPositionEditor() {
           {t("Editor.Initial")}
         </Button>
       </Group>
+      <Group grow>
+        <Button
+          variant="default"
+          leftSection={<IconPhotoPlus size={18} />}
+          onClick={() => setImportingImage(true)}
+        >
+          {t("Import.Image.Select")}
+        </Button>
+        {importedImage && (
+          <Button variant="default" onClick={() => commit(rotateImagePosition(fen))}>
+            {t("Editor.Image.Rotate")}
+          </Button>
+        )}
+      </Group>
     </Stack>
   );
   const options = (
@@ -419,6 +439,19 @@ export default function AnalysisPositionEditor() {
             {options}
           </Paper>
         </Portal>
+      )}
+      {importingImage && (
+        <PositionImageImport
+          initialOrientation={orientation}
+          onClose={() => setImportingImage(false)}
+          onImport={(placement, bottom, detail) => {
+            commit(imagePosition(placement, bottom, setup.turn, detail));
+            setOrientation(bottom);
+            setTool("move");
+            setImportedImage(true);
+            setImportingImage(false);
+          }}
+        />
       )}
     </>
   );

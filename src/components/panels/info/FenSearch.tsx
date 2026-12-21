@@ -107,12 +107,14 @@ export default function FenSearch({
           rightSection={
             <Group gap={4} wrap="nowrap">
               {isLoading && <Loader size={18} />}
-              <ImportImageButton
-                onImport={(fen) => {
-                  addFen(fen, false);
-                  combobox.closeDropdown();
-                }}
-              />
+              {!onPosition && (
+                <ImportImageButton
+                  onImport={(fen) => {
+                    addFen(fen, false);
+                    combobox.closeDropdown();
+                  }}
+                />
+              )}
             </Group>
           }
           rightSectionWidth={isLoading ? 60 : 32}
