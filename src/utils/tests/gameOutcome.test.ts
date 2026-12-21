@@ -49,3 +49,25 @@ test("the recorded resignation after Qxd8+ is not mate, even with Black in check
         { color: "black", kind: "resignation", square: 62 },
     ]);
 });
+
+test.each(["white", "black"] as const)(
+    "checkmate icon matches the %s king on both boards",
+    async (color) => {
+        const { createElement } = await import("react");
+        const { renderToStaticMarkup } = await import("react-dom/server");
+        const { GameOutcomeBadges, outcomeBadgeShape } =
+            await import("@/components/boards/GameOutcomeBadges");
+        const badge = { kind: "checkmate", color, square: 4 } as const;
+        const symbol = `<path fill="${color === "white" ? "#fff" : "#000"}" fill-rule="evenodd"`;
+        expect(outcomeBadgeShape(badge, false, false)).toContain(symbol);
+        for (const orientation of ["white", "black"] as const) {
+            const board = createElement(GameOutcomeBadges, {
+                badges: [badge],
+                orientation,
+                describe: () => "Checkmate",
+                positionKey: "mate",
+            });
+            expect(renderToStaticMarkup(board)).toContain(symbol);
+        }
+    },
+);
