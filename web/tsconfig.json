@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": ["vite/client"],
+    "paths": {
+      "@lichess-org/chessground/*": ["./node_modules/@lichess-org/chessground/dist/*"],
+      "chessops": ["./node_modules/chessops"],
+      "chessops/*": ["./node_modules/chessops/dist/types/*"],
+      "react": ["./node_modules/@types/react"],
+      "react/*": ["./node_modules/@types/react/*"],
+      "ts-pattern": ["./node_modules/ts-pattern"]
+    }
+  },
+  "include": ["src"]
+}

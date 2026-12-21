@@ -1,7 +1,6 @@
 import type { DrawShape } from "@lichess-org/chessground/draw";
 import type { Color, Key } from "@lichess-org/chessground/types";
-import type { Tactic } from "@/utils/reports/tactics";
-import { ENGINE_ARROW } from "@/styles/boardColors";
+import { ENGINE_ARROW } from "../styles/boardColors";
 
 /**
  * chess.com-style arrows and square highlights, drawn as chessground
@@ -163,7 +162,10 @@ function redSquare(orig: Key): DrawShape {
     };
 }
 
-export function tacticShapes(tactic: Tactic, orientation: Color): DrawShape[] {
+export function tacticShapes(
+    tactic: { kind: "pin" | "fork"; to: Key; targets: readonly { square: Key }[] },
+    orientation: Color,
+): DrawShape[] {
     const targets = tactic.kind === "pin" ? [tactic.targets[0]] : tactic.targets;
     return [
         ...targets.map(({ square }) => redSquare(square)),
