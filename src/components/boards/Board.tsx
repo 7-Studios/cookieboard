@@ -531,12 +531,13 @@ function Board({
   }
 
   if (is3d) {
-    for (const { kind, square } of outcomes) {
+    for (const badge of outcomes) {
+      const { square } = badge;
       const screen = orientation === "white" ? square : 63 - square;
       shapes.push({
         orig: makeSquare(square)!,
         customSvg: {
-          html: outcomeBadgeShape(kind, screen % 8 === 7, screen >= 56),
+          html: outcomeBadgeShape(badge, screen % 8 === 7, screen >= 56),
           center: "orig",
         },
       });

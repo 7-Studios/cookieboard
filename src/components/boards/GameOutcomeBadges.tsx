@@ -30,10 +30,10 @@ const ART: Record<OutcomeBadgeKind, { background: string; path: string }> = {
   },
 };
 
-function art(kind: OutcomeBadgeKind, disc = true) {
+function art({ kind, color }: OutcomeBadge, disc = true) {
   const { background, path } = ART[kind];
   const rotation = kind === "resignation" ? -15 : kind === "loss" ? 180 : 0;
-  const ink = kind === "checkmate" ? "#000" : "#fff";
+  const ink = kind === "checkmate" && color === "black" ? "#000" : "#fff";
   const base = `<circle cx="50" cy="52.5" r="48" fill="#000" fill-opacity=".32"/>
     <circle cx="50" cy="50" r="48" fill="${background}"/>`;
   return `${disc ? base : ""}<g transform="rotate(${rotation} 50 50)">
@@ -42,10 +42,10 @@ function art(kind: OutcomeBadgeKind, disc = true) {
     </g>`;
 }
 
-export function outcomeBadgeShape(kind: OutcomeBadgeKind, onRight: boolean, onTop: boolean) {
+export function outcomeBadgeShape(badge: OutcomeBadge, onRight: boolean, onTop: boolean) {
   const x = onRight ? 61.75 : 75.5;
   const y = onTop ? -0.75 : -14.5;
-  return `<svg x="${x}" y="${y}" width="39" height="39" viewBox="0 0 100 100" overflow="visible">${art(kind)}</svg>`;
+  return `<svg x="${x}" y="${y}" width="39" height="39" viewBox="0 0 100 100" overflow="visible">${art(badge)}</svg>`;
 }
 
 export function GameOutcomeBadges({
@@ -110,7 +110,7 @@ export function GameOutcomeBadges({
               <g className="cb-outcome-symbol">
                 <g
                   transform="scale(.7) translate(-50 -50)"
-                  dangerouslySetInnerHTML={{ __html: art(badge.kind, false) }}
+                  dangerouslySetInnerHTML={{ __html: art(badge, false) }}
                 />
               </g>
             </g>
