@@ -53,6 +53,7 @@ import { REVIEW_BEST_ARROW_COLOR } from "@/styles/boardColors";
 import classes from "@/styles/Chessboard.module.css";
 import { getMoveDestination, getVariationLine } from "@/utils/chess";
 import { chessopsError, forceEnPassant, positionFromFen } from "@/utils/chessops";
+import { gameOutcomeBadges, type OutcomeBadge } from "@/utils/gameOutcome";
 import { getTabFile, getTabGameNumber } from "@/utils/tabs";
 import {
   ARROW_COLORS,
@@ -86,6 +87,7 @@ import { arrowColors } from "../panels/analysis/BestMoves";
 import AnnotationHint from "./AnnotationHint";
 import { BadgeAnimation } from "./BadgeAnimation";
 import { BoardBadge } from "./BoardBadge";
+import { GameOutcomeBadges, outcomeBadgeShape } from "./GameOutcomeBadges";
 import { BoardBar } from "./BoardBar";
 import { ShapeOverlay } from "./ShapeOverlay";
 import Clock from "./Clock";
@@ -440,6 +442,27 @@ function Board({
   }
 
   const awaitingMove = practicing && practiceState.phase === "waiting";
+  const recordedEnding = !inVariation && !currentNode.children[0] && !!currentNode.move;
+  const outcomes =
+    pos && !editingMode && !practicing && !previewing
+      ? gameOutcomeBadges(
+          pos,
+          recordedEnding
+            ? { result: headers.result, termination: headers.other?.Termination }
+            : undefined,
+        )
+      : [];
+  const outcomeLabel = ({ kind, color }: OutcomeBadge) =>
+    `${t(color === "white" ? "Fen.White" : "Fen.Black")} · ${
+      {
+        winner: t("Board.Outcome.Winner"),
+        checkmate: t("Board.Outcome.Checkmate"),
+        resignation: t("Board.Outcome.Resignation"),
+        timeout: t("Board.Outcome.Timeout"),
+        loss: t("Board.Outcome.Loss"),
+        draw: t("Board.Outcome.Draw"),
+      }[kind]
+    }`;
   if (!awaitingMove && currentNode.shapes.length > 0) {
     shapes = shapes.concat(currentNode.shapes);
   }
@@ -471,11 +494,13 @@ function Board({
   // Hidden while the badge animation plays (its last frame is this badge).
   const [badgeAnimating, setBadgeAnimating] = useState(false);
   // Badge: the report classification, else the official icon for the move's NAG.
-  const badgeClassification =
-    currentClassification ?? nagClassification(currentNode.annotations[0]);
+  const badgeClassification = outcomes.length
+    ? null
+    : (currentClassification ?? nagClassification(currentNode.annotations[0]));
   // A move being classified live shows a spinner where its badge will go.
   const analysingCurrent =
     !badgeClassification &&
+    outcomes.length === 0 &&
     reportState.livePending === classificationKey(currentNode.halfMoves, currentNode.fen);
   const classificationSquare =
     badgeClassification || analysingCurrent ? getMoveDestination(currentNode) : undefined;
@@ -500,6 +525,19 @@ function Board({
       orig: makeSquare(classificationSquare)!,
       customSvg: { html: badgeOnTop(analysingBoardSvg(), shapes), center: "orig" },
     });
+  }
+
+  if (is3d) {
+    for (const { kind, square } of outcomes) {
+      const screen = orientation === "white" ? square : 63 - square;
+      shapes.push({
+        orig: makeSquare(square)!,
+        customSvg: {
+          html: outcomeBadgeShape(kind, screen % 8 === 7, screen >= 56),
+          center: "orig",
+        },
+      });
+    }
   }
 
   if (tactic) shapes = tacticShapes(tactic, orientation);
@@ -849,6 +887,14 @@ function Board({
                   square={classificationSquare}
                   orientation={orientation}
                   containerRef={boardRef}
+                />
+              )}
+              {!is3d && (
+                <GameOutcomeBadges
+                  badges={outcomes}
+                  orientation={orientation}
+                  describe={outcomeLabel}
+                  positionKey={currentNode.fen}
                 />
               )}
               <BadgeAnimation

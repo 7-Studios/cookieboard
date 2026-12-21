@@ -70,7 +70,7 @@ export interface TreeStoreState extends TreeState {
     setAnnotation: (payload: Annotation) => void;
     setComment: (payload: string) => void;
     setHeaders: (payload: GameHeaders) => void;
-    setResult: (payload: Outcome) => void;
+    setResult: (payload: Outcome, termination?: string) => void;
     setShapes: (shapes: DrawShape[]) => void;
     setScore: (score: Score) => void;
 
@@ -496,10 +496,15 @@ export const createTreeStore = (id?: string, initialTree?: TreeState) => {
                     }
                 }),
             ),
-        setResult: (result) =>
+        setResult: (result, termination) =>
             set(
                 produce((state) => {
                     state.dirty = true;
+                    if (termination) {
+                        state.headers.other = { ...state.headers.other, Termination: termination };
+                    } else if (result !== state.headers.result && state.headers.other) {
+                        delete state.headers.other.Termination;
+                    }
                     state.headers.result = result;
                 }),
             ),

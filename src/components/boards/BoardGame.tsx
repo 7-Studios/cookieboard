@@ -503,7 +503,7 @@ function BoardGame() {
       syncTreeWithMovesRef.current(mapBackendMoves(payload.moves));
 
       setGameState("gameOver");
-      setResult(gameResultToOutcome(payload.result));
+      setResult(gameResultToOutcome(payload.result), payload.result.reason);
       playSoundEvent("game-end", { force: true });
     });
 
@@ -532,7 +532,8 @@ function BoardGame() {
           if (state.status !== "playing") {
             setGameState("gameOver");
             if (typeof state.status === "object" && "finished" in state.status) {
-              setResult(gameResultToOutcome(state.status.finished.result));
+              const gameResult = state.status.finished.result;
+              setResult(gameResultToOutcome(gameResult), gameResult.reason);
             }
           }
         }
