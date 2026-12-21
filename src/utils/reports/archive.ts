@@ -18,7 +18,7 @@ export function checked<T>(result: { status: "ok"; data: T } | { status: "error"
 
 export function summarize(report: GameReport) {
     const boards = report.classified
-        .map((m) => positionFromFen(m.fenAfter)[0])
+        .map((m) => positionFromFen(m.fenBefore)[0])
         .filter((b) => b != null);
     const { middlegamePly, endgamePly } = getGamePhases(boards);
     const acpl = averageCentipawnLoss(

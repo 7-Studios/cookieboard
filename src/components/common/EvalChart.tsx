@@ -86,7 +86,7 @@ function EvalChart(props: EvalChartProps) {
 
   const phases = useMemo(() => {
     const boards = points
-      .slice(1)
+      .slice(0, -1)
       .map((p) => positionFromFen(p.node.fen)[0])
       .filter((b) => b !== null);
     return getGamePhases(boards);
