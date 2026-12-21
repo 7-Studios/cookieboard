@@ -27,3 +27,25 @@ test("decisive records distinguish resignation, time and unknown reasons", () =>
         "draw",
     ]);
 });
+
+test("the recorded resignation after Qxd8+ is not mate, even with Black in check", async () => {
+    const { indexTerminations } = await import("@/utils/accounts/terminations");
+    const reasons = indexTerminations(`[Event "Live Chess"]
+[Site "Chess.com"]
+[White "W"]
+[Black "B"]
+[Result "1-0"]
+[UTCDate "2026.12.21"]
+[UTCTime "06:05:53"]
+[Termination "W won by resignation"]`);
+    const [pos] = positionFromFen("3Q2k1/p4p1p/1p4p1/8/2Pn4/1P1P2P1/P2NrPKP/R7 b - - 0 22");
+    expect(
+        gameOutcomeBadges(pos!, {
+            result: "1-0",
+            termination: reasons.get("1-0|2026.12.21 06:05:53|W|B"),
+        }),
+    ).toEqual([
+        { color: "white", kind: "winner", square: 14 },
+        { color: "black", kind: "resignation", square: 62 },
+    ]);
+});

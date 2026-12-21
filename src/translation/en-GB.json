@@ -94,7 +94,7 @@
     "Board.Outcome.Checkmate": "Checkmate",
     "Board.Outcome.Draw": "Draw",
     "Board.Outcome.Loss": "Defeat",
-    "Board.Outcome.Resignation": "Resignation",
+    "Board.Outcome.Resignation": "Resign",
     "Board.Outcome.Timeout": "Time expired",
     "Board.Outcome.Winner": "Winner",
     "Board.Practice.Accuracy": "",

@@ -1,27 +1,28 @@
+import type { CSSProperties } from "react";
 import type { Color } from "chessops";
 import type { OutcomeBadge, OutcomeBadgeKind } from "../../utils/gameOutcome";
 import "./GameOutcomeBadges.css";
 
 const ART: Record<OutcomeBadgeKind, { background: string; path: string }> = {
   winner: {
-    background: "#527e37",
-    path: "M21 40l15 9 14-21 14 21 15-9-5 29c-13 7-35 7-48 0zM27 76c12 4 34 4 46 0l-1 5c-14 5-30 5-44 0z",
+    background: "#83b84f",
+    path: "M19 32Q19 28 23 30L37 40 48 19Q50 15 52 19L63 40 77 30Q81 28 81 32L80 64Q50 75 20 64Z",
   },
   checkmate: {
-    background: "#b83c42",
-    path: "M17 73h65v6H17zM25 66l16-13c-4-7-2-16 6-19l10-4-2-7 5-2 3 8 8-3 2 6-8 3 3 9-6 3-3-7-7 3c-2 2-3 5-1 8l7 12 8 3v4H25z",
+    background: "#e02828",
+    path: "M18 40H23V46H31C27 26 42 11 58 25L70 34Q73 27 84 28V72Q73 73 70 66L58 75C42 89 27 74 31 54H23V60H18V54H13V46H18ZM46 46H60L52 38Q43 30 46 46ZM46 54H60L52 62Q43 70 46 54Z",
   },
   resignation: {
-    background: "#b83c42",
-    path: "M24 24h6v56h-6zM35 27c13-10 25 8 42-2v32c-17 10-29-8-42 2z",
+    background: "#e02828",
+    path: "M29 21Q32 21 32 24V73Q32 76 29 76Q26 76 26 73V24Q26 21 29 21ZM37 25C53 19 63 33 82 25V63C63 71 53 57 37 63Z",
   },
   timeout: {
-    background: "#b83c42",
+    background: "#e02828",
     path: "M50 21a29 29 0 1 0 0 58 29 29 0 0 0 0-58zm0 7a22 22 0 1 1 0 44 22 22 0 0 1 0-44zm-3 6h6v14l10 7-4 5-12-9z",
   },
   loss: {
-    background: "#b83c42",
-    path: "M29 42h42v16H29z",
+    background: "#e02828",
+    path: "M19 32Q19 28 23 30L37 40 48 19Q50 15 52 19L63 40 77 30Q81 28 81 32L80 64Q50 75 20 64Z",
   },
   draw: {
     background: "#525d78",
@@ -29,17 +30,22 @@ const ART: Record<OutcomeBadgeKind, { background: string; path: string }> = {
   },
 };
 
-function art(kind: OutcomeBadgeKind) {
+function art(kind: OutcomeBadgeKind, disc = true) {
   const { background, path } = ART[kind];
-  return `<circle cx="50" cy="51" r="47" fill="#221b20" fill-opacity=".42"/>
-    <circle cx="50" cy="48.5" r="47" fill="${background}" stroke="#fff" stroke-opacity=".2"/>
-    <path fill="#fff9ee" fill-rule="evenodd" d="${path}"/>`;
+  const rotation = kind === "resignation" ? -15 : kind === "loss" ? 180 : 0;
+  const ink = kind === "checkmate" ? "#000" : "#fff";
+  const base = `<circle cx="50" cy="52.5" r="48" fill="#000" fill-opacity=".32"/>
+    <circle cx="50" cy="50" r="48" fill="${background}"/>`;
+  return `${disc ? base : ""}<g transform="rotate(${rotation} 50 50)">
+      <path fill="#000" opacity=".26" transform="translate(0 1.7)" fill-rule="evenodd" d="${path}"/>
+      <path fill="${ink}" fill-rule="evenodd" d="${path}"/>
+    </g>`;
 }
 
 export function outcomeBadgeShape(kind: OutcomeBadgeKind, onRight: boolean, onTop: boolean) {
-  const x = onRight ? 59 : 74.5;
-  const y = onTop ? 1 : -14.5;
-  return `<svg x="${x}" y="${y}" width="39" height="39" viewBox="0 0 100 100" overflow="visible"><g class="cb-outcome-pop">${art(kind)}</g></svg>`;
+  const x = onRight ? 61.75 : 75.5;
+  const y = onTop ? -0.75 : -14.5;
+  return `<svg x="${x}" y="${y}" width="39" height="39" viewBox="0 0 100 100" overflow="visible">${art(kind)}</svg>`;
 }
 
 export function GameOutcomeBadges({
@@ -54,6 +60,7 @@ export function GameOutcomeBadges({
   positionKey: string;
 }) {
   if (!badges.length) return null;
+  const screens = badges.map(({ square }) => (orientation === "white" ? square : 63 - square));
   return (
     <svg
       className="cb-game-outcomes"
@@ -61,26 +68,75 @@ export function GameOutcomeBadges({
       aria-label={badges.map(describe).join(" · ")}
       role="img"
     >
-      {badges.map((badge) => {
-        const screen = orientation === "white" ? badge.square : 63 - badge.square;
+      {badges.map((badge, index) => {
+        const screen = screens[index];
         const col = screen % 8;
         const row = 7 - Math.floor(screen / 8);
-        const x = col * 100 + (col === 7 ? 59 : 74.5);
-        const y = row * 100 + (row === 0 ? 1 : -14.5);
+        const cx = col === 7 ? 81.25 : 95;
+        const cy = row === 0 ? 18.75 : 5;
+        const label = describe(badge).split(" · ").at(-1)!;
+        const width = Math.min(190, 34 + label.length * 12);
+        const neighbor = screens.find((s) => s !== screen && s >> 3 === screen >> 3);
+        const tuck =
+          col === 7 ||
+          (col === 6 && width > 180) ||
+          (neighbor !== undefined && neighbor > screen && col > 0 && width > 150);
+        const captionX = tuck ? 100 - width / 2 : cx;
+        const style = {
+          "--dx": `${cx - 50}px`,
+          "--dy": `${cy + 1 - 62.5}px`,
+          "--fold": tuck ? `${width / 2}px` : "0px",
+          color: ART[badge.kind].background,
+        } as CSSProperties;
         return (
-          <svg
+          <g
             key={positionKey + badge.color + badge.kind}
+            transform={`translate(${col * 100} ${row * 100})`}
             data-outcome={badge.kind}
-            x={x}
-            y={y}
-            width={39}
-            height={39}
-            viewBox="0 0 100 100"
-            overflow="visible"
+            style={style}
           >
             <title>{describe(badge)}</title>
-            <g className="cb-outcome-pop" dangerouslySetInnerHTML={{ __html: art(badge.kind) }} />
-          </svg>
+            <rect
+              className="cb-outcome-square"
+              width="100"
+              height="100"
+              fill="currentColor"
+              fillOpacity=".8"
+            />
+            <g transform={`translate(${cx} ${cy})`}>
+              <circle className="cb-outcome-disc" r="18.75" fill="currentColor" />
+            </g>
+            <g transform="translate(50 62.5)">
+              <g className="cb-outcome-symbol">
+                <g
+                  transform="scale(.7) translate(-50 -50)"
+                  dangerouslySetInnerHTML={{ __html: art(badge.kind, false) }}
+                />
+              </g>
+            </g>
+            <g transform={`translate(${captionX} ${row === 0 ? 18.18 : cy})`}>
+              <g className="cb-outcome-caption" aria-hidden="true">
+                <rect
+                  x={-width / 2}
+                  y="-18.18"
+                  width={width}
+                  height="36.36"
+                  rx="18.18"
+                  fill="white"
+                />
+                <text
+                  y="7.5"
+                  fontSize={Math.min(21.8, ((width - 22) * 1.55) / label.length)}
+                  fontWeight="700"
+                  textAnchor="middle"
+                  fill="currentColor"
+                  fontFamily="-apple-system, system-ui, Segoe UI, Helvetica, Arial, sans-serif"
+                >
+                  {label}
+                </text>
+              </g>
+            </g>
+          </g>
         );
       })}
     </svg>

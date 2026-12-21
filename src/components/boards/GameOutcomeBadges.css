@@ -8,29 +8,104 @@
   z-index: 11;
 }
 
-.cb-outcome-pop {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: cb-outcome-pop 230ms cubic-bezier(0.2, 0.8, 0.35, 1.25) both;
+/* Each group has its own local origin. The resting state also serves reduced motion. */
+.cb-outcome-square,
+.cb-outcome-caption {
+  opacity: 0;
+}
+.cb-outcome-disc,
+.cb-outcome-caption {
+  filter: drop-shadow(0 1px 0 rgb(0 0 0 / 35%));
+}
+.cb-outcome-symbol {
+  transform: translate(var(--dx), var(--dy)) scale(0.55);
 }
 
-[data-outcome="winner"] .cb-outcome-pop {
-  animation-duration: 290ms;
+@media (prefers-reduced-motion: no-preference) {
+  .cb-outcome-square {
+    animation:
+      cb-square-in 300ms both,
+      cb-square-out 300ms 1s forwards;
+  }
+  .cb-outcome-symbol {
+    animation:
+      cb-symbol-grow 300ms both,
+      cb-symbol-corner 300ms 1s forwards;
+  }
+  .cb-outcome-caption {
+    animation:
+      cb-label-rise 300ms both,
+      cb-label-fold 300ms 1s forwards;
+  }
+  .cb-outcome-disc {
+    animation: cb-disc-form 300ms 1s both;
+  }
 }
 
-@keyframes cb-outcome-pop {
+@keyframes cb-square-in {
   from {
     opacity: 0;
-    transform: scale(0.48);
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes cb-square-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes cb-symbol-grow {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
   }
   to {
     opacity: 1;
     transform: scale(1);
   }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .cb-outcome-pop {
-    animation: none;
+@keyframes cb-symbol-corner {
+  from {
+    transform: translate(0, 0) scale(1);
+  }
+  to {
+    transform: translate(var(--dx), var(--dy)) scale(0.55);
+  }
+}
+@keyframes cb-label-rise {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes cb-label-fold {
+  from {
+    opacity: 1;
+    transform: translateX(0) scaleX(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(var(--fold)) scaleX(0);
+  }
+}
+@keyframes cb-disc-form {
+  0% {
+    opacity: 0;
+    transform: scale(0);
+  }
+  1% {
+    transform: scale(2.25, 1);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
   }
 }
