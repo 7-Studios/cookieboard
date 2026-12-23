@@ -69,14 +69,48 @@ cg-board square.selected {
   background: rgba(255, 255, 52, 0.5);
 }
 
-cg-board square.move-dest {
-  background: radial-gradient(rgba(0, 0, 0, 0.3) 25%, rgba(0, 0, 0, 0) calc(25% + 1px));
+/*
+ * Legal moves (and premoves), measured on chess.com: 14% black, a dot 32.8% of the square
+ * wide, or for captures a ring 10% of the square minus 1px thick. On ::before, so the
+ * square keeps its own color underneath.
+ */
+cg-board square.move-dest::before,
+cg-board square.premove-dest::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  border-radius: 50%;
+  padding: 33.6%;
+  background: rgba(0, 0, 0, 0.14) content-box;
 }
 
-cg-board square.oc.move-dest {
-  background: none;
-  border: 5px solid rgba(0, 0, 0, 0.3);
-  border-radius: 0;
+cg-board square.oc.move-dest::before,
+cg-board square.oc.premove-dest::before {
+  padding: 0;
+  background: radial-gradient(
+    circle closest-side,
+    transparent calc(80% + 0.5px),
+    rgba(0, 0, 0, 0.14) calc(80% + 1.5px)
+  );
+}
+
+/* The square under the dragged piece (Chessground.tsx): chess.com's 65% white outline. */
+cb-drag-square {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 12.5%;
+  height: 12.5%;
+  pointer-events: none;
+  container-type: size;
+}
+
+cb-drag-square::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 5cqw solid rgba(255, 255, 255, 0.65);
 }
 
 * {
@@ -148,10 +182,6 @@ cg-container svg.cg-shapes-below {
 }
 .cg-wrap piece.dragging {
   scale: none;
-}
-/* A rejected drop glides back to its square (class set by Chessground.tsx). */
-.cg-wrap piece.cb-snapback {
-  transition: transform 0.08s ease-out;
 }
 
 /* Opening training, test mode: the board is lightened (out of the trained line). */

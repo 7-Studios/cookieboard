@@ -1,6 +1,6 @@
 import type { Api } from "@lichess-org/chessground/api";
 import { describe, expect, test, vi } from "vitest";
-import { boardCursor, dropOutcome, isIllegalDrop } from "@/chessground/Chessground";
+import { boardCursor, dropOutcome, isIllegalDrop, squareUnder } from "@/chessground/Chessground";
 
 // Hoisted above the imports by vitest.
 vi.mock("@/utils/sound", () => ({ playSoundEvent: vi.fn() }));
@@ -119,5 +119,19 @@ describe("illegal drop", () => {
         ).toBe(false);
         expect(isIllegalDrop(fakeApi({ ...base, keyAt: "e5", drag: null }), pos)).toBe(false);
         expect(isIllegalDrop(fakeApi({ ...base, keyAt: "e5", viewOnly: true }), pos)).toBe(false);
+    });
+});
+
+describe("dragged piece outline", () => {
+    const bounds = { left: 100, top: 50, width: 480, height: 480 };
+
+    test("follows the square under the pointer", () => {
+        expect(squareUnder(bounds, { clientX: 101, clientY: 51 })).toEqual([0, 0]);
+        expect(squareUnder(bounds, { clientX: 345, clientY: 500 })).toEqual([4, 7]);
+    });
+
+    test("stays on the nearest square off the board", () => {
+        expect(squareUnder(bounds, { clientX: 20, clientY: 200 })).toEqual([0, 2]);
+        expect(squareUnder(bounds, { clientX: 580, clientY: 900 })).toEqual([7, 7]);
     });
 });

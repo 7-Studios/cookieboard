@@ -32,6 +32,8 @@ use crate::{
 
 pub type GameId = String;
 
+const PREMOVE_MS: u64 = 100;
+
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum PlayerConfig {
@@ -302,7 +304,7 @@ impl GameController {
         matches!(self.current_turn_player(), PlayerConfig::Engine { .. })
     }
 
-    fn apply_move(&mut self, uci_str: &str) -> Result<GameMove, Error> {
+    fn apply_move(&mut self, uci_str: &str, premove: bool) -> Result<GameMove, Error> {
         if self.status != GameStatus::Playing {
             return Err(Error::GameNotInProgress);
         }
@@ -326,7 +328,11 @@ impl GameController {
         *self.position_history.entry(pos_key).or_insert(0) += 1;
 
         if let Some(ref mut clock_state) = self.clock {
-            let elapsed = clock_state.last_tick.elapsed().as_millis() as u64;
+            let elapsed = if premove {
+                PREMOVE_MS
+            } else {
+                clock_state.last_tick.elapsed().as_millis() as u64
+            };
 
             if self.position.turn() == Color::Black {
                 if let Some(ref mut wt) = clock_state.white_time {
@@ -524,9 +530,13 @@ impl GameController {
         }
     }
 
-    fn check_timeout(&mut self) -> Option<GameResult> {
+    fn check_timeout(&self, premove: bool) -> Option<GameResult> {
         if let Some(ref clock) = self.clock {
-            let elapsed = clock.last_tick.elapsed().as_millis() as u64;
+            let elapsed = if premove {
+                PREMOVE_MS
+            } else {
+                clock.last_tick.elapsed().as_millis() as u64
+            };
 
             if self.position.turn() == Color::White {
                 if let Some(wt) = clock.white_time {
@@ -696,6 +706,7 @@ impl GameManager {
         &self,
         game_id: &str,
         uci: &str,
+        premove: bool,
         app: &AppHandle,
     ) -> Result<GameState, Error> {
         let game = self
@@ -709,7 +720,19 @@ impl GameManager {
             return Err(Error::NotHumanTurn);
         }
 
-        let game_move = controller.apply_move(uci)?;
+        if premove {
+            if let Some(result) = controller.check_timeout(true) {
+                controller.end_game(result.clone());
+                GameOverEvent {
+                    game_id: game_id.to_string(),
+                    result,
+                    moves: controller.moves.clone(),
+                }
+                .emit(app)?;
+                return Ok(controller.get_state());
+            }
+        }
+        let game_move = controller.apply_move(uci, premove)?;
         let (white_time, black_time) = controller.get_current_times();
 
         GameMoveEvent {
@@ -1315,7 +1338,7 @@ async fn game_loop(
                         break;
                     }
 
-                    if let Some(result) = ctrl.check_timeout() {
+                    if let Some(result) = ctrl.check_timeout(false) {
                         ctrl.end_game(result.clone());
                         let _ = GameOverEvent { game_id: game_id.clone(), result, moves: ctrl.moves.clone() }.emit(&app);
                         break;
@@ -1411,7 +1434,7 @@ async fn request_engine_move(
                 return Ok(());
             }
 
-            let game_move = ctrl.apply_move(&book_uci)?;
+            let game_move = ctrl.apply_move(&book_uci, false)?;
             let (white_time, black_time) = ctrl.get_current_times();
 
             GameMoveEvent {
@@ -1505,7 +1528,7 @@ async fn request_engine_move(
         return Ok(());
     }
 
-    let game_move = ctrl.apply_move(&best_move)?;
+    let game_move = ctrl.apply_move(&best_move, false)?;
     let (white_time, black_time) = ctrl.get_current_times();
 
     GameMoveEvent {
@@ -1555,10 +1578,14 @@ pub async fn get_game_state(
 pub async fn make_game_move(
     game_id: String,
     uci: String,
+    premove: bool,
     app: AppHandle,
     state: tauri::State<'_, crate::AppState>,
 ) -> Result<GameState, Error> {
-    state.game_manager.make_move(&game_id, &uci, &app).await
+    state
+        .game_manager
+        .make_move(&game_id, &uci, premove, &app)
+        .await
 }
 
 #[tauri::command]
@@ -1603,4 +1630,45 @@ pub async fn get_game_engine_logs(
     state: tauri::State<'_, crate::AppState>,
 ) -> Result<Vec<EngineLog>, Error> {
     state.game_manager.get_engine_logs(&game_id, &color).await
+}
+
+#[cfg(test)]
+mod premove_tests {
+    use super::*;
+
+    #[test]
+    fn premoves_charge_one_tenth_before_increment_and_flag_at_the_limit() {
+        let human = PlayerConfig::Human {
+            name: "Test".into(),
+        };
+        let mut game = GameController::new(
+            "test".into(),
+            GameConfig {
+                white: human.clone(),
+                black: human,
+                white_time_control: Some(TimeControl {
+                    initial_time: 101,
+                    increment: 200,
+                }),
+                black_time_control: Some(TimeControl {
+                    initial_time: 100,
+                    increment: 200,
+                }),
+                initial_fen: None,
+                initial_moves: vec![],
+                opening_book: None,
+            },
+        )
+        .unwrap();
+        assert_eq!(game.check_timeout(true), None);
+        let played = game.apply_move("e2e4", true).unwrap();
+        assert_eq!(played.white_time, Some(201));
+        assert_eq!(played.black_time, Some(100));
+        assert_eq!(
+            game.check_timeout(true),
+            Some(GameResult::WhiteWins {
+                reason: GameEndReason::Timeout,
+            })
+        );
+    }
 }

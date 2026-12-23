@@ -46,3 +46,32 @@ test("both last-move squares switch classification in the same frame as the badg
     vi.unstubAllGlobals();
   }
 });
+
+test.each([1, 1.25, 1.5, 2])("outcomes share the board's rounded dimensions at DPR %s", (ratio) => {
+  vi.stubGlobal("devicePixelRatio", ratio);
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  const bounds = vi
+    .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+    .mockReturnValue(new DOMRect(0, 0, 845, 845));
+  const host = document.createElement("div");
+  host.dataset.boardFrame = "";
+  const root = createRoot(host);
+  try {
+    flushSync(() => root.render(<Chessground fen="start" />));
+    const board = host.querySelector<HTMLElement>("cg-container")!;
+    expect(parseFloat(board.style.width)).toBeLessThan(845);
+    expect(host.style.getPropertyValue("---cg-width")).toBe(board.style.width);
+    expect(host.style.getPropertyValue("---cg-height")).toBe(board.style.height);
+  } finally {
+    root.unmount();
+    bounds.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});
