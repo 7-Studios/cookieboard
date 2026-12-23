@@ -15,9 +15,22 @@ import {
 } from "./packs/sounds";
 import { listUserPacks, type UserPack, userPackFileUrl } from "./packs/user";
 
-const POOL_SIZE = 5;
-const audioPool = Array.from({ length: POOL_SIZE }, () => new Audio());
+// Fast premoves overlap many sounds. A player still sounding is only cut off once all are busy.
+const MAX_PLAYERS = 16;
+const audioPool: HTMLAudioElement[] = [];
 let poolIndex = 0;
+
+function nextPlayer(): HTMLAudioElement {
+    const idle = audioPool.find((player) => player.paused || player.ended);
+    if (idle) return idle;
+    if (audioPool.length < MAX_PLAYERS) {
+        const player = new Audio();
+        audioPool.push(player);
+        return player;
+    }
+    poolIndex = (poolIndex + 1) % MAX_PLAYERS;
+    return audioPool[poolIndex];
+}
 
 let soundServerPort: number | null = null;
 const urlCache = new Map<string, string>();
@@ -110,8 +123,7 @@ export async function resolveSoundUrl(
 }
 
 function playUrl(url: string, volume: number) {
-    const player = audioPool[poolIndex];
-    poolIndex = (poolIndex + 1) % POOL_SIZE;
+    const player = nextPlayer();
     player.src = url;
     player.volume = volume;
     player.play().catch((e) => console.error("Audio playback error:", e));
@@ -121,7 +133,7 @@ type PlayOptions = { collection?: string; force?: boolean };
 
 /** Plays the first available sound of `chain` with the current collection and volume. */
 export function playSoundChain(chain: SoundEvent[], opts: PlayOptions = {}) {
-    // only play at most 1 sound every 75ms
+    // Browsing moves quickly plays at most 1 sound every 75ms
     const now = Date.now();
     if (!opts.force && now - lastTime < 75) {
         return;
@@ -149,9 +161,18 @@ export function playSoundEvent(event: SoundEvent, opts: PlayOptions & { exact?: 
     playSoundChain(opts.exact ? [event] : fallbackChain([event]), opts);
 }
 
-/** Sound for a move in SAN: game end, check, promotion, capture, castling or a plain move. */
-export function playMoveSound(san: string, opts: { gameOver?: boolean; opponent?: boolean } = {}) {
-    playSoundChain(moveSoundEvents(san, opts));
+/**
+ * Sound for a move in SAN. Each move plays one sound, its most important: game end, check,
+ * promotion, capture, castling or a plain move. `live` moves (played on the board, not
+ * browsed) always sound: a premove answers within milliseconds, and like chess.com one
+ * player's move never silences the other's.
+ */
+export function playMoveSound(
+    san: string,
+    opts: { gameOver?: boolean; opponent?: boolean; live?: boolean } = {},
+) {
+    const events = moveSoundEvents(san, opts);
+    playSoundChain(events, { force: opts.live || events[0] === "game-end" });
 }
 
 /** Kept for older call sites. */
