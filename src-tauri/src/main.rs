@@ -84,6 +84,7 @@ pub struct AppState {
     player_catalogs: DashMap<String, Arc<Mutex<Option<duckdb::Connection>>>>,
     aixchess_extension_path: Mutex<Option<PathBuf>>,
     position_caches: DashMap<String, Arc<Mutex<db::PositionCache>>>,
+    database_counts: Mutex<db::CountsCache>,
     pgn_offsets: DashMap<String, Vec<u64>>,
 
     engine_processes: DashMap<(String, String), Arc<tokio::sync::Mutex<EngineProcess>>>,
@@ -278,6 +279,11 @@ fn main() {
 
             if let Ok(app_data_dir) = app.path().app_data_dir() {
                 migration::migrate_legacy_app_data(&app_data_dir);
+                *app.state::<AppState>()
+                    .database_counts
+                    .lock()
+                    .expect("database counts mutex poisoned") =
+                    db::CountsCache::load(app_data_dir.join("database-counts.json"));
             }
 
             let resource_dir = app

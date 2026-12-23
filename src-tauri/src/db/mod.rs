@@ -1,5 +1,6 @@
 mod annotations;
 pub mod collection;
+mod counts;
 mod legacy;
 mod legacy_encoding;
 mod models;
@@ -29,6 +30,8 @@ use tauri_specta::Event as TauriSpectaEvent;
 
 use log::info;
 
+pub(crate) use self::counts::CountsCache;
+use self::counts::{Counts, Fingerprint};
 pub use self::legacy::convert_legacy_database;
 pub use self::models::NormalizedGame;
 pub use self::models::Puzzle;
@@ -91,11 +94,17 @@ pub fn create_duckdb_pool(
     path: &Path,
     extension_path: &Path,
 ) -> Result<Pool<DuckdbConnectionManager>, Error> {
+    // DuckDB uses every core by default, and a search in a large database then stalls the
+    // whole computer. A quarter of them stays free for the rest of the system.
+    let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
     let config = Config::default()
         .allow_unsigned_extensions()?
-        .access_mode(AccessMode::ReadWrite)?;
+        .access_mode(AccessMode::ReadWrite)?
+        .threads((cores * 3 / 4).max(1) as i64)?;
     let manager = DuckdbConnectionManager::file_with_flags(path, config)?;
     let pool = Pool::builder()
+        // Connections open on demand, not all ten up front (each one loads the extension).
+        .min_idle(Some(1))
         .connection_customizer(Box::new(DuckdbConnectionCustomizer {
             extension_path: extension_path.to_path_buf(),
         }))
@@ -171,7 +180,14 @@ pub fn remove_duckdb_pool(state: &AppState, path: &Path) {
     let key = duckdb_pool_key(path);
     state.player_catalogs.remove(&key);
     state.position_caches.remove(&key);
+    forget_counts(state, &key);
     state.duckdb_connection_pool.remove(&key);
+}
+
+fn forget_counts(state: &AppState, key: &str) {
+    if let Ok(mut counts) = state.database_counts.lock() {
+        counts.remove(key);
+    }
 }
 
 fn player_catalog_cache(state: &AppState, path: &Path) -> Arc<Mutex<Option<Connection>>> {
@@ -211,6 +227,7 @@ impl<'a> DatabaseCacheInvalidation<'a> {
     fn new(state: &'a AppState, path: &'a Path) -> Self {
         state.player_catalogs.remove(&duckdb_pool_key(path));
         state.position_caches.remove(&duckdb_pool_key(path));
+        forget_counts(state, &duckdb_pool_key(path));
         Self { state, path }
     }
 }
@@ -223,6 +240,7 @@ impl Drop for DatabaseCacheInvalidation<'_> {
         self.state
             .position_caches
             .remove(&duckdb_pool_key(self.path));
+        forget_counts(self.state, &duckdb_pool_key(self.path));
     }
 }
 
@@ -420,6 +438,44 @@ pub async fn get_db_info(
     read_database_info(&file, &state)
 }
 
+fn database_counts(state: &AppState, path: &Path, db: &Connection) -> Result<Counts, Error> {
+    let key = duckdb_pool_key(path);
+    let poisoned = |_| std::io::Error::other("database counts mutex poisoned");
+    let before = Fingerprint::of(path);
+    if let Some(counts) = {
+        let cache = state.database_counts.lock().map_err(poisoned)?;
+        cache.get(&key, &before)
+    } {
+        return Ok(counts);
+    }
+
+    let count = |sql: &str| db.query_row(sql, [], |row| row.get::<_, i32>(0));
+    let events = count("SELECT COUNT(DISTINCT event) FROM games;")?;
+    let games = count("SELECT COUNT(*) FROM games;")?;
+    let cache = player_catalog_cache(state, path);
+    let mut catalog = cache
+        .lock()
+        .map_err(|_| std::io::Error::other("player catalog mutex poisoned"))?;
+    let players = ensure_player_catalog(&mut catalog, db)?.query_row(
+        "SELECT COUNT(name) FROM ec_player_catalog;",
+        [],
+        |row| row.get::<_, i32>(0),
+    )?;
+    drop(catalog);
+
+    let counts = Counts {
+        events,
+        games,
+        players,
+    };
+    // A change made while counting would leave the counts behind the file.
+    if Fingerprint::of(path) == before {
+        let mut cache = state.database_counts.lock().map_err(poisoned)?;
+        cache.insert(key, before, counts);
+    }
+    Ok(counts)
+}
+
 fn read_database_info(path: &Path, state: &AppState) -> Result<DatabaseInfo, Error> {
     let storage_size = path.metadata()?.len();
     // Metadata queries must reuse DuckDB's handle before attempting a raw read.
@@ -428,24 +484,11 @@ fn read_database_info(path: &Path, state: &AppState) -> Result<DatabaseInfo, Err
     };
     let db = db_pool.get()?;
 
-    let event_count = db.query_row("SELECT COUNT(DISTINCT event) FROM games;", [], |row| {
-        row.get::<_, i32>(0)
-    })?;
-
-    let game_count = db.query_row("SELECT COUNT(*) FROM games;", [], |row| {
-        row.get::<_, i32>(0)
-    })?;
-
-    let cache = player_catalog_cache(state, path);
-    let mut catalog = cache
-        .lock()
-        .map_err(|_| std::io::Error::other("player catalog mutex poisoned"))?;
-    let player_count = ensure_player_catalog(&mut catalog, &db)?.query_row(
-        "SELECT COUNT(name) FROM ec_player_catalog;",
-        [],
-        |row| row.get::<_, i32>(0),
-    )?;
-    drop(catalog);
+    let Counts {
+        events: event_count,
+        games: game_count,
+        players: player_count,
+    } = database_counts(state, path, &db)?;
 
     let filename = path.file_name().expect("get filename").to_string_lossy();
 
@@ -1766,6 +1809,46 @@ mod tests {
         get_or_create_database_pool(&state, &path, || panic!("Must reuse the open pool"))
             .unwrap()
             .unwrap();
+    }
+
+    #[test]
+    fn counts_survive_a_restart_until_the_database_changes() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("counted.duckdb");
+        let saved = directory.path().join("database-counts.json");
+        let launch = || AppState {
+            database_counts: Mutex::new(CountsCache::load(saved.clone())),
+            ..Default::default()
+        };
+        let games = "CREATE TABLE games (event VARCHAR, white VARCHAR, black VARCHAR,
+             white_rating INTEGER, black_rating INTEGER);
+             INSERT INTO games VALUES ('Open', 'A', 'B', 1, 2), ('Open', 'B', 'C', 2, 3);";
+        let expected = Counts {
+            events: 1,
+            games: 2,
+            players: 3,
+        };
+        {
+            let db = Connection::open(&path).unwrap();
+            db.execute_batch(games).unwrap();
+            // As after a sync. Closing would write the log into the file and change it.
+            db.execute_batch("CHECKPOINT").unwrap();
+            assert_eq!(database_counts(&launch(), &path, &db).unwrap(), expected);
+        }
+        // Nothing is read on the next launch: this connection has no games table.
+        let empty = Connection::open_in_memory().unwrap();
+        assert_eq!(database_counts(&launch(), &path, &empty).unwrap(), expected);
+
+        let db = Connection::open(&path).unwrap();
+        db.execute_batch("INSERT INTO games VALUES ('Cup', 'D', 'A', 1, 1);")
+            .unwrap();
+        // Still in the write-ahead log, before any checkpoint.
+        let counts = database_counts(&launch(), &path, &db).unwrap();
+        assert_eq!((counts.events, counts.games, counts.players), (2, 3, 4));
+
+        let state = launch();
+        drop(DatabaseCacheInvalidation::new(&state, &path));
+        assert!(database_counts(&state, &path, &empty).is_err());
     }
 
     #[test]
