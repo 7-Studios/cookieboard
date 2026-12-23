@@ -229,6 +229,7 @@ export const createTreeStore = (id?: string, initialTree?: TreeState) => {
                         changeHeaders,
                         mainline,
                         clock,
+                        live: true,
                     });
                 }),
             );
@@ -237,7 +238,15 @@ export const createTreeStore = (id?: string, initialTree?: TreeState) => {
         appendMove: ({ payload, clock, opponent }) =>
             set(
                 produce((state) => {
-                    makeMove({ state, move: payload, last: true, clock, opponent });
+                    makeMove({
+                        state,
+                        move: payload,
+                        last: true,
+                        clock,
+                        opponent,
+                        // Not when a whole game is rebuilt move by move.
+                        live: opponent,
+                    });
                 }),
             ),
 
@@ -604,6 +613,7 @@ function makeMove({
     sound = true,
     exploratory = false,
     opponent = false,
+    live = false,
 }: {
     state: TreeState;
     move: Move;
@@ -616,6 +626,8 @@ function makeMove({
     sound?: boolean;
     /** The move was played by the opponent (engine) in a game: plays move-opponent. */
     opponent?: boolean;
+    /** The move is being played now: its sound is never dropped (see playMoveSound). */
+    live?: boolean;
 }) {
     const mainLine = Array.from(treeIteratorMainLine(state.root));
     const position = last ? mainLine[mainLine.length - 1].position : state.position;
@@ -627,7 +639,7 @@ function makeMove({
     if (san === "--") return; // invalid move
     pos.play(move);
     if (sound) {
-        playMoveSound(san, { gameOver: pos.isEnd(), opponent });
+        playMoveSound(san, { gameOver: pos.isEnd(), opponent, live });
     }
     const newFen = makeFen(pos.toSetup());
     const i = moveNode.children.findIndex((n) => n.san === san);

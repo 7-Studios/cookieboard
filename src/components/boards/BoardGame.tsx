@@ -504,7 +504,10 @@ function BoardGame() {
 
       setGameState("gameOver");
       setResult(gameResultToOutcome(payload.result), payload.result.reason);
-      playSoundEvent("game-end", { force: true });
+      // When the position itself ends the game, the final move has already played the cue.
+      const { reason } = payload.result;
+      if (!["checkmate", "stalemate", "insufficientMaterial"].includes(reason))
+        playSoundEvent("game-end", { force: true });
     });
 
     return () => {
