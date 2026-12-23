@@ -17,7 +17,6 @@ import {
   Tooltip,
   UnstyledButton,
 } from "@mantine/core";
-import { useElementSize } from "@mantine/hooks";
 import {
   IconAlertTriangle,
   IconArrowBackUp,
@@ -258,13 +257,6 @@ function MateTrain({ id }: { id: string }) {
         ]
       : [];
 
-  // A move queued while Stockfish was thinking is played as soon as it answers.
-  useEffect(() => {
-    if (endTurn === "white" && mainLine.length > 1 && !outcome) {
-      cgRef.current?.playPremove();
-    }
-  }, [endFen, endTurn, mainLine.length, outcome]);
-
   useEffect(() => {
     if (outcome !== "checkmate" || selection.index === null) return;
     const key = `${selection.drill}-${selection.index}`;
@@ -324,7 +316,6 @@ function MateTrain({ id }: { id: string }) {
   // the move as a premove (turnColor is black).
   const canMove = !!engine && atEnd && !outcome;
 
-  const { ref: parentRef, height: parentHeight } = useElementSize();
   const drill = DRILLS[selection.drill];
 
   const status = (() => {
@@ -370,10 +361,11 @@ function MateTrain({ id }: { id: string }) {
   return (
     <>
       <Portal target="#left" style={{ height: "100%" }}>
-        <Box w="100%" h="100%" ref={parentRef}>
-          <Box className={classes.chessboard} style={{ maxWidth: parentHeight }}>
+        <Box w="100%" h="100%" style={{ containerType: "size" }}>
+          <Box className={classes.chessboard} data-board-frame="" style={{ maxWidth: "100cqh" }}>
             <Chessground
               ref={cgRef}
+              onPremove={playUserMove}
               animation={{ enabled: true }}
               coordinates={showCoordinates !== "no"}
               coordinatesOnSquares={showCoordinates === "all"}
@@ -394,7 +386,7 @@ function MateTrain({ id }: { id: string }) {
                   },
                 },
               }}
-              premovable={{ enabled: true }}
+              premovable={{ enabled: canMove }}
               lastMove={
                 moveHighlight && currentNode.move ? chessgroundMove(currentNode.move) : undefined
               }

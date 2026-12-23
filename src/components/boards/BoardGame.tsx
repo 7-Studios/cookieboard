@@ -178,6 +178,7 @@ function BoardGame() {
   const syncTreeWithMoves = useCallback(
     (backendMoves: BackendMove[]) => {
       const treeMoves: string[] = [];
+      const root = store.getState().root;
       let node = root;
       while (node.children.length > 0) {
         node = node.children[0];
@@ -228,7 +229,7 @@ function BoardGame() {
 
       return false;
     },
-    [root, setFen, appendMove, isPlayerVsEngine, players],
+    [store, setFen, appendMove, isPlayerVsEngine, players],
   );
 
   function changeToAnalysisMode() {
@@ -418,10 +419,10 @@ function BoardGame() {
   }
 
   const handleHumanMove = useCallback(
-    async (uci: string) => {
+    async (uci: string, premove: boolean) => {
       if (!gameId || gameState !== "playing") return;
       try {
-        await commands.makeGameMove(gameId, uci);
+        await commands.makeGameMove(gameId, uci, premove);
       } catch (err) {
         console.error("Failed to make move:", err);
       }
@@ -451,10 +452,6 @@ function BoardGame() {
       pendingTimesRef.current = null;
     }
     throttleTimerRef.current = null;
-
-    setTimeout(() => {
-      cgRef.current?.playPremove();
-    }, 0);
   }, []);
 
   const scheduleUpdate = useCallback(() => {
@@ -465,6 +462,7 @@ function BoardGame() {
 
   const onTakeBack = useCallback(async () => {
     if (!gameId || gameState !== "playing") return;
+    cgRef.current?.cancelPremove();
     const result = await commands.takeBackGameMove(gameId, null);
   }, [gameId, gameState]);
 
@@ -481,7 +479,8 @@ function BoardGame() {
         white: payload.whiteTime !== null ? Number(payload.whiteTime) : null,
         black: payload.blackTime !== null ? Number(payload.blackTime) : null,
       };
-      scheduleUpdate();
+      if (isPlayerVsEngine) applyPendingUpdates();
+      else scheduleUpdate();
     });
 
     const unlistenClock = events.clockUpdateEvent.listen(({ payload }) => {
@@ -519,7 +518,15 @@ function BoardGame() {
       unlistenClock.then((f) => f());
       unlistenGameOver.then((f) => f());
     };
-  }, [gameId, gameState, scheduleUpdate, setGameState, setResult]);
+  }, [
+    gameId,
+    gameState,
+    isPlayerVsEngine,
+    applyPendingUpdates,
+    scheduleUpdate,
+    setGameState,
+    setResult,
+  ]);
 
   useEffect(() => {
     if (gameState === "playing" && gameId) {

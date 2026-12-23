@@ -3,22 +3,8 @@ cg-board {
 }
 
 /** Interactive board square colors */
-cg-board square.premove-dest {
-  background: radial-gradient(
-    rgba(20, 30, 85, 0.5) 22%,
-    #203085 0,
-    rgba(0, 0, 0, 0.3) 0,
-    rgba(0, 0, 0, 0) 0
-  );
-}
-cg-board square.oc.premove-dest {
-  background: radial-gradient(transparent 0%, transparent 80%, rgba(20, 30, 85, 0.2) 80%);
-}
-cg-board square.premove-dest:hover {
-  background: rgba(20, 30, 85, 0.2);
-}
 cg-board square.current-premove {
-  background-color: rgba(20, 30, 85, 0.5);
+  background-color: rgba(235, 97, 80, 0.8);
 }
 
 /** Alternating colors in rank/file labels */

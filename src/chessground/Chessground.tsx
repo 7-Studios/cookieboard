@@ -6,6 +6,9 @@ import { useAtomValue } from "jotai";
 import { type Ref, useEffect, useImperativeHandle, useLayoutEffect, useRef } from "react";
 import { boardImageAtom, is3dAtom, moveMethodAtom, pieceAnimationAtom } from "@/state/atoms";
 import { playSoundEvent } from "@/utils/sound";
+import type { NormalMove } from "chessops";
+import { useDrawings } from "./useDrawings";
+import { usePremoves } from "./usePremoves";
 import { syncBoardBounds } from "./syncBoardBounds";
 
 const BOARD_COORDINATE_COLORS: Record<string, { white: string; black: string }> = {
@@ -108,24 +111,50 @@ export function isIllegalDrop(api: Api, e: Pick<PointerEvent, "clientX" | "clien
   return outcome?.kind === "back" && outcome.onBoard;
 }
 
-/** Animates the dragged piece back to its square (chessground just jumps it there). */
-function snapBack(api: Api) {
-  const piece = api.state.draggable.current?.element;
-  if (!(piece instanceof HTMLElement)) return;
-  piece.classList.add("cb-snapback");
-  setTimeout(() => piece.classList.remove("cb-snapback"), 130);
+/**
+ * Column and row (from the top left) of the square under the pointer. Off the board it is
+ * the nearest square, like chess.com.
+ */
+export function squareUnder(
+  bounds: Pick<DOMRect, "left" | "top" | "width" | "height">,
+  e: Pick<MouseEvent, "clientX" | "clientY">,
+): [number, number] {
+  const index = (offset: number, size: number) =>
+    Math.min(7, Math.max(0, Math.floor((offset / size) * 8)));
+  return [
+    index(e.clientX - bounds.left, bounds.width),
+    index(e.clientY - bounds.top, bounds.height),
+  ];
+}
+
+/** Outlines the square under the dragged piece; without a pointer, hides the outline. */
+function outlineSquare(wrap: HTMLElement, api: Api, e?: Pick<MouseEvent, "clientX" | "clientY">) {
+  let outline = wrap.querySelector<HTMLElement>("cb-drag-square");
+  if (!e) {
+    if (outline) outline.style.display = "none";
+    return;
+  }
+  if (!outline) {
+    // Chessground only manages its own piece and square elements, and drops this one
+    // when it rebuilds the board (flip), so it is looked up every time.
+    outline = document.createElement("cb-drag-square");
+    wrap.querySelector("cg-board")?.append(outline);
+  }
+  const [column, row] = squareUnder(api.state.dom.bounds(), e);
+  outline.style.transform = `translate(${column * 100}%, ${row * 100}%)`;
+  outline.style.display = "";
 }
 export interface ChessgroundRef {
-  playPremove: () => boolean;
   cancelPremove: () => void;
 }
 
 interface ChessgroundProps extends Config {
   setBoardFen?: (fen: string) => void;
   ref?: Ref<ChessgroundRef>;
+  onPremove?: (move: NormalMove, premove: boolean) => void;
 }
 
-export function Chessground({ ref, ...props }: ChessgroundProps) {
+export function Chessground({ ref, onPremove, ...props }: ChessgroundProps) {
   const apiRef = useRef<Api | null>(null);
 
   const boardRef = useRef<HTMLDivElement>(null);
@@ -134,24 +163,31 @@ export function Chessground({ ref, ...props }: ChessgroundProps) {
   const is3d = useAtomValue(is3dAtom);
   const animationSpeed = useAtomValue(pieceAnimationAtom);
 
-  // chess.com plays a cue when a premove is queued.
-  const premovable: Config["premovable"] = {
-    ...props.premovable,
-    events: {
-      ...props.premovable?.events,
-      set: (orig, dest, metadata) => {
-        playSoundEvent("premove", { exact: true, force: true });
-        props.premovable?.events?.set?.(orig, dest, metadata);
-      },
+  const { cancel, modal, premovable, preview, hasQueue } = usePremoves(apiRef, props, onPremove);
+
+  // A layout effect, so that when React re-runs every effect (hot reload) the new board
+  // exists before the passive effects below attach the cursor and bounds listeners to it.
+  useLayoutEffect(
+    () => () => {
+      apiRef.current?.destroy();
+      apiRef.current = null;
     },
-  };
+    [],
+  );
+
+  const { drawable, clearDrawings } = useDrawings(props);
 
   useLayoutEffect(() => {
     const element = boardRef.current;
     if (!element) return;
+    // Snap queued pieces into place, but keep the opponent's reply animated.
+    const instantPreview = preview && props.turnColor !== props.movable?.color;
     const config: Config = {
       ...props,
+      ...(drawable && { drawable }),
       premovable,
+      fen: preview?.fen ?? props.fen,
+      highlight: { ...props.highlight, custom: preview?.custom ?? props.highlight?.custom },
       events: {
         ...props.events,
         change: () => {
@@ -162,6 +198,8 @@ export function Chessground({ ref, ...props }: ChessgroundProps) {
         },
       },
       draggable: {
+        // Like chess.com, the piece jumps to the pointer as soon as it is pressed.
+        distance: 0,
         ...props.draggable,
         enabled: moveMethod !== "select",
       },
@@ -170,41 +208,31 @@ export function Chessground({ ref, ...props }: ChessgroundProps) {
         enabled: moveMethod !== "drag",
       },
       addPieceZIndex: is3d,
-      animation: pieceAnimation(animationSpeed, props.animation),
+      animation: pieceAnimation(instantPreview ? "none" : animationSpeed, props.animation),
     };
     const api = apiRef.current;
     if (api) {
       const nextHighlights = config.highlight?.custom;
-      const previousHighlights = nextHighlights && api.state.highlight.custom;
+      const previousHighlights = api.state.highlight.custom;
       const highlightsChanged =
-        nextHighlights &&
-        (previousHighlights?.size !== nextHighlights.size ||
+        previousHighlights?.size !== nextHighlights?.size ||
+        (nextHighlights &&
           [...nextHighlights].some(([key, value]) => previousHighlights?.get(key) !== value));
       api.set(config);
       // Chessground normally queues its render for the next frame. Paint the new
       // square classes now so the React badge and the move color appear together.
-      if (highlightsChanged) api.state.dom.redrawNow(true);
+      if (instantPreview || highlightsChanged) api.state.dom.redrawNow(true);
     } else {
-      apiRef.current = NativeChessground(element, { ...config, addDimensionsCssVarsTo: element });
+      // Share Chessground's device-pixel-rounded dimensions with sibling overlays.
+      const frame = element.parentElement;
+      apiRef.current = NativeChessground(element, {
+        ...config,
+        addDimensionsCssVarsTo: frame?.hasAttribute("data-board-frame") ? frame : element,
+      });
     }
   });
 
-  useEffect(
-    () => () => {
-      apiRef.current?.destroy();
-      apiRef.current = null;
-    },
-    [],
-  );
-
-  useImperativeHandle(
-    ref,
-    () => ({
-      playPremove: () => apiRef.current?.playPremove() ?? false,
-      cancelPremove: () => apiRef.current?.cancelPremove(),
-    }),
-    [],
-  );
+  useImperativeHandle(ref, () => ({ cancelPremove: cancel }));
 
   useEffect(() => {
     const api = apiRef.current;
@@ -212,36 +240,44 @@ export function Chessground({ ref, ...props }: ChessgroundProps) {
     return syncBoardBounds(boardRef.current, api);
   }, []);
 
-  // chess.com-style cursor: open hand over pieces that can move, closed hand while dragging.
+  // chess.com-style drag: open hand over pieces that can move; from the press on, a
+  // closed hand and an outline on the square under the pointer.
   useEffect(() => {
     const api = apiRef.current;
     const el = boardRef.current;
     if (!api || !el) return;
-    const update = (e: PointerEvent) => {
-      el.dataset.cbCursor = boardCursor(api, e);
+    const update = (e: MouseEvent) => {
+      const dragging = !!api.state.draggable.current;
+      const inside = e.target instanceof Node && el.contains(e.target);
+      el.dataset.cbCursor = inside || dragging ? boardCursor(api, e) : "";
+      outlineSquare(el, api, dragging ? e : undefined);
     };
-    const reset = () => {
+    const touchEnd = () => {
       el.dataset.cbCursor = "";
+      outlineSquare(el, api);
     };
-    el.addEventListener("pointermove", update);
-    el.addEventListener("pointerdown", update);
     const drop = (e: PointerEvent) => {
       // Runs before chessground's mouseup handler, while the drag is still in its state.
       const outcome = dropOutcome(api, e);
-      if (outcome?.kind === "back") {
-        if (outcome.onBoard) playSoundEvent("illegal", { exact: true, force: true });
-        snapBack(api);
-      }
-      // chessground ends the drag on mouseup, which fires after pointerup.
-      setTimeout(() => update(e), 0);
+      if (outcome?.kind === "back" && outcome.onBoard)
+        playSoundEvent("illegal", { exact: true, force: true });
     };
+    // On the window, these run after chessground's own handlers on the board and the
+    // document, so the drag state is current. The piece can be dragged off the board.
+    window.addEventListener("pointermove", update);
+    window.addEventListener("mousedown", update);
+    window.addEventListener("mouseup", update);
+    window.addEventListener("touchend", touchEnd);
+    window.addEventListener("touchcancel", touchEnd);
     el.addEventListener("pointerup", drop);
-    el.addEventListener("pointerleave", reset);
     return () => {
-      el.removeEventListener("pointermove", update);
-      el.removeEventListener("pointerdown", update);
+      window.removeEventListener("pointermove", update);
+      window.removeEventListener("mousedown", update);
+      window.removeEventListener("mouseup", update);
+      window.removeEventListener("touchend", touchEnd);
+      window.removeEventListener("touchcancel", touchEnd);
       el.removeEventListener("pointerup", drop);
-      el.removeEventListener("pointerleave", reset);
+      outlineSquare(el, api);
     };
   }, []);
 
@@ -256,15 +292,23 @@ export function Chessground({ ref, ...props }: ChessgroundProps) {
     : { width: "100%", aspectRatio: 1 };
 
   return (
-    <Box
-      className={is3d ? "is3d" : undefined}
-      style={{
-        ...boardStyle,
-        "--board-image": `url('${boardImagePath}')`,
-        "--board-coord-color-white": boardCoordColors.white,
-        "--board-coord-color-black": boardCoordColors.black,
-      }}
-      ref={boardRef}
-    />
+    <>
+      {modal}
+      <Box
+        onPointerDownCapture={(event) => {
+          if (event.button === 2 && (hasQueue || apiRef.current?.state.premovable.current))
+            cancel();
+        }}
+        onClick={clearDrawings}
+        className={is3d ? "is3d" : undefined}
+        style={{
+          ...boardStyle,
+          "--board-image": `url('${boardImagePath}')`,
+          "--board-coord-color-white": boardCoordColors.white,
+          "--board-coord-color-black": boardCoordColors.black,
+        }}
+        ref={boardRef}
+      />
+    </>
   );
 }

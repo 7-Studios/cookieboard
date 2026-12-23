@@ -9,7 +9,11 @@ import type { Classification } from "@/utils/classification/types";
 import { classificationBoardIconUrl } from "@/utils/packs/classification";
 
 vi.mock("@mantine/core", () => ({ Box: "div" }));
-const api = vi.hoisted(() => ({ set: vi.fn<Api["set"]>(), destroy: vi.fn<Api["destroy"]>() }));
+const api = vi.hoisted(() => ({
+  state: { highlight: {} },
+  set: vi.fn<Api["set"]>(),
+  destroy: vi.fn<Api["destroy"]>(),
+}));
 vi.mock("@lichess-org/chessground", () => ({
   Chessground: (element: HTMLElement) => {
     element.appendChild(document.createElement("cg-board"));

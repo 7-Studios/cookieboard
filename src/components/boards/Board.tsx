@@ -1,7 +1,6 @@
 import type { DrawBrushes, DrawShape } from "@lichess-org/chessground/draw";
 import type { Key } from "@lichess-org/chessground/types";
 import { ActionIcon, Box, Center, Group, Text } from "@mantine/core";
-import { useElementSize } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
 import { IconChevronRight } from "@tabler/icons-react";
 import {
@@ -125,7 +124,7 @@ interface ChessboardProps {
   blackTime?: number;
   practicing?: boolean;
   selectedPiece?: Piece | null;
-  onMove?: (uci: string) => void;
+  onMove?: (uci: string, premove: boolean) => void;
   cgRef?: React.Ref<ChessgroundRef>;
   enablePremoves?: boolean;
 }
@@ -231,7 +230,7 @@ function Board({
   const [sessionStats, setSessionStats] = useAtom(practiceSessionStatsAtom);
   const cardStartTime = useAtomValue(practiceCardStartTimeAtom);
 
-  async function makeMove(move: NormalMove) {
+  async function makeMove(move: NormalMove, premove = false) {
     if (!pos) return;
     const san = makeSan(pos, move);
     if (practicing) {
@@ -289,7 +288,7 @@ function Board({
       setPendingMove(null);
 
       if (onMove) {
-        onMove(makeUci(move));
+        onMove(makeUci(move), premove);
       }
     }
   }
@@ -630,11 +629,10 @@ function Board({
 
   const topPlayer = orientation === "white" ? headers.black : headers.white;
   const bottomPlayer = orientation === "white" ? headers.white : headers.black;
-  const { ref: containerRef, height: containerHeight } = useElementSize();
 
   return (
     <>
-      <Box w="100%" h="100%" ref={containerRef}>
+      <Box w="100%" h="100%" style={{ containerType: "size" }}>
         <Box
           style={{
             display: "flex",
@@ -647,10 +645,7 @@ function Board({
             // board on the h-file and the 8th rank, like chess.com.
             overflow: "visible",
             margin: "0 auto",
-            maxWidth:
-              containerHeight > 0
-                ? `calc(${containerHeight}px - 2 * ${BAR_HEIGHT} - 1rem + 25px + var(--mantine-spacing-sm))`
-                : undefined,
+            maxWidth: `calc(100cqh - 2 * ${BAR_HEIGHT} - 1rem + 25px + var(--mantine-spacing-sm))`,
           }}
         >
           <BoardBar
@@ -732,6 +727,7 @@ function Board({
               data-explore={
                 (analysisBoard && !practicing && !editingMode && inVariation) || undefined
               }
+              data-board-frame=""
               ref={boardRef}
               onClick={() => {
                 if (tactic) {
@@ -772,6 +768,7 @@ function Board({
                 key={tactic ? "preview" : hover ? "line" : "position"}
                 viewOnly={previewing}
                 ref={cgRef}
+                onPremove={makeMove}
                 setBoardFen={setBoardFen}
                 orientation={orientation}
                 fen={boardFen}
@@ -848,7 +845,12 @@ function Board({
                 }
                 highlight={{ lastMove: true, check: true, custom: squareClasses }}
                 premovable={{
-                  enabled: enablePremoves && !editingMode && !viewOnly,
+                  enabled:
+                    enablePremoves &&
+                    !editingMode &&
+                    !viewOnly &&
+                    !inVariation &&
+                    currentNode.children.length === 0,
                 }}
                 draggable={{
                   enabled: true,

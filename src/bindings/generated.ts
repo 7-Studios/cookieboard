@@ -486,9 +486,9 @@ async getGameState(gameId: string) : Promise<Result<GameState, string>> {
     else return { status: "error", error: e  as any };
 }
 },
-async makeGameMove(gameId: string, uci: string) : Promise<Result<GameState, string>> {
+async makeGameMove(gameId: string, uci: string, premove: boolean) : Promise<Result<GameState, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("make_game_move", { gameId, uci }) };
+    return { status: "ok", data: await TAURI_INVOKE("make_game_move", { gameId, uci, premove }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };

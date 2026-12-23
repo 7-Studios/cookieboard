@@ -14,7 +14,6 @@ import {
   Text,
   UnstyledButton,
 } from "@mantine/core";
-import { useElementSize } from "@mantine/hooks";
 import {
   IconArrowBackUp,
   IconArrowLeft,
@@ -308,6 +307,7 @@ function OpeningTrain({ id }: { id: string }) {
   const deleteMove = useStore(store, (s) => s.deleteMove);
   const setLiveClassification = useStore(store, (s) => s.setLiveClassification);
   const setShapes = useStore(store, (s) => s.setShapes);
+  const clearShapes = useStore(store, (s) => s.clearShapes);
   const snapArrows = useAtomValue(snapArrowsAtom);
 
   const [selection, setSelection] = useAtom(selectionFamily(id));
@@ -664,11 +664,6 @@ function OpeningTrain({ id }: { id: string }) {
     if (over) setSession((s) => ({ ...s, end: over }));
   }, [playing, session.end, paused, plies, evalList, outcome, explore, setSession]);
 
-  // A move queued while the opponent was thinking is played when it answers.
-  useEffect(() => {
-    if (endTurn === userColor && plies > 0) cgRef.current?.playPremove();
-  }, [endFen, endTurn, userColor, plies]);
-
   // --- The user's moves ----------------------------------------------------------
 
   /** Grades an opponent's move for the board and the move list. */
@@ -991,10 +986,7 @@ function OpeningTrain({ id }: { id: string }) {
   /** Test mode, the opponent's turn: the user picks its move. */
   const replacing = playing && explore !== null && endTurn === opponentColor;
   const dests = pos && (userTurn || replacing) ? chessgroundDests(pos) : new Map();
-  const canMove =
-    playing && !!engine && atEnd && !session.end && !outcome && !paused && (userTurn || replacing);
-
-  const { ref: parentRef, height: parentHeight } = useElementSize();
+  const canMove = playing && !!engine && atEnd && !session.end && !outcome && !paused;
 
   // --- Panel ----------------------------------------------------------------------
 
@@ -1275,15 +1267,18 @@ function OpeningTrain({ id }: { id: string }) {
   return (
     <>
       <Portal target="#left" style={{ height: "100%" }}>
-        <Box w="100%" h="100%" ref={parentRef}>
+        <Box w="100%" h="100%" style={{ containerType: "size" }}>
           <Box
             ref={boardBoxRef}
             className={classes.chessboard}
-            style={{ maxWidth: parentHeight }}
+            data-board-frame=""
+            style={{ maxWidth: "100cqh" }}
             data-explore={explore !== null || undefined}
+            onClick={clearShapes}
           >
             <Chessground
               ref={cgRef}
+              onPremove={playUserMove}
               animation={{ enabled: true }}
               coordinates={showCoordinates !== "no"}
               coordinatesOnSquares={showCoordinates === "all"}
@@ -1309,7 +1304,7 @@ function OpeningTrain({ id }: { id: string }) {
                   },
                 },
               }}
-              premovable={{ enabled: true }}
+              premovable={{ enabled: canMove }}
               lastMove={
                 moveHighlight && currentNode.move ? chessgroundMove(currentNode.move) : undefined
               }
