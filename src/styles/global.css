@@ -120,20 +120,20 @@ cg-container svg.cg-shapes-below {
 }
 /* .cg-wrap in the selectors keeps them stronger than the manipulable default above. */
 /*
- * chess.com-style hands: classic pixel-art cursors, white with a 1px black outline,
- * only fully opaque or transparent pixels (partial alpha drew an opaque block on
- * Windows). 22x22 PNGs in src/assets/cursors, hotspot in the palm; system cursor
- * as fallback.
+ * chess.com uses the browser's own grab/grabbing cursors. These are Chromium's bitmaps
+ * (what Chrome and Brave show there), bundled so every webview draws the same hands.
+ * 32x32 PNGs in src/assets/cursors with Chromium's hotspot; only fully opaque or
+ * transparent pixels (partial alpha drew an opaque block on Windows).
  */
 .cg-wrap[data-cb-cursor="grab"] cg-board {
   cursor:
-    url("../assets/cursors/grab.png") 11 12,
+    url("../assets/cursors/grab.png") 13 13,
     grab;
 }
 .cg-wrap[data-cb-cursor="grabbing"] cg-board,
 .cg-wrap[data-cb-cursor="grabbing"] cg-board piece {
   cursor:
-    url("../assets/cursors/grabbing.png") 11 13,
+    url("../assets/cursors/grabbing.png") 13 13,
     grabbing;
 }
 /*
