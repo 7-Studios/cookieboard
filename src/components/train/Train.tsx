@@ -1,3 +1,5 @@
+import { GameOutcomeBadges } from "@/components/boards/GameOutcomeBadges";
+import { gameOutcomeBadges } from "@/utils/gameOutcome";
 import type { DrawShape } from "@lichess-org/chessground/draw";
 import type { Key } from "@lichess-org/chessground/types";
 import {
@@ -400,6 +402,16 @@ function MateTrain({ id }: { id: string }) {
               fen={currentNode.fen}
               check={pos?.isCheck() ? pos.turn : false}
             />
+            {atEnd && outcome === "checkmate" && pos && (
+              <GameOutcomeBadges
+                badges={gameOutcomeBadges(pos)}
+                orientation="white"
+                describe={({ color, kind }) =>
+                  `${t(color === "white" ? "Fen.White" : "Fen.Black")} · ${t(kind === "winner" ? "Board.Outcome.Winner" : "Board.Outcome.Checkmate")}`
+                }
+                positionKey={currentNode.fen}
+              />
+            )}
           </Box>
         </Box>
       </Portal>
