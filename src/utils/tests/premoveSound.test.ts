@@ -1,7 +1,7 @@
 import { parseUci, type Move } from "chessops";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createTreeStore } from "@/state/store/tree";
-import { playMoveSound } from "@/utils/sound";
+import { playMoveSound, playSoundEvent } from "@/utils/sound";
 
 const urls: string[] = [];
 
@@ -25,6 +25,11 @@ async function played(count: number) {
 }
 
 const uci = (move: string) => parseUci(move) as Move;
+
+test("setting a premove plays the pack's own premove sound", async () => {
+    playSoundEvent("premove", { exact: true, force: true });
+    expect(await played(1)).toEqual(["premove"]);
+});
 
 test("a mating premove plays only the game-end cue, over the opponent's move", async () => {
     playMoveSound("Kg8", { opponent: true, live: true });

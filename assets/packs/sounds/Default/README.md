@@ -37,8 +37,8 @@ also accepted, and so are chess.com's file names: `move-self` (move),
 `game-end` already match.
 
 Currently in this folder (Luka's files, personal use): `move-self.mp3`,
-`capture.mp3`, `castle.mp3`, `move-check.mp3`, `promote.mp3` and `game-end.webm`
-(`.webm` works too). Still missing: `move-opponent`, `premove`, `illegal`,
+`capture.mp3`, `castle.mp3`, `move-check.mp3`, `promote.mp3`, `premove.mp3` and
+`game-end.webm` (`.webm` works too). Still missing: `move-opponent`, `illegal`,
 `notify`, `game-start`, `tenseconds`.
 
 - As soon as this pack has a move sound it is the **default sound collection**
