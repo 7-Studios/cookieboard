@@ -59,6 +59,7 @@ import { createTab } from "@/utils/tabs";
 import classes from "@/styles/Chessboard.module.css";
 import { classificationKey, classifyGame } from "@/utils/classification/classify";
 import { CLASSIFICATIONS, type Classification } from "@/utils/classification/types";
+import { getMoveDestination } from "@/utils/chess";
 import { positionFromFen } from "@/utils/chessops";
 import type { LocalEngine } from "@/utils/engines";
 import {
@@ -966,8 +967,9 @@ function OpeningTrain({ id }: { id: string }) {
   const badge: Classification | null =
     currentMark ??
     (feedback?.kind === "theory-wrong" && !feedback.undone && currentNode.move ? "mistake" : null);
-  const badgeSquare =
-    badge && currentNode.move && "to" in currentNode.move ? currentNode.move.to : undefined;
+  // While the user's move is being graded, a spinner holds the badge's place.
+  const grading = !badge && atEnd && feedback?.kind === "classifying";
+  const badgeSquare = badge || grading ? getMoveDestination(currentNode) : undefined;
   const boardBoxRef = useRef<HTMLDivElement>(null);
 
   const userTurn = endTurn === userColor;
@@ -1125,8 +1127,18 @@ function OpeningTrain({ id }: { id: string }) {
   const theoryTotal = Math.ceil(theory.length / 2);
   const moveNumber = Math.floor(plies / 2) + 1;
 
-  /** Evaluation of the position on the board, when the book or the engine has it. */
-  const value = playing ? peekLines(currentNode.fen)?.[0]?.score.value : undefined;
+  /**
+   * Evaluation of the position on the board. Until the book or the engine has it, the last
+   * known one before it stays, so the bar does not empty after each move.
+   */
+  const value = (() => {
+    if (!playing) return undefined;
+    for (let i = mainLine.findIndex((n) => n.node === currentNode); i >= 0; i--) {
+      const known = peekLines(mainLine[i].node.fen)?.[0]?.score.value;
+      if (known) return known;
+    }
+    return undefined;
+  })();
   const score = value ? { value, wdl: null } : null;
 
   const counts = CLASSIFICATIONS.filter((c) => (summary.counts[c] ?? 0) > 0);
@@ -1208,6 +1220,7 @@ function OpeningTrain({ id }: { id: string }) {
                 />
                 <BoardBadge
                   classification={badge}
+                  analysing={grading}
                   square={badgeSquare}
                   orientation={orientation}
                   containerRef={boardBoxRef}
