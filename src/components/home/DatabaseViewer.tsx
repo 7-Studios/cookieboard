@@ -49,6 +49,7 @@ import {
   VIEWER_SORTS,
 } from "@/utils/viewerFilters";
 import { createTab } from "@/utils/tabs";
+import { EmptyAccounts } from "./EmptyAccounts";
 import { GameRow } from "./GameRow";
 import classes from "./DatabaseViewer.module.css";
 
@@ -447,9 +448,9 @@ export function DatabaseViewer() {
         </Group>
       </header>
       {!file ? (
-        <Center h={120}>
-          <Text c="dimmed">{t("Home.DatabaseViewer.NoDatabases")}</Text>
-        </Center>
+        <EmptyAccounts
+          onAddAccount={() => void navigate({ to: "/accounts", search: { view: "add" } })}
+        />
       ) : (isLoading && !data) || waitingStats ? (
         <Center h={120}>
           <Stack align="center" gap={6}>

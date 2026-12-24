@@ -26,7 +26,8 @@ import GenericCard from "../common/GenericCard";
 import { AnalysisQueue } from "./AnalysisQueue";
 import LichessLogo from "./LichessLogo";
 
-function Accounts() {
+/** `adding`: open the form to add an account right away. */
+function Accounts({ adding = false }: { adding?: boolean }) {
   const { t } = useTranslation();
   const [sessions, setSessions] = useAtom(sessionsAtom);
   const isListening = useRef(false);
@@ -35,7 +36,7 @@ function Accounts() {
     mutate((current) => (typeof update === "function" ? update(current ?? []) : update), {
       revalidate: false,
     });
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(adding);
 
   function addChessComSession(alias: string, session: ChessComSession) {
     setSessions((sessions) => {

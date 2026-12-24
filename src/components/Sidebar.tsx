@@ -14,9 +14,16 @@ import {
   IconLayoutSidebarLeftExpand,
   IconPlayerPlay,
   IconSettings,
-  IconZoomCheck,
+  IconUserCircle,
 } from "@tabler/icons-react";
-import { Link, useCanGoBack, useMatchRoute, useNavigate, useRouter } from "@tanstack/react-router";
+import {
+  Link,
+  useCanGoBack,
+  useMatchRoute,
+  useNavigate,
+  useRouter,
+  useRouterState,
+} from "@tanstack/react-router";
 import cx from "clsx";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { type ReactNode, useEffect, useState } from "react";
@@ -25,7 +32,12 @@ import { activeTabAtom, currentTabAtom, sidebarCollapsedAtom, tabsAtom } from "@
 import { createTab, type Tab } from "@/utils/tabs";
 import { useAppUpdate } from "@/utils/useAppUpdate";
 import { CookieBoardLogo } from "./CookieBoardLogo";
+import { isManagingAccounts } from "./home/accountsView";
+import { IconBoard } from "./icons/IconBoard";
+import { useOpenNewTab } from "./tabs/useOpenNewTab";
 import classes from "./Sidebar.module.css";
+
+type NavIcon = Icon | typeof IconBoard;
 
 function NavTooltip({
   label,
@@ -49,9 +61,11 @@ function NavLink({
   label,
   collapsed,
   active,
+  search,
 }: {
   url: string;
-  icon: Icon;
+  search?: Record<string, string>;
+  icon: NavIcon;
   label: string;
   collapsed: boolean;
   /** Defaults to whether the page at `url` is open. */
@@ -61,7 +75,12 @@ function NavLink({
   const current = active ?? match({ to: url, fuzzy: true }) !== false;
   return (
     <NavTooltip label={label} collapsed={collapsed}>
-      <Link to={url} aria-label={label} className={cx(classes.link, { [classes.active]: current })}>
+      <Link
+        to={url}
+        search={search}
+        aria-label={label}
+        className={cx(classes.link, { [classes.active]: current })}
+      >
         <Icon className={classes.icon} size={22} stroke={1.8} />
         {!collapsed && <span className={classes.label}>{label}</span>}
       </Link>
@@ -76,7 +95,7 @@ function NavAction({
   active = false,
   onClick,
 }: {
-  icon: Icon;
+  icon: NavIcon;
   label: string;
   collapsed: boolean;
   active?: boolean;
@@ -224,7 +243,14 @@ export function SideBar({ brand }: { brand: boolean }) {
   const tabs = useAtomValue(tabsAtom);
   const setTabs = useSetAtom(tabsAtom);
   const [activeTab, setActiveTab] = useAtom(activeTabAtom);
+  const openNewTab = useOpenNewTab();
   const area = useActiveArea();
+  const match = useMatchRoute();
+  // Both live at /accounts; the search says which one is open.
+  const managing = useRouterState({
+    select: ({ location }) => isManagingAccounts((location.search as { view?: string }).view),
+  });
+  const onAccounts = match({ to: "/accounts" }) !== false;
 
   /** Goes to an open tab of this kind (the active one, else the last one) or opens a new one. */
   const openTab = (type: "play" | "analysis" | "train", name: string) => {
@@ -242,7 +268,7 @@ export function SideBar({ brand }: { brand: boolean }) {
     <div className={cx(classes.root, { [classes.collapsed]: collapsed })}>
       {brand && (
         <AppShellSection>
-          <Link to="/" className={classes.brand} aria-label="CookieBoard">
+          <Link to="/" onClick={openNewTab} className={classes.brand} aria-label="CookieBoard">
             <CookieBoardLogo size={collapsed ? 34 : 32} />
             {!collapsed && <span className={classes.brandName}>CookieBoard</span>}
           </Link>
@@ -259,8 +285,8 @@ export function SideBar({ brand }: { brand: boolean }) {
           onClick={() => openTab("play", t("Home.NewGame"))}
         />
         <NavAction
-          icon={IconZoomCheck}
-          label={t("SideBar.Analyze")}
+          icon={IconBoard}
+          label={t("SideBar.Board")}
           collapsed={collapsed}
           active={area === "analyze"}
           onClick={() => openTab("analysis", t("Home.Card.AnalysisBoard.Title"))}
@@ -281,9 +307,11 @@ export function SideBar({ brand }: { brand: boolean }) {
         />
         <NavLink
           url="/accounts"
+          search={{}}
           icon={IconChartBar}
           label={t("SideBar.Stats")}
           collapsed={collapsed}
+          active={onAccounts && !managing}
         />
       </AppShellSection>
 
@@ -295,6 +323,14 @@ export function SideBar({ brand }: { brand: boolean }) {
 
       <AppShellSection className={classes.footer}>
         <UpdateButton collapsed={collapsed} />
+        <NavLink
+          url="/accounts"
+          search={{ view: "manage" }}
+          icon={IconUserCircle}
+          label={t("SideBar.Accounts")}
+          collapsed={collapsed}
+          active={onAccounts && managing}
+        />
         <NavLink
           url="/settings"
           icon={IconSettings}

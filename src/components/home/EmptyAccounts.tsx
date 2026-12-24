@@ -8,7 +8,7 @@ export function EmptyAccounts({ onAddAccount }: { onAddAccount: () => void }) {
   return (
     <Center h="100%">
       <Stack align="center" gap="md">
-        <ThemeIcon size={80} radius="100%" variant="light" color="blue">
+        <ThemeIcon size={80} radius="100%" variant="light">
           <IconUserPlus size={40} />
         </ThemeIcon>
         <Title order={3}>{t("Home.Accounts.Empty.Title")}</Title>

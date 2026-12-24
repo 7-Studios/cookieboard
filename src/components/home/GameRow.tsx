@@ -126,7 +126,7 @@ export function GameRow({
               leftSection={<IconCpu size={16} />}
               onClick={onAnalyze}
             >
-              {t("SideBar.Analyze")}
+              {t("Board.Analysis.Analyze")}
             </Button>
           </div>
         ) : null}

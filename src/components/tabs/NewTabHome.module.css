@@ -1,0 +1,126 @@
+.home {
+  container: new-tab / inline-size;
+}
+
+.start {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 16px;
+  padding: 20px 24px 0 28px;
+}
+
+.play {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-height: 216px;
+  padding: 24px 28px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--cb-caramel) 28%, var(--cb-surface));
+  border-radius: var(--cb-radius-md);
+  background: linear-gradient(
+    110deg,
+    color-mix(in srgb, var(--cb-caramel) 16%, var(--cb-surface)),
+    var(--cb-surface) 85%
+  );
+}
+
+.play h2 {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 700;
+}
+
+.play p {
+  max-width: 230px;
+  margin: 6px 0 20px;
+  color: var(--cb-text-secondary);
+  line-height: 1.45;
+}
+
+.play button {
+  z-index: 1;
+  margin-top: auto;
+}
+
+.board {
+  position: absolute;
+  top: 26px;
+  right: -34px;
+  box-shadow: var(--cb-shadow-card);
+  transform: rotate(-6deg);
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.tile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 84px;
+  padding: 12px 18px;
+  border: 1px solid var(--cb-divider);
+  border-radius: var(--cb-radius-md);
+  background-color: var(--cb-surface);
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+
+.tile:hover {
+  border-color: color-mix(in srgb, var(--cb-caramel) 45%, var(--cb-divider));
+  background-color: var(--cb-surface-high);
+}
+
+.chip {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--cb-radius-sm);
+  background-color: color-mix(in srgb, var(--cb-caramel) 16%, var(--cb-surface));
+  color: var(--cb-caramel);
+}
+
+.text {
+  min-width: 0;
+}
+
+.title,
+.description {
+  display: block;
+}
+
+.title {
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.description {
+  margin-top: 2px;
+  color: var(--cb-text-secondary);
+  font-size: 0.875rem;
+}
+
+@container new-tab (max-width: 980px) {
+  .start {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container new-tab (max-width: 560px) {
+  .board {
+    display: none;
+  }
+
+  .tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -3,6 +3,7 @@ import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { CookieBoardLogo } from "./CookieBoardLogo";
+import { useOpenNewTab } from "./tabs/useOpenNewTab";
 import classes from "./TopBar.module.css";
 
 const appWindow = getCurrentWebviewWindow();
@@ -79,6 +80,7 @@ type MenuGroup = {
 };
 
 function TopBar({ menuActions }: { menuActions: MenuGroup[] }) {
+  const openNewTab = useOpenNewTab();
   const [isMaximized, setIsMaximized] = useState(false);
 
   useEffect(() => {
@@ -102,7 +104,7 @@ function TopBar({ menuActions }: { menuActions: MenuGroup[] }) {
     <Group className={classes.bar} gap={0}>
       <Box style={{ flexGrow: 1 }}>
         <Group data-tauri-drag-region gap="xs" px="sm">
-          <Link to="/" className={classes.brand} aria-label="CookieBoard">
+          <Link to="/" onClick={openNewTab} className={classes.brand} aria-label="CookieBoard">
             <CookieBoardLogo size={24} />
             CookieBoard
           </Link>

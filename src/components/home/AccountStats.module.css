@@ -3,6 +3,14 @@
   padding: 18px 12px 0 28px;
   overflow: hidden;
 }
+.managePage {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  height: 100%;
+  padding: 18px 24px 24px 28px;
+  overflow: auto;
+}
 .dashboard {
   --accent: var(--mantine-primary-color-4);
   --win: var(--cb-success);

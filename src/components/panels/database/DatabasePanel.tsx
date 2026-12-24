@@ -331,7 +331,10 @@ function PanelWithError(props: {
   if (props.missingExplorerToken && props.type !== "local") {
     children = (
       <Alert color="yellow">
-        {t("Board.Database.ExplorerAuthRequired1")} <Link to="/accounts">Users</Link>{" "}
+        {t("Board.Database.ExplorerAuthRequired1")}{" "}
+        <Link to="/accounts" search={{ view: "manage" }}>
+          Users
+        </Link>{" "}
         {t("Board.Database.ExplorerAuthRequired2")}
       </Alert>
     );
