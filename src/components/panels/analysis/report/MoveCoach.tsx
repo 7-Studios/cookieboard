@@ -47,7 +47,11 @@ const tint = (color: string, amount: number) =>
   `color-mix(in srgb, ${color} ${amount}%, transparent)`;
 
 /** Colors every whole-word occurrence of `san` in an explanation. */
-export function highlightMove(text: string, san: string | null | undefined, color: string): ReactNode {
+export function highlightMove(
+  text: string,
+  san: string | null | undefined,
+  color: string,
+): ReactNode {
   if (!san) return text;
   const parts: ReactNode[] = [];
   let from = 0;
