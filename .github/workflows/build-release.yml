@@ -20,7 +20,8 @@ on:
         type: string
 
 jobs:
-  build:
+  # The Rust cache key contains this name: renaming the job discards the cache.
+  release:
     permissions:
       contents: write
     runs-on: ${{ inputs.runs-on }}
