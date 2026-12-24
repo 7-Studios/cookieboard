@@ -1,9 +1,19 @@
-import { Button, Checkbox, Group, Modal, NumberInput, Select, Stack } from "@mantine/core";
+import {
+  Button,
+  Checkbox,
+  Collapse,
+  Group,
+  Modal,
+  NumberInput,
+  Select,
+  Stack,
+} from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { notifications } from "@mantine/notifications";
+import { IconChevronDown } from "@tabler/icons-react";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { atomWithStorage } from "jotai/utils";
-import { memo, useContext, useEffect, useMemo } from "react";
+import { memo, useContext, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { analysisSettingsAtom, foregroundReportsAtom } from "@/utils/accounts/analysisSettings";
 import { useStore } from "zustand";
@@ -16,14 +26,38 @@ import { buildReport, gameHash } from "@/utils/reports/format";
 import { saveReport } from "@/utils/reports/storage";
 import { playSoundEvent } from "@/utils/sound";
 
-const reportSettingsAtom = atomWithStorage("report-settings", {
-  novelty: true,
+/** Time per position, in milliseconds. */
+const DEFAULT_TIME = 3000;
+
+const DEFAULT_SETTINGS = {
+  novelty: false,
   reversed: true,
   variations: true,
   applyToTree: true,
-  goMode: { t: "Time", c: 500 } as Exclude<GoMode, { t: "Infinite" }>,
+  goMode: { t: "Time", c: DEFAULT_TIME } as Exclude<GoMode, { t: "Infinite" }>,
   engine: "",
-});
+};
+
+/**
+ * Before 2.0 every analysis stored its options, so the old defaults (novelties on,
+ * 500 ms) sit in "report-settings" for everyone. Keep the rest of those choices.
+ */
+function initialSettings(): typeof DEFAULT_SETTINGS {
+  try {
+    const old = JSON.parse(localStorage.getItem("report-settings") ?? "{}");
+    const oldTime = old.goMode?.t === "Time" && old.goMode.c === 500;
+    return {
+      ...DEFAULT_SETTINGS,
+      ...old,
+      novelty: DEFAULT_SETTINGS.novelty,
+      goMode: old.goMode && !oldTime ? old.goMode : DEFAULT_SETTINGS.goMode,
+    };
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
+}
+
+const reportSettingsAtom = atomWithStorage("report-settings-2", initialSettings());
 
 function ReportModal({
   tab,
@@ -56,6 +90,8 @@ function ReportModal({
   const headers = useStore(store, (s) => s.headers);
 
   const [reportSettings, setReportSettings] = useAtom(reportSettingsAtom);
+
+  const [advanced, setAdvanced] = useState(false);
 
   const form = useForm({
     initialValues: reportSettings,
@@ -163,7 +199,13 @@ function ReportModal({
       onClose={closeReportingMode}
       title={t("Board.Analysis.GenerateReport")}
     >
-      <form onSubmit={form.onSubmit(() => analyze())}>
+      <form
+        onSubmit={form.onSubmit(
+          () => analyze(),
+          // Its message is inside the advanced options.
+          (errors) => errors.novelty && setAdvanced(true),
+        )}
+      >
         <Stack>
           <Select
             allowDeselect={false}
@@ -180,74 +222,95 @@ function ReportModal({
             }
             {...form.getInputProps("engine")}
           />
-          <Group wrap="nowrap">
-            <Select
-              allowDeselect={false}
-              comboboxProps={{
-                position: "bottom",
-                middlewares: { flip: false, shift: false },
-              }}
-              data={[
-                { label: t("GoMode.Depth"), value: "Depth" },
-                { label: t("Report.TimeLimit"), value: "Time" },
-                { label: t("GoMode.Nodes"), value: "Nodes" },
-              ]}
-              value={form.values.goMode.t}
-              onChange={(v) => {
-                if (v === form.values.goMode.t) return;
-                switch (v) {
-                  case "Depth":
-                    form.setFieldValue("goMode", { t: "Depth", c: 20 });
-                    break;
-                  case "Time":
-                    form.setFieldValue("goMode", { t: "Time", c: 500 });
-                    break;
-                  case "Nodes":
-                    form.setFieldValue("goMode", { t: "Nodes", c: 1000000 });
-                    break;
-                }
-              }}
-            />
-            <NumberInput
-              min={1}
-              value={form.values.goMode.c as number}
-              onChange={(v) =>
-                form.setFieldValue("goMode", {
-                  ...(form.values.goMode as any),
-                  c: (v || 1) as number,
-                })
-              }
-            />
-          </Group>
+          <Button
+            variant="subtle"
+            color="gray"
+            size="compact-md"
+            style={{ alignSelf: "flex-start" }}
+            aria-expanded={advanced}
+            onClick={() => setAdvanced((open) => !open)}
+            rightSection={
+              <IconChevronDown
+                size={16}
+                style={{ transform: advanced ? "rotate(180deg)" : undefined }}
+              />
+            }
+          >
+            {t("Report.Advanced")}
+          </Button>
 
-          <Checkbox
-            label={t("Board.Analysis.Reversed")}
-            description={t("Board.Analysis.Reversed.Desc")}
-            {...form.getInputProps("reversed", { type: "checkbox" })}
-          />
+          <Collapse expanded={advanced}>
+            <Stack>
+              <Group wrap="nowrap">
+                <Select
+                  allowDeselect={false}
+                  comboboxProps={{
+                    position: "bottom",
+                    middlewares: { flip: false, shift: false },
+                  }}
+                  data={[
+                    { label: t("GoMode.Depth"), value: "Depth" },
+                    { label: t("Report.TimeLimit"), value: "Time" },
+                    { label: t("GoMode.Nodes"), value: "Nodes" },
+                  ]}
+                  value={form.values.goMode.t}
+                  onChange={(v) => {
+                    if (v === form.values.goMode.t) return;
+                    switch (v) {
+                      case "Depth":
+                        form.setFieldValue("goMode", { t: "Depth", c: 20 });
+                        break;
+                      case "Time":
+                        form.setFieldValue("goMode", { t: "Time", c: DEFAULT_TIME });
+                        break;
+                      case "Nodes":
+                        form.setFieldValue("goMode", { t: "Nodes", c: 1000000 });
+                        break;
+                    }
+                  }}
+                />
+                <NumberInput
+                  min={1}
+                  value={form.values.goMode.c as number}
+                  onChange={(v) =>
+                    form.setFieldValue("goMode", {
+                      ...(form.values.goMode as any),
+                      c: (v || 1) as number,
+                    })
+                  }
+                />
+              </Group>
 
-          <Checkbox
-            label={t("Board.Analysis.AnnotateNovelties")}
-            description={t("Board.Analysis.AnnotateNovelties.Desc")}
-            {...form.getInputProps("novelty", { type: "checkbox" })}
-          />
+              <Checkbox
+                label={t("Board.Analysis.Reversed")}
+                description={t("Board.Analysis.Reversed.Desc")}
+                {...form.getInputProps("reversed", { type: "checkbox" })}
+              />
 
-          <Checkbox
-            label={t("Report.ApplyToTree")}
-            description={t("Report.ApplyToTree.Desc")}
-            {...form.getInputProps("applyToTree", { type: "checkbox" })}
-          />
+              <Checkbox
+                label={t("Board.Analysis.AnnotateNovelties")}
+                description={t("Board.Analysis.AnnotateNovelties.Desc")}
+                {...form.getInputProps("novelty", { type: "checkbox" })}
+              />
 
-          <Checkbox
-            disabled={!form.values.applyToTree}
-            label={t("Board.Analysis.ShowVariations")}
-            description={t("Report.MissVariations")}
-            {...form.getInputProps("variations", { type: "checkbox" })}
-          />
+              <Checkbox
+                label={t("Report.ApplyToTree")}
+                description={t("Report.ApplyToTree.Desc")}
+                {...form.getInputProps("applyToTree", { type: "checkbox" })}
+              />
 
-          <Group justify="right">
-            <Button type="submit">{t("Board.Analysis.Analyze")}</Button>
-          </Group>
+              <Checkbox
+                disabled={!form.values.applyToTree}
+                label={t("Board.Analysis.ShowVariations")}
+                description={t("Report.MissVariations")}
+                {...form.getInputProps("variations", { type: "checkbox" })}
+              />
+            </Stack>
+          </Collapse>
+
+          <Button type="submit" fullWidth>
+            {t("Board.Analysis.Analyze")}
+          </Button>
         </Stack>
       </form>
     </Modal>

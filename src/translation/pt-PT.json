@@ -752,6 +752,7 @@
     "Queue.Window": "Manter analisadas",
     "Queue.WindowHint": "Por conta. Só as partidas mais recentes entram na cobertura e na fila; as mais antigas saem quando você joga novas.",
     "Report.AcplHint": "",
+    "Report.Advanced": "",
     "Report.Analysing": "",
     "Report.ApplyToTree": "Aplicar na árvore da partida",
     "Report.ApplyToTree.Desc": "Adiciona anotações (e variações, se marcado) aos lances, como antes",

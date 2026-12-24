@@ -793,6 +793,7 @@
     "Queue.Window": "Keep analyzed",
     "Queue.WindowHint": "Per account. Only the most recent games count toward coverage and the queue; older ones drop out as you play new games.",
     "Report.AcplHint": "ACPL: average centipawn loss per move (how much evaluation, in hundredths of a pawn, your moves gave away on average). Lower is better.",
+    "Report.Advanced": "Advanced options",
     "Report.Analysing": "Analysing this move…",
     "Report.ApplyToTree": "Apply to the game tree",
     "Report.ApplyToTree.Desc": "Add annotations (and optional variations) to the moves, as before",
