@@ -196,36 +196,46 @@ function DatabasePanel() {
 
   const header = (
     <>
-      <Group justify="space-between" w="100%" wrap="nowrap">
-        <Group>
-          <SegmentedControl
-            data={[
-              { label: t("Board.Database.Local"), value: "local" },
-              { label: t("Board.Database.LichessAll"), value: "lch_all" },
-              { label: t("Board.Database.LichessMaster"), value: "lch_master" },
-            ]}
-            value={db}
-            onChange={(value) => setDb(value as "local" | "lch_all" | "lch_master")}
+      <Group gap="xs" justify="space-between">
+        <SegmentedControl
+          size="xs"
+          data={[
+            { label: t("Board.Database.Local"), value: "local" },
+            { label: t("Board.Database.LichessAll"), value: "lch_all" },
+            { label: t("Board.Database.LichessMaster"), value: "lch_master" },
+          ]}
+          value={db}
+          onChange={(value) => setDb(value as "local" | "lch_all" | "lch_master")}
+        />
+        <SegmentedControl
+          size="xs"
+          data={[
+            { label: t("Board.Database.Stats"), value: "stats" },
+            { label: t("Board.Database.Games"), value: "games" },
+            { label: t("Board.Database.Options"), value: "options" },
+          ]}
+          value={tabType}
+          onChange={setTabType}
+        />
+      </Group>
+      <Group gap="sm" justify="space-between" wrap="nowrap" mt="xs" mb="xs">
+        {db === "local" ? (
+          <Select
+            data={dbSelectData}
+            value={referenceDatabase}
+            onChange={(value) => {
+              setReferenceDatabase(value);
+            }}
+            placeholder={t("Board.Database.SelectReference")}
+            size="sm"
+            flex={1}
+            allowDeselect={false}
           />
-
-          {db === "local" && (
-            <Select
-              data={dbSelectData}
-              value={referenceDatabase}
-              onChange={(value) => {
-                setReferenceDatabase(value);
-              }}
-              placeholder={t("Board.Database.SelectReference")}
-              size="sm"
-              flex={1}
-              maw={200}
-              allowDeselect={false}
-            />
-          )}
-        </Group>
-
+        ) : (
+          <span />
+        )}
         {tabType !== "options" && (
-          <Text style={{ whiteSpace: "nowrap" }}>
+          <Text size="sm" c="dimmed" style={{ whiteSpace: "nowrap" }}>
             {t("Board.Database.Matches", {
               matches: formatNumber(
                 db === "local" && tabType === "games"
@@ -244,20 +254,12 @@ function DatabasePanel() {
     <Stack h="100%" gap={0}>
       <Tabs
         defaultValue="stats"
-        orientation="vertical"
-        placement="right"
         value={tabType}
         onChange={(v) => setTabType(v!)}
         display="flex"
         flex={1}
         style={{ overflow: "hidden" }}
       >
-        <Tabs.List>
-          <Tabs.Tab value="stats">{t("Board.Database.Stats")}</Tabs.Tab>
-          <Tabs.Tab value="games">{t("Board.Database.Games")}</Tabs.Tab>
-          <Tabs.Tab value="options">{t("Board.Database.Options")}</Tabs.Tab>
-        </Tabs.List>
-
         <PanelWithError
           value="stats"
           error={error}

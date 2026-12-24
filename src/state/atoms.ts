@@ -1,4 +1,5 @@
 import type { MantineColor } from "@mantine/core";
+import type { BotLevel, TimeChoice } from "@/utils/botLevels";
 import { resolve } from "@tauri-apps/api/path";
 import { exists, mkdir, readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
 import { parseUci } from "chessops";
@@ -238,11 +239,21 @@ export const materialDisplayAtom = atomWithStorage<"diff" | "all" | "none">(
     "material-display",
     "diff",
 );
-export const defaultPanelTabAtom = atomWithStorage<"analysis" | "database" | "annotate" | "info">(
+/** "auto": Review for a game, Engines for any other board. */
+export type DefaultPanelTab = "auto" | "engines" | "database" | "annotate" | "info";
+const storedPanelTabAtom = atomWithStorage<DefaultPanelTab | "analysis">(
     "default-panel-tab",
-    "info",
+    "auto",
     undefined,
     { getOnInit: true },
+);
+export const defaultPanelTabAtom = atom(
+    (get): DefaultPanelTab => {
+        const stored = get(storedPanelTabAtom);
+        // The old Analysis tab held both the report and the engines.
+        return stored === "analysis" ? "auto" : stored;
+    },
+    (_get, set, value: DefaultPanelTab) => set(storedPanelTabAtom, value),
 );
 export const forcedEnPassantAtom = atomWithStorage<boolean>("forced-ep", false);
 /**
@@ -381,6 +392,17 @@ export const gamePlayer2SettingsAtom = atomWithStorage<OpponentSettings>(
     defaultPlayerSettings,
 );
 
+export const gameBotLevelAtom = atomWithStorage<BotLevel>("game-bot-level", 800);
+/** Engine that plays the levels; null picks one (see botEngine). */
+export const gameBotEngineAtom = atomWithStorage<string | null>("game-bot-engine", null);
+export const gameTimeChoiceAtom = atomWithStorage<TimeChoice>("game-time-choice", "10+0");
+export const gameCustomTimeAtom = atomWithStorage<{ seconds: number; increment: number }>(
+    "game-custom-time",
+    { seconds: 1_200_000, increment: 0 },
+);
+/** Both sides set by hand (two people, two engines, separate clocks). */
+export const gameManualAtom = atomWithStorage<boolean>("game-manual", false);
+
 export const gameSameTimeControlAtom = atomWithStorage<boolean>("game-same-time-control", true);
 
 export const gameOpeningBookPathAtom = atomWithStorage<string | null>(
@@ -508,9 +530,6 @@ export const currentDbTypeAtom = tabValue(dbTypeFamily);
 
 const dbTabFamily = atomFamily((_tab: string) => atom("stats"));
 export const currentDbTabAtom = tabValue(dbTabFamily);
-
-const analysisTabFamily = atomFamily((_tab: string) => atom("engines"));
-export const currentAnalysisTabAtom = tabValue(analysisTabFamily);
 
 const practiceTabFamily = atomFamily((_tab: string) => atom("train"));
 export const currentPracticeTabAtom = tabValue(practiceTabFamily);

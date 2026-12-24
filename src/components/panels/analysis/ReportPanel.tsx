@@ -1,4 +1,4 @@
-import { Paper, ScrollArea, Stack, Text } from "@mantine/core";
+import { Text } from "@mantine/core";
 import { IconZoomCheck } from "@tabler/icons-react";
 import { useAtom, useAtomValue } from "jotai";
 import { useCallback, useContext, useEffect, useMemo, useState } from "react";
@@ -12,9 +12,10 @@ import { activeTabAtom, currentReportModalOpenAtom } from "@/state/atoms";
 import { queueProgressId, queueSavedAtom } from "@/utils/accounts/analysisSettings";
 import { getGameStats, getMainLine } from "@/utils/chess";
 import { resolveReportHash } from "@/utils/reports/storage";
+import { PanelScroll } from "@/components/boards/BoardPanel";
 import ReportModal from "./ReportModal";
 import { AccuracyTiles, ReportSummary } from "./report/ReportSummary";
-import { MoveCoach } from "./report/MoveCoach";
+import { GameReview } from "./report/GameReview";
 import { SavedReports } from "./report/SavedReports";
 import { useGameHash, useQueueAnalyzing } from "./report/useAutoOpenReport";
 
@@ -64,8 +65,52 @@ function ReportPanel() {
     setReportingMode(false);
   }, [setReportingMode]);
 
+  const generate = queueRunning ? (
+    <ProgressButton
+      id={queueProgressId}
+      leftIcon={<IconZoomCheck size="0.875rem" />}
+      onClick={() => {}}
+      initInstalled={false}
+      labels={{
+        action: t("Report.QueueGenerating"),
+        completed: t("Report.QueueGenerating"),
+        inProgress: t("Report.QueueGenerating"),
+      }}
+      inProgress
+      setInProgress={() => {}}
+    />
+  ) : (
+    <ProgressButton
+      id={`report_${activeTab}`}
+      redoable
+      disabled={root.children.length === 0}
+      leftIcon={<IconZoomCheck size="0.875rem" />}
+      onClick={openReportingMode}
+      onCancel={handleCancel}
+      initInstalled={false}
+      labels={{
+        action: t(activeReport ? "Review.Regenerate" : "Review.Generate"),
+        completed: t("Board.Analysis.ReportGenerated"),
+        inProgress: t("Board.Analysis.GeneratingReport"),
+      }}
+      inProgress={inProgress}
+      setInProgress={setInProgress}
+    />
+  );
+  const savedReports = (
+    <SavedReports
+      gameHash={currentHash}
+      activeId={activeReport?.id ?? null}
+      onOpen={setActiveReport}
+      onDeleted={(id) => {
+        if (activeReport?.id === id) setActiveReport(null);
+      }}
+    />
+  );
+  const running = inProgress || queueRunning;
+
   return (
-    <ScrollArea offsetScrollbars>
+    <>
       <ReportModal
         tab={activeTab!}
         initialFen={root.fen}
@@ -74,77 +119,52 @@ function ReportPanel() {
         closeReportingMode={closeReportingMode}
         setInProgress={setInProgress}
       />
-      <Stack mb="lg" gap="0.4rem" mr="xs">
-        {queueRunning ? (
-          <ProgressButton
-            id={queueProgressId}
-            leftIcon={<IconZoomCheck size="0.875rem" />}
-            onClick={() => {}}
-            initInstalled={false}
-            labels={{
-              action: t("Report.QueueGenerating"),
-              completed: t("Report.QueueGenerating"),
-              inProgress: t("Report.QueueGenerating"),
-            }}
-            inProgress
-            setInProgress={() => {}}
+      {activeReport ? (
+        <>
+          {running && generate}
+          <GameReview
+            report={activeReport}
+            full={
+              <>
+                <EvalChart isAnalysing={running} />
+                <ReportSummary report={activeReport} onClose={() => setActiveReport(null)} />
+                {savedReports}
+                {!running && generate}
+              </>
+            }
           />
-        ) : (
-          <ProgressButton
-            id={`report_${activeTab}`}
-            redoable
-            disabled={root.children.length === 0}
-            leftIcon={<IconZoomCheck size="0.875rem" />}
-            onClick={openReportingMode}
-            onCancel={handleCancel}
-            initInstalled={false}
-            labels={{
-              action: t("Board.Analysis.GenerateReport"),
-              completed: t("Board.Analysis.ReportGenerated"),
-              inProgress: t("Board.Analysis.GeneratingReport"),
-            }}
-            inProgress={inProgress}
-            setInProgress={setInProgress}
-          />
-        )}
-
-        {activeReport && <MoveCoach report={activeReport} />}
-
-        {!activeReport && stats.whiteAccuracy > 0 && stats.blackAccuracy > 0 && (
-          <Paper withBorder p="md">
-            <AccuracyTiles
-              white={stats.whiteAccuracy}
-              black={stats.blackAccuracy}
-              whiteName={t("Common.WHITE")}
-              blackName={t("Common.BLACK")}
-              whiteAcpl={stats.whiteCPL}
-              blackAcpl={stats.blackCPL}
-            />
-          </Paper>
-        )}
-
-        {!activeReport && (
-          <Text size="sm" c="dimmed" ta="center">
-            {t(queueRunning ? "Report.QueueHint" : "Report.GenerateHint")}
-          </Text>
-        )}
-
-        <EvalChart isAnalysing={inProgress || queueRunning} startAnalysis={openReportingMode} />
-
-        {activeReport && (
-          <ReportSummary report={activeReport} onClose={() => setActiveReport(null)} />
-        )}
-
-        <SavedReports
-          gameHash={currentHash}
-          activeId={activeReport?.id ?? null}
-          onOpen={setActiveReport}
-          onDeleted={(id) => {
-            if (activeReport?.id === id) setActiveReport(null);
-          }}
-        />
-      </Stack>
-    </ScrollArea>
+        </>
+      ) : (
+        <PanelScroll>
+          {root.children.length === 0 ? (
+            <Text c="dimmed" ta="center" py="md">
+              {t("Review.Empty")}
+            </Text>
+          ) : (
+            <>
+              <Text size="sm" c="dimmed">
+                {t(queueRunning ? "Report.QueueHint" : "Report.GenerateHint")}
+              </Text>
+              {generate}
+              {stats.whiteAccuracy > 0 && stats.blackAccuracy > 0 && (
+                <>
+                  <AccuracyTiles
+                    white={stats.whiteAccuracy}
+                    black={stats.blackAccuracy}
+                    whiteName={t("Common.WHITE")}
+                    blackName={t("Common.BLACK")}
+                    whiteAcpl={stats.whiteCPL}
+                    blackAcpl={stats.blackCPL}
+                  />
+                  <EvalChart compact isAnalysing={running} />
+                </>
+              )}
+              {savedReports}
+            </>
+          )}
+        </PanelScroll>
+      )}
+    </>
   );
 }
 

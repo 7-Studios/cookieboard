@@ -34,6 +34,7 @@ import { useTranslation } from "react-i18next";
 import {
   autoPromoteAtom,
   autoSaveAtom,
+  type DefaultPanelTab,
   defaultPanelTabAtom,
   enableBoardScrollAtom,
   eraseDrawablesOnClickAtom,
@@ -376,20 +377,30 @@ export default function Page() {
         category: "board",
         title: t("Settings.DefaultPanelTab"),
         description: t("Settings.DefaultPanelTab.Desc"),
-        keywords: ["default", "panel", "tab", "open", "analysis", "database", "annotate", "info"],
+        keywords: [
+          "default",
+          "panel",
+          "tab",
+          "open",
+          "review",
+          "engines",
+          "explore",
+          "database",
+          "annotate",
+          "info",
+        ],
         render: () => (
           <Select
             data={[
-              { label: t("Board.Tabs.Analysis"), value: "analysis" },
-              { label: t("Board.Tabs.Database"), value: "database" },
+              { label: t("Settings.DefaultPanelTab.Auto"), value: "auto" },
+              { label: t("Board.Tabs.Engines"), value: "engines" },
+              { label: t("Board.Tabs.Explore"), value: "database" },
               { label: t("Board.Tabs.Annotate"), value: "annotate" },
               { label: t("Board.Tabs.Info"), value: "info" },
             ]}
             allowDeselect={false}
             value={defaultPanelTab}
-            onChange={(val) =>
-              setDefaultPanelTab(val as "analysis" | "database" | "annotate" | "info")
-            }
+            onChange={(val) => setDefaultPanelTab(val as DefaultPanelTab)}
           />
         ),
       },

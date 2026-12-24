@@ -1,0 +1,54 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cb-space-3);
+  height: 100%;
+  min-height: 0;
+  padding: var(--cb-space-3) var(--cb-space-4);
+  overflow: hidden;
+  background-color: var(--cb-surface);
+}
+
+/* Takes the height it needs and leaves the rest to the moves. */
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cb-space-3);
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 64%;
+}
+
+/* For views that fill the height they are given (tables, forms). */
+.content[data-fill] {
+  flex: 2 1 0;
+  max-height: none;
+}
+
+.content[data-only] {
+  flex: 1 1 0;
+  max-height: none;
+}
+
+.scroll {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cb-space-3);
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--cb-divider) transparent;
+}
+
+.scroll > * {
+  flex-shrink: 0;
+}
+
+.moves {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--cb-space-2);
+  min-height: 7rem;
+}

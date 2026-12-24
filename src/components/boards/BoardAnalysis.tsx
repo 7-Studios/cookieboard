@@ -1,12 +1,11 @@
-import { Paper, Portal, Stack, Tabs } from "@mantine/core";
+import { ActionIcon, Group, Menu, Portal, SegmentedControl, Text } from "@mantine/core";
 import { useHotkeys } from "@mantine/hooks";
 import {
-  IconDatabase,
-  IconFileText,
+  IconArrowLeft,
+  IconDots,
   IconInfoCircle,
   IconNotes,
-  IconTargetArrow,
-  IconZoomCheck,
+  IconTerminal2,
 } from "@tabler/icons-react";
 import { useLoaderData } from "@tanstack/react-router";
 import { writeTextFile } from "@tauri-apps/plugin-fs";
@@ -17,13 +16,13 @@ import { useStore } from "zustand";
 import {
   allEnabledAtom,
   autoSaveAtom,
-  currentAnalysisTabAtom,
   currentBoardEditingAtom,
   currentPracticeTabAtom,
   currentReportModalOpenAtom,
   currentTabAtom,
   currentTabSelectedAtom,
   enableAllAtom,
+  enginesAtom,
   isCompactLayoutAtom,
   practiceStateAtom,
   tabsAtom,
@@ -38,12 +37,15 @@ import { TreeStateContext } from "../common/TreeStateContext";
 import { useAutoOpenReport } from "../panels/analysis/report/useAutoOpenReport";
 import { useLiveClassification } from "@/components/panels/analysis/report/useLiveClassification";
 import AnalysisPanel from "../panels/analysis/AnalysisPanel";
+import LogsPanel from "../panels/analysis/LogsPanel";
+import ReportPanel from "../panels/analysis/ReportPanel";
 import AnnotationPanel from "../panels/annotation/AnnotationPanel";
 import DatabasePanel from "../panels/database/DatabasePanel";
 import InfoPanel from "../panels/info/InfoPanel";
 import PracticePanel from "../panels/practice/PracticePanel";
 import Board from "./Board";
-import BoardControls from "./BoardControls";
+import BoardControls, { SnapshotMenuItem } from "./BoardControls";
+import { BoardPanel, PanelContent, PanelMoves } from "./BoardPanel";
 import AnalysisPositionEditor from "./AnalysisPositionEditor";
 import EvalListener from "./EvalListener";
 
@@ -132,7 +134,6 @@ function AnalysisWorkspace() {
 
   const keyMap = useAtomValue(keyMapAtom);
 
-  const [, setAnalysisTab] = useAtom(currentAnalysisTabAtom);
   const [currentTabSelected, setCurrentTabSelected] = useAtom(currentTabSelectedAtom);
   const [, setReportModalOpen] = useAtom(currentReportModalOpenAtom);
   const practiceTabSelected = useAtomValue(currentPracticeTabAtom);
@@ -165,12 +166,11 @@ function AnalysisWorkspace() {
         if (isRepertoire) setCurrentTabSelected("practice");
       },
     ],
-    [keyMap.ANALYSIS_TAB.keys, () => setCurrentTabSelected("analysis")],
+    [keyMap.ANALYSIS_TAB.keys, () => setCurrentTabSelected("engines")],
     [
       keyMap.GENERATE_REPORT.keys,
       (e) => {
-        setCurrentTabSelected("analysis");
-        setAnalysisTab("report");
+        setCurrentTabSelected("review");
         setReportModalOpen(true);
         e.preventDefault();
       },
@@ -189,115 +189,132 @@ function AnalysisWorkspace() {
 
   const isCompact = useAtomValue(isCompactLayoutAtom);
 
-  const notationPanel = (
-    <Stack h="100%" gap="xs">
+  const report = useStore(store, (s) => s.report.active);
+  const isGame = useStore(
+    store,
+    (s) => s.root.children.length > 0 && !!s.headers.white && !!s.headers.black,
+  );
+  const hasLogs = (useAtomValue(enginesAtom) ?? []).some((e) => e.loaded && e.type === "local");
+  // "auto" is resolved here, once it is known whether the board holds a game.
+  const panel =
+    currentTabSelected === "auto" ? (isGame || report ? "review" : "engines") : currentTabSelected;
+
+  const mainTabs = [
+    ...(isCompact ? [{ value: "moves", label: t("Board.Tabs.Moves") }] : []),
+    ...(isRepertoire ? [{ value: "practice", label: t("Board.Tabs.Practice") }] : []),
+    { value: "review", label: t("Board.Tabs.Review") },
+    { value: "engines", label: t("Board.Tabs.Engines") },
+    { value: "database", label: t("Board.Tabs.Explore") },
+  ];
+  const extraTitles: Record<string, string> = {
+    annotate: t("Board.Menu.Notes"),
+    info: t("Board.Menu.Info"),
+    logs: t("Board.Menu.Logs"),
+  };
+  const extra = extraTitles[panel];
+  // Where the back button of an extra view goes.
+  const lastMain = useRef("auto");
+  useEffect(() => {
+    if (!extra) lastMain.current = panel;
+  }, [extra, panel]);
+
+  const moves = (
+    <PanelMoves>
       <DetachedEval />
-      <GameNotation
-        analysisBoard
-        topBar
-        controls={
-          <BoardControls
-            editingMode={false}
-            toggleEditingMode={toggleEditingMode}
-            dirty={dirty}
-            saveFile={userSaveFile}
-          />
-        }
-      />
+      <GameNotation analysisBoard topBar />
       <MoveControls />
-    </Stack>
+    </PanelMoves>
   );
 
   return (
     <>
       <EvalListener />
       <Portal target="#left" style={{ height: "100%" }}>
-        <Board analysisBoard practicing={practicing} editingMode={false} boardRef={boardRef} />
+        <Board
+          analysisBoard
+          practicing={practicing}
+          editingMode={false}
+          boardRef={boardRef}
+          controls={
+            <BoardControls
+              editingMode={false}
+              toggleEditingMode={toggleEditingMode}
+              dirty={dirty}
+              saveFile={userSaveFile}
+            />
+          }
+        />
       </Portal>
       <Portal target="#topRight" style={{ height: "100%" }}>
-        <Paper
-          withBorder
-          style={{
-            height: "100%",
-          }}
-          pos="relative"
-        >
-          <Tabs
-            w="100%"
-            h="100%"
-            value={currentTabSelected}
-            onChange={(v) => setCurrentTabSelected(v || (isCompact ? "moves" : "info"))}
-            keepMounted={false}
-            activateTabWithKeyboard={false}
-            style={{
-              display: "flex",
-              flexDirection: "column",
-            }}
-            styles={{
-              tabLabel: {
-                flex: 0,
-              },
-              tab: {
-                display: "flex",
-                justifyContent: "center",
-                gap: "0.3rem",
-              },
-            }}
-          >
-            <Tabs.List grow>
-              {isCompact && (
-                <Tabs.Tab value="moves" leftSection={<IconFileText size="1rem" />}>
-                  {t("Board.Tabs.Moves")}
-                </Tabs.Tab>
-              )}
-              {isRepertoire && (
-                <Tabs.Tab value="practice" leftSection={<IconTargetArrow size="1rem" />}>
-                  {t("Board.Tabs.Practice")}
-                </Tabs.Tab>
-              )}
-              <Tabs.Tab value="analysis" leftSection={<IconZoomCheck size="1rem" />}>
-                {t("Board.Tabs.Analysis")}
-              </Tabs.Tab>
-              <Tabs.Tab value="database" leftSection={<IconDatabase size="1rem" />}>
-                {t("Board.Tabs.Database")}
-              </Tabs.Tab>
-              <Tabs.Tab value="annotate" leftSection={<IconNotes size="1rem" />}>
-                {t("Board.Tabs.Annotate")}
-              </Tabs.Tab>
-              <Tabs.Tab value="info" leftSection={<IconInfoCircle size="1rem" />}>
-                {t("Board.Tabs.Info")}
-              </Tabs.Tab>
-            </Tabs.List>
-            {isCompact && (
-              <Tabs.Panel value="moves" flex={1} style={{ overflowY: "hidden" }}>
-                {notationPanel}
-              </Tabs.Panel>
+        <BoardPanel>
+          <Group gap="xs" wrap="nowrap">
+            {extra ? (
+              <Group gap="xs" flex={1} wrap="nowrap" mih={38}>
+                <ActionIcon
+                  variant="subtle"
+                  color="gray"
+                  aria-label={t("Common.Back")}
+                  onClick={() => setCurrentTabSelected(lastMain.current)}
+                >
+                  <IconArrowLeft size={18} />
+                </ActionIcon>
+                <Text fw={600}>{extra}</Text>
+              </Group>
+            ) : (
+              <SegmentedControl
+                flex={1}
+                value={panel}
+                onChange={setCurrentTabSelected}
+                data={mainTabs}
+              />
             )}
-            {isRepertoire && (
-              <Tabs.Panel value="practice" flex={1} style={{ overflowY: "hidden" }}>
-                <PracticePanel />
-              </Tabs.Panel>
-            )}
-            <Tabs.Panel value="info" flex={1} style={{ overflowY: "hidden" }}>
-              <InfoPanel addGame={addGame} />
-            </Tabs.Panel>
-            <Tabs.Panel value="database" flex={1} style={{ overflowY: "hidden" }}>
-              <DatabasePanel />
-            </Tabs.Panel>
-            <Tabs.Panel value="annotate" flex={1} style={{ overflowY: "hidden" }}>
-              <AnnotationPanel />
-            </Tabs.Panel>
-            <Tabs.Panel value="analysis" flex={1} style={{ overflowY: "hidden" }}>
-              <AnalysisPanel />
-            </Tabs.Panel>
-          </Tabs>
-        </Paper>
+            <Menu position="bottom-end" width={220}>
+              <Menu.Target>
+                <ActionIcon variant="default" size={38} radius="xl" aria-label={t("Board.Menu")}>
+                  <IconDots size={18} />
+                </ActionIcon>
+              </Menu.Target>
+              <Menu.Dropdown>
+                <Menu.Item
+                  leftSection={<IconNotes size={16} />}
+                  onClick={() => setCurrentTabSelected("annotate")}
+                >
+                  {extraTitles.annotate}
+                </Menu.Item>
+                <Menu.Item
+                  leftSection={<IconInfoCircle size={16} />}
+                  onClick={() => setCurrentTabSelected("info")}
+                >
+                  {extraTitles.info}
+                </Menu.Item>
+                <SnapshotMenuItem />
+                <Menu.Item
+                  leftSection={<IconTerminal2 size={16} />}
+                  disabled={!hasLogs}
+                  onClick={() => setCurrentTabSelected("logs")}
+                >
+                  {extraTitles.logs}
+                </Menu.Item>
+              </Menu.Dropdown>
+            </Menu>
+          </Group>
+          {panel !== "moves" && (
+            <PanelContent
+              fill={panel !== "review" && panel !== "engines"}
+              only={isCompact || panel === "logs"}
+            >
+              {panel === "practice" && <PracticePanel />}
+              {panel === "review" && <ReportPanel />}
+              {panel === "engines" && <AnalysisPanel />}
+              {panel === "database" && <DatabasePanel />}
+              {panel === "annotate" && <AnnotationPanel />}
+              {panel === "info" && <InfoPanel addGame={addGame} />}
+              {panel === "logs" && <LogsPanel />}
+            </PanelContent>
+          )}
+          {(isCompact ? panel === "moves" : panel !== "logs") && moves}
+        </BoardPanel>
       </Portal>
-      {!isCompact && (
-        <Portal target="#bottomRight" style={{ height: "100%" }}>
-          {notationPanel}
-        </Portal>
-      )}
     </>
   );
 }

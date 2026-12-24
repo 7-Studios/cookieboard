@@ -5,6 +5,7 @@ import {
   Code,
   Collapse,
   Group,
+  Menu,
   Progress,
   Skeleton,
   Stack,
@@ -15,6 +16,7 @@ import {
 } from "@mantine/core";
 import { useToggle } from "@mantine/hooks";
 import {
+  IconDots,
   IconGripVertical,
   IconPinned,
   IconPinnedOff,
@@ -42,6 +44,7 @@ import { type Engine, engineSearchPosition } from "@/utils/engines";
 import { formatNodes } from "@/utils/format";
 import { formatScore } from "@/utils/score";
 import AnalysisRow from "./AnalysisRow";
+import ScoreBubble from "./ScoreBubble";
 import classes from "./BestMoves.module.css";
 import EngineSettingsForm, { type Settings } from "./EngineSettingsForm";
 
@@ -126,11 +129,11 @@ function BestMovesComponent({
 
   return (
     <>
-      <Box style={{ display: "flex" }}>
-        <Stack gap={0} py="1rem">
+      <Box style={{ display: "flex", alignItems: "center" }}>
+        <Stack gap={0} py="xs">
           <ActionIcon
             size="md"
-            variant={settings.enabled ? "filled" : "transparent"}
+            variant={settings.enabled ? "filled" : "subtle"}
             color={id < 4 ? arrowColors[id].strong : theme.primaryColor}
             onClick={() => {
               setSettings((prev) => ({ ...prev, enabled: !prev.enabled }));
@@ -150,50 +153,61 @@ function BestMovesComponent({
             error={error}
           />
         </Accordion.Control>
-        <ActionIcon.Group>
-          <Tooltip label="Check the opponent's threat">
-            <ActionIcon
-              size="lg"
-              onClick={() => setThreat(!threat)}
-              disabled={!settings.enabled}
-              variant="transparent"
-              mt="auto"
-              mb="auto"
-            >
-              <IconTargetArrow color={threat ? "red" : undefined} size="1rem" />
-            </ActionIcon>
-          </Tooltip>
-          <Tooltip label={isDetached ? "Unpin from notation" : "Pin above notation"}>
-            <ActionIcon
-              size="lg"
-              onClick={() =>
-                startTransition(() => {
-                  setDetachedEngineId(isDetached ? null : engine.id);
-                })
-              }
-              variant={isDetached ? "light" : "transparent"}
-              mt="auto"
-              mb="auto"
-            >
-              {isDetached ? <IconPinnedOff size="1rem" /> : <IconPinned size="1rem" />}
-            </ActionIcon>
-          </Tooltip>
-          <ActionIcon size="lg" onClick={() => toggleSettingsOn()} mt="auto" mb="auto">
-            <IconSettings size="1rem" />
-          </ActionIcon>
+        <Group gap={0} wrap="nowrap" pr={6}>
+          {threat && (
+            <Tooltip label={t("Board.Engines.HideThreat")}>
+              <ActionIcon
+                variant="subtle"
+                color="red"
+                aria-label={t("Board.Engines.HideThreat")}
+                onClick={() => setThreat(false)}
+              >
+                <IconTargetArrow size={17} />
+              </ActionIcon>
+            </Tooltip>
+          )}
+          <Menu position="bottom-end">
+            <Menu.Target>
+              <ActionIcon variant="subtle" color="gray" aria-label={t("Board.Engines.Options")}>
+                <IconDots size={17} />
+              </ActionIcon>
+            </Menu.Target>
+            <Menu.Dropdown>
+              <Menu.Item
+                leftSection={<IconTargetArrow size={16} />}
+                disabled={!settings.enabled}
+                onClick={() => setThreat(!threat)}
+              >
+                {t(threat ? "Board.Engines.HideThreat" : "Board.Engines.ShowThreat")}
+              </Menu.Item>
+              <Menu.Item
+                leftSection={isDetached ? <IconPinnedOff size={16} /> : <IconPinned size={16} />}
+                onClick={() =>
+                  startTransition(() => {
+                    setDetachedEngineId(isDetached ? null : engine.id);
+                  })
+                }
+              >
+                {t(isDetached ? "Board.Engines.Unpin" : "Board.Engines.Pin")}
+              </Menu.Item>
+              <Menu.Item
+                leftSection={<IconSettings size={16} />}
+                onClick={() => toggleSettingsOn()}
+              >
+                {t("Board.Engines.Settings")}
+              </Menu.Item>
+            </Menu.Dropdown>
+          </Menu>
           <ActionIcon
-            size="lg"
-            mr={8}
-            mt="auto"
-            mb="auto"
-            style={{
-              cursor: "grab",
-            }}
+            variant="subtle"
+            color="gray"
+            style={{ cursor: "grab" }}
             {...dragHandleProps}
+            aria-label={t("Board.Engines.Reorder")}
           >
-            <IconGripVertical size="1rem" />
+            <IconGripVertical size={16} />
           </ActionIcon>
-        </ActionIcon.Group>
+        </Group>
       </Box>
       <Collapse expanded={settingsOn} px={30} pb={15}>
         <EngineSettingsForm
@@ -208,12 +222,13 @@ function BestMovesComponent({
       <Progress
         value={isGameOver ? 0 : progress}
         animated={progress < 100 && settings.enabled && !isGameOver}
-        size="xs"
+        size={2}
+        bg="transparent"
         striped={progress < 100 && !settings.enabled}
         color={id < 4 ? arrowColors[id].strong : theme.primaryColor}
       />
       <Accordion.Panel pos="relative">
-        <Table>
+        <Table withRowBorders={false} verticalSpacing={2}>
           <Table.Tbody>
             {error && (
               <Table.Tr>
@@ -271,6 +286,7 @@ function BestMovesComponent({
                 return (
                   <AnalysisRow
                     key={index}
+                    single={engineVariations.length === 1}
                     engine={engine.name}
                     moves={engineVariation.sanMoves}
                     score={engineVariation.score}
@@ -309,55 +325,33 @@ function EngineTop({
   const nodes = isComputed ? formatNodes(engineVariations[0].nodes, 2) : 0;
   const nps = isComputed ? formatNodes(engineVariations[0].nps, 1) : 0;
 
+  const running = enabled && !isGameOver && !error;
+
   return (
     <Group justify="space-between" wrap="nowrap">
-      <Group align="center" wrap="nowrap">
-        <Text fw="bold" fz="lg" lineClamp={1}>
+      <Group align="baseline" wrap="nowrap" gap="xs" miw={0}>
+        <Text fw={600} fz="md" truncate>
           {name}
         </Text>
-        {enabled && !isGameOver && !error && !engineVariations && (
-          <Code fz="xs">{t("Common.Loading")}</Code>
+        {running && !engineVariations && (
+          <Text fz="xs" c="dimmed">
+            {t("Common.Loading")}
+          </Text>
         )}
-        {progress < 100 &&
-          enabled &&
-          !isGameOver &&
-          engineVariations &&
-          engineVariations.length > 0 && (
-            <Tooltip label={t("Board.Analysis.EngineSpeedHint")}>
-              <Code fz="xs">{nps}n/s</Code>
-            </Tooltip>
-          )}
-      </Group>
-      <Group gap="lg" wrap="nowrap">
-        {!isGameOver && engineVariations && engineVariations.length > 0 && (
-          <>
-            <Stack align="center" gap={0}>
-              <Text size="0.7rem" tt="uppercase" fw={700} className={classes.subtitle}>
-                Eval
-              </Text>
-              <Text fw="bold" fz="md">
-                {formatScore(engineVariations[0].score.value, 1) ?? 0}
-              </Text>
-            </Stack>
-            <Stack align="center" gap={0}>
-              <Text size="0.7rem" tt="uppercase" fw={700} className={classes.subtitle}>
-                Depth
-              </Text>
-              <Text fw="bold" fz="md">
-                {depth}
-              </Text>
-            </Stack>
-            <Stack align="center" gap={0}>
-              <Text size="0.7rem" tt="uppercase" fw={700} className={classes.subtitle}>
-                Nodes
-              </Text>
-              <Text fw="bold" fz="md">
-                {nodes}
-              </Text>
-            </Stack>
-          </>
+        {!isGameOver && isComputed && (
+          <Tooltip
+            label={t("Board.Engines.Speed", { nodes, nps })}
+            disabled={!running}
+            openDelay={300}
+          >
+            <Text fz="xs" c="dimmed" style={{ whiteSpace: "nowrap" }}>
+              {t("Board.Engines.Depth", { depth })}
+              {running && progress < 100 ? ` · ${nps}n/s` : ""}
+            </Text>
+          </Tooltip>
         )}
       </Group>
+      {!isGameOver && isComputed && <ScoreBubble size="md" score={engineVariations[0].score} />}
     </Group>
   );
 }

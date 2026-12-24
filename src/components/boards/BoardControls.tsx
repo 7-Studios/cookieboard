@@ -1,16 +1,16 @@
-import { ActionIcon, Stack, Tooltip } from "@mantine/core";
+import { Button, Menu, Tooltip } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import {
-  IconArrowBack,
+  IconArrowBackUp,
   IconCamera,
   IconDeviceFloppy,
   IconEdit,
   IconEditOff,
   IconEraser,
+  IconPlayerPlay,
   IconStar,
   IconStarFilled,
   IconSwitchVertical,
-  IconTarget,
   IconZoomCheck,
 } from "@tabler/icons-react";
 import { useLoaderData } from "@tanstack/react-router";
@@ -19,7 +19,7 @@ import { writeFile } from "@tauri-apps/plugin-fs";
 import { error } from "@tauri-apps/plugin-log";
 import domtoimage from "dom-to-image-more";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
-import { memo, useContext, useRef, useState } from "react";
+import { memo, type ReactNode, useContext, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
 import { TreeStateContext } from "@/components/common/TreeStateContext";
@@ -34,6 +34,48 @@ import { keyMapAtom } from "@/state/keybinds";
 import { FAVORITE_YELLOW, useFavorites } from "@/utils/accounts/favorites";
 import { getPGN } from "@/utils/chess";
 import { createTab } from "@/utils/tabs";
+import classes from "./BoardControls.module.css";
+
+/** A labelled button in the row under the board. */
+export function ControlButton({
+  icon,
+  label,
+  hint,
+  onClick,
+  loading,
+  dirty,
+  disabled,
+}: {
+  icon: ReactNode;
+  label: string;
+  hint?: string;
+  onClick: () => void;
+  loading?: boolean;
+  dirty?: boolean;
+  disabled?: boolean;
+}) {
+  return (
+    <Tooltip label={hint ?? label} openDelay={500}>
+      <Button
+        variant="subtle"
+        color="gray"
+        size="compact-md"
+        px="sm"
+        h="2rem"
+        className={classes.button}
+        leftSection={icon}
+        aria-label={label}
+        aria-busy={loading}
+        loading={loading}
+        disabled={disabled}
+        data-dirty={dirty || undefined}
+        onClick={onClick}
+      >
+        {label}
+      </Button>
+    </Tooltip>
+  );
+}
 
 /** Star toggle for a game opened from a database (account or not). */
 function FavoriteButton({ database }: { database: string }) {
@@ -42,21 +84,55 @@ function FavoriteButton({ database }: { database: string }) {
   const headers = useStore(store, (s) => s.headers);
   const { isFavorite, toggle } = useFavorites(database);
   const fav = isFavorite(headers);
-  const label = t(fav ? "Databases.Favorites.Remove" : "Databases.Favorites.Add");
   return (
-    <Tooltip position="right" label={label}>
-      <ActionIcon
-        onClick={() => void toggle(headers)}
-        color={fav ? "yellow" : undefined}
-        aria-label={label}
-      >
-        {fav ? (
-          <IconStarFilled size="1.2rem" color={FAVORITE_YELLOW} />
-        ) : (
-          <IconStar size="1.2rem" />
-        )}
-      </ActionIcon>
-    </Tooltip>
+    <ControlButton
+      icon={fav ? <IconStarFilled size={17} color={FAVORITE_YELLOW} /> : <IconStar size={17} />}
+      label={t("Board.Controls.Favorite")}
+      hint={t(fav ? "Databases.Favorites.Remove" : "Databases.Favorites.Add")}
+      onClick={() => void toggle(headers)}
+    />
+  );
+}
+
+/** Menu entry that saves the board as a PNG image. */
+export function SnapshotMenuItem() {
+  const { t } = useTranslation();
+  const { documentDir } = useLoaderData({ from: "/" });
+  const takeSnapshot = async () => {
+    const snapshotTarget = document.querySelector(".cg-wrap") as HTMLElement | null;
+    const board = snapshotTarget?.querySelector("cg-board");
+    if (!snapshotTarget || !board) return;
+
+    const { width, height } = board.getBoundingClientRect();
+    domtoimage
+      .toBlob(snapshotTarget, {
+        width,
+        height,
+        style: { padding: "0", margin: "0", overflow: "hidden" },
+      })
+      .then(async (blob) => {
+        if (blob == null) return;
+
+        const filePath = await save({
+          title: "Save board snapshot",
+          defaultPath: documentDir,
+          filters: [
+            {
+              name: "PNG Image",
+              extensions: ["png"],
+            },
+          ],
+        });
+        const arrayBuffer = await blob.arrayBuffer();
+        if (filePath == null) return;
+        await writeFile(filePath, new Uint8Array(arrayBuffer));
+      });
+  };
+
+  return (
+    <Menu.Item leftSection={<IconCamera size={16} />} onClick={() => void takeSnapshot()}>
+      {t("Board.Controls.SaveImage")}
+    </Menu.Item>
   );
 }
 
@@ -69,6 +145,8 @@ interface BoardControlsProps {
   onTakeBack?: () => void;
   disableVariations?: boolean;
   allowEditing?: boolean;
+  /** Hides "Play from here" / "Analyze". */
+  hideModeSwitch?: boolean;
 }
 
 function BoardControls({
@@ -80,10 +158,9 @@ function BoardControls({
   onTakeBack,
   disableVariations,
   allowEditing,
+  hideModeSwitch,
 }: BoardControlsProps) {
   const { t } = useTranslation();
-  const { documentDir } = useLoaderData({ from: "/" });
-
   const store = useContext(TreeStateContext)!;
   const headers = useStore(store, (s) => s.headers);
   const root = useStore(store, (s) => s.root);
@@ -150,107 +227,64 @@ function BoardControls({
     }
   }
 
-  const takeSnapshot = async () => {
-    const snapshotTarget = document.querySelector(".cg-wrap") as HTMLElement | null;
-    const board = snapshotTarget?.querySelector("cg-board");
-    if (!snapshotTarget || !board) return;
-
-    const { width, height } = board.getBoundingClientRect();
-    domtoimage
-      .toBlob(snapshotTarget, {
-        width,
-        height,
-        style: { padding: "0", margin: "0", overflow: "hidden" },
-      })
-      .then(async (blob) => {
-        if (blob == null) return;
-
-        const filePath = await save({
-          title: "Save board snapshot",
-          defaultPath: documentDir,
-          filters: [
-            {
-              name: "PNG Image",
-              extensions: ["png"],
-            },
-          ],
-        });
-        const arrayBuffer = await blob.arrayBuffer();
-        if (filePath == null) return;
-        await writeFile(filePath, new Uint8Array(arrayBuffer));
-      });
-  };
-
   return (
-    <Stack gap={4} align="center">
-      <Tooltip position="right" label={t("Board.Action.TakeSnapshot")}>
-        <ActionIcon onClick={() => takeSnapshot()}>
-          <IconCamera size="1.2rem" />
-        </ActionIcon>
-      </Tooltip>
+    <div className={classes.row}>
+      <ControlButton
+        icon={<IconSwitchVertical size={17} />}
+        label={t("Board.Controls.Flip")}
+        hint={t("Board.Action.FlipBoard", { key: keyMap.SWAP_ORIENTATION.keys })}
+        onClick={toggleOrientation}
+      />
+      {canTakeBack && onTakeBack && (
+        <ControlButton
+          icon={<IconArrowBackUp size={17} />}
+          label={t("Train.TakeBack")}
+          onClick={onTakeBack}
+        />
+      )}
+      {!hideModeSwitch && (
+        <ControlButton
+          icon={
+            currentTab?.type === "analysis" ? (
+              <IconPlayerPlay size={17} />
+            ) : (
+              <IconZoomCheck size={17} />
+            )
+          }
+          label={modeActionLabel}
+          loading={isCreatingPlayTab}
+          onClick={changeTabType}
+        />
+      )}
+      {(!disableVariations || allowEditing) && (
+        <ControlButton
+          icon={editingMode ? <IconEditOff size={17} /> : <IconEdit size={17} />}
+          label={t(allowEditing ? "Board.Controls.SetUp" : "Common.Edit")}
+          hint={t("Board.Action.EditPosition")}
+          onClick={() => toggleEditingMode()}
+        />
+      )}
+      {!eraseDrawablesOnClick && !allowEditing && (
+        <ControlButton
+          icon={<IconEraser size={17} />}
+          label={t("Board.Controls.ClearArrows")}
+          hint={t("Board.Action.ClearDrawings")}
+          onClick={() => clearShapes()}
+        />
+      )}
       {currentTab?.gameOrigin.kind === "database" && (
         <FavoriteButton database={currentTab.gameOrigin.database} />
       )}
-      {canTakeBack && onTakeBack && (
-        <Tooltip label="Take Back" position="right">
-          <ActionIcon onClick={() => onTakeBack()}>
-            <IconArrowBack />
-          </ActionIcon>
-        </Tooltip>
-      )}
-      <Tooltip position="right" label={modeActionLabel}>
-        <ActionIcon
-          onClick={changeTabType}
-          aria-label={modeActionLabel}
-          aria-busy={isCreatingPlayTab}
-          loading={isCreatingPlayTab}
-        >
-          {currentTab?.type === "analysis" ? (
-            <IconTarget size="1.2rem" />
-          ) : (
-            <IconZoomCheck size="1.2rem" />
-          )}
-        </ActionIcon>
-      </Tooltip>
-      {!eraseDrawablesOnClick && (
-        <Tooltip position="right" label={t("Board.Action.ClearDrawings")}>
-          <ActionIcon onClick={() => clearShapes()}>
-            <IconEraser size="1.2rem" />
-          </ActionIcon>
-        </Tooltip>
-      )}
-      {(!disableVariations || allowEditing) && (
-        <Tooltip position="right" label={t("Board.Action.EditPosition")}>
-          <ActionIcon
-            aria-label={t("Board.Action.EditPosition")}
-            onClick={() => toggleEditingMode()}
-          >
-            {editingMode ? <IconEditOff size="1.2rem" /> : <IconEdit size="1.2rem" />}
-          </ActionIcon>
-        </Tooltip>
-      )}
-
       {saveFile && (
-        <Tooltip position="right" label={t("Board.Action.SavePGN", { key: keyMap.SAVE_FILE.keys })}>
-          <ActionIcon
-            onClick={() => saveFile()}
-            variant={dirty && !autoSave ? "default" : "transparent"}
-          >
-            <IconDeviceFloppy size="1.2rem" />
-          </ActionIcon>
-        </Tooltip>
+        <ControlButton
+          icon={<IconDeviceFloppy size={17} />}
+          label={t("Common.Save")}
+          hint={t("Board.Action.SavePGN", { key: keyMap.SAVE_FILE.keys })}
+          dirty={dirty && !autoSave}
+          onClick={() => saveFile()}
+        />
       )}
-      <Tooltip
-        position="right"
-        label={t("Board.Action.FlipBoard", {
-          key: keyMap.SWAP_ORIENTATION.keys,
-        })}
-      >
-        <ActionIcon onClick={() => toggleOrientation()}>
-          <IconSwitchVertical size="1.2rem" />
-        </ActionIcon>
-      </Tooltip>
-    </Stack>
+    </div>
   );
 }
 

@@ -21,7 +21,7 @@ function ScoreBubble({
         size="xl"
         onClick={() => setEvalDisplay("cp")}
         style={(theme) => ({
-          borderRadius: theme.radius.sm,
+          borderRadius: theme.radius.xl,
           boxShadow: theme.shadows.md,
           width: size === "md" ? "4rem" : "3.5rem",
           height: size === "md" ? "1.85rem" : "1.6rem",
@@ -64,7 +64,7 @@ function ScoreBubble({
         backgroundColor: score.value.value >= 0 ? theme.colors.gray[0] : theme.colors.dark[9],
         textAlign: "center",
         padding: "0.15rem",
-        borderRadius: theme.radius.sm,
+        borderRadius: theme.radius.xl,
         width: size === "md" ? "4rem" : "3.5rem",
         height: size === "md" ? "1.85rem" : "1.6rem",
         boxShadow: theme.shadows.md,
@@ -75,9 +75,7 @@ function ScoreBubble({
         c={score.value.value >= 0 ? "black" : "white"}
         size={size}
         ta="center"
-        style={(theme) => ({
-          fontFamily: theme.fontFamilyMonospace,
-        })}
+        style={{ fontVariantNumeric: "tabular-nums" }}
       >
         {formatScore(score.value)}
       </Text>

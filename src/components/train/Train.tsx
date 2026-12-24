@@ -8,9 +8,7 @@ import {
   Button,
   Group,
   Loader,
-  Paper,
   Portal,
-  ScrollArea,
   Stack,
   Switch,
   Text,
@@ -60,6 +58,7 @@ import PieceComponent from "../common/Piece";
 import { TreeStateContext } from "../common/TreeStateContext";
 import OpeningTrain from "./OpeningTrain";
 import styles from "./Train.module.css";
+import { BoardPanel, PanelContent, PanelMoves, PanelScroll } from "@/components/boards/BoardPanel";
 import { TrainModeSwitch, trainModeFamily } from "./TrainModeSwitch";
 
 /** Engine time for the defending king's reply and for the help line. */
@@ -408,10 +407,10 @@ function MateTrain({ id }: { id: string }) {
         </Box>
       </Portal>
       <Portal target="#topRight" style={{ height: "100%" }}>
-        <Paper h="100%" withBorder p="md" style={{ overflow: "hidden" }}>
-          <ScrollArea h="100%" offsetScrollbars>
-            <Stack gap="md">
-              <TrainModeSwitch id={id} />
+        <BoardPanel>
+          <TrainModeSwitch id={id} />
+          <PanelContent>
+            <PanelScroll>
               <div className={styles.drills}>
                 {(Object.keys(DRILLS) as DrillId[]).map((d) => (
                   <UnstyledButton
@@ -529,60 +528,54 @@ function MateTrain({ id }: { id: string }) {
                   )}
                 </Group>
               </div>
-            </Stack>
-          </ScrollArea>
-        </Paper>
-      </Portal>
-      <Portal target="#bottomRight" style={{ height: "100%" }}>
-        <Stack h="100%" gap="xs">
-          <Paper withBorder p="md">
-            <Stack gap="sm">
-              <Group justify="space-between">
-                <span className={styles.sectionLabel}>{t("Train.Positions")}</span>
-                <Button
-                  size="compact-sm"
-                  variant="subtle"
-                  radius="xl"
-                  leftSection={<IconDice5 size={16} />}
-                  onClick={() => selectRandom(drill.id)}
-                >
-                  {t("Train.RandomPosition")}
-                </Button>
-              </Group>
-              <div className={styles.positions}>
-                {drill.positions.map((fen, i) => {
-                  const best = solved[`${drill.id}-${i}`];
-                  return (
-                    <Tooltip
-                      key={fen}
-                      label={t("Train.SolvedIn", { count: best })}
-                      disabled={best === undefined}
-                      openDelay={300}
-                    >
-                      <UnstyledButton
-                        className={styles.position}
-                        data-active={selection.index === i || undefined}
-                        data-solved={best !== undefined || undefined}
-                        onClick={() => selectIndex(drill.id, i)}
+              <Stack gap="xs">
+                <Group justify="space-between">
+                  <span className={styles.sectionLabel}>{t("Train.Positions")}</span>
+                  <Button
+                    size="compact-sm"
+                    variant="subtle"
+                    radius="xl"
+                    leftSection={<IconDice5 size={16} />}
+                    onClick={() => selectRandom(drill.id)}
+                  >
+                    {t("Train.RandomPosition")}
+                  </Button>
+                </Group>
+                <div className={styles.positions}>
+                  {drill.positions.map((fen, i) => {
+                    const best = solved[`${drill.id}-${i}`];
+                    return (
+                      <Tooltip
+                        key={fen}
+                        label={t("Train.SolvedIn", { count: best })}
+                        disabled={best === undefined}
+                        openDelay={300}
                       >
-                        {i + 1}
-                        {best !== undefined && (
-                          <span className={styles.solvedMark}>
-                            <IconCheck size={10} stroke={3} />
-                          </span>
-                        )}
-                      </UnstyledButton>
-                    </Tooltip>
-                  );
-                })}
-              </div>
-            </Stack>
-          </Paper>
-          <Stack flex={1} gap="xs" mih={0}>
+                        <UnstyledButton
+                          className={styles.position}
+                          data-active={selection.index === i || undefined}
+                          data-solved={best !== undefined || undefined}
+                          onClick={() => selectIndex(drill.id, i)}
+                        >
+                          {i + 1}
+                          {best !== undefined && (
+                            <span className={styles.solvedMark}>
+                              <IconCheck size={10} stroke={3} />
+                            </span>
+                          )}
+                        </UnstyledButton>
+                      </Tooltip>
+                    );
+                  })}
+                </div>
+              </Stack>
+            </PanelScroll>
+          </PanelContent>
+          <PanelMoves>
             <GameNotation analysisBoard />
             <MoveControls readOnly />
-          </Stack>
-        </Stack>
+          </PanelMoves>
+        </BoardPanel>
       </Portal>
     </>
   );

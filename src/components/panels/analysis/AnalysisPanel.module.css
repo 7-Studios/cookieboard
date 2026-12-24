@@ -1,7 +1,19 @@
-.label {
-  cursor: pointer;
+.engine {
+  border: 1px solid transparent;
+  border-radius: var(--cb-radius-sm);
+  background-color: var(--cb-surface-high);
 }
 
-.label:hover {
-  text-decoration: underline;
+.engine[data-active] {
+  border-color: transparent;
+  background-color: var(--cb-surface-high);
+}
+
+.control {
+  padding-inline: 8px 4px;
+  background-color: transparent;
+}
+
+.control:hover {
+  background-color: transparent;
 }

@@ -1,51 +1,29 @@
 import { DragDropContext, Draggable, Droppable } from "@hello-pangea/dnd";
-import {
-  Accordion,
-  ActionIcon,
-  Button,
-  Card,
-  Group,
-  Paper,
-  Popover,
-  ScrollArea,
-  Space,
-  Stack,
-  Tabs,
-  Text,
-} from "@mantine/core";
-import {
-  IconChevronsRight,
-  IconPlayerPause,
-  IconSelector,
-  IconSettings,
-} from "@tabler/icons-react";
-import { useNavigate } from "@tanstack/react-router";
+import { Accordion, Button, Group, Popover, Space, Stack, Text } from "@mantine/core";
+import { IconPlayerPause, IconPlayerPlay, IconSettings } from "@tabler/icons-react";
+import { Link } from "@tanstack/react-router";
 import { useAtom, useAtomValue } from "jotai";
-import { memo, startTransition, useContext, useDeferredValue, useMemo, useOptimistic } from "react";
+import { memo, startTransition, useContext, useMemo, useOptimistic } from "react";
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 import { TreeStateContext } from "@/components/common/TreeStateContext";
 import {
-  activeTabAtom,
   allEnabledAtom,
-  currentAnalysisTabAtom,
   currentExpandedEnginesAtom,
   enableAllAtom,
-  engineMovesFamily,
   enginesAtom,
 } from "@/state/atoms";
 import { getVariationLine } from "@/utils/chess";
 import { getPiecesCount, hasCaptures, isOp1, positionFromFen } from "@/utils/chessops";
 import type { Engine } from "@/utils/engines";
-import { getInitials } from "@/utils/format";
-import BestMoves, { arrowColors } from "./BestMoves";
+import { PanelScroll } from "@/components/boards/BoardPanel";
+import classes from "./AnalysisPanel.module.css";
+import BestMoves from "./BestMoves";
 import EngineSelection from "./EngineSelection";
-import LogsPanel from "./LogsPanel";
-import ReportPanel from "./ReportPanel";
-import ScoreBubble from "./ScoreBubble";
 import TablebaseInfo from "./TablebaseInfo";
 
+/** The Engines tab: one card per engine, and the button that starts them. */
 function AnalysisPanel() {
   const { t } = useTranslation();
 
@@ -79,193 +57,116 @@ function AnalysisPanel() {
   const [, enable] = useAtom(enableAllAtom);
   const allEnabled = useAtomValue(allEnabledAtom);
 
-  const [tab, setTab] = useAtom(currentAnalysisTabAtom);
   const [expanded, setExpanded] = useAtom(currentExpandedEnginesAtom);
 
   const [pos] = positionFromFen(currentNodeFen);
-  const navigate = useNavigate();
 
   return (
-    <Stack h="100%" pl="sm">
-      <Tabs
-        h="100%"
-        orientation="vertical"
-        placement="right"
-        value={tab}
-        onChange={(v) => setTab(v!)}
-        style={{
-          display: "flex",
-        }}
-        keepMounted={false}
-      >
-        <Tabs.List>
-          <Tabs.Tab value="engines">{t("Board.Analysis.Engines")}</Tabs.Tab>
-          <Tabs.Tab value="report">{t("Board.Analysis.Report")}</Tabs.Tab>
-          <Tabs.Tab value="logs" disabled={loadedEngines.length === 0}>
-            {t("Board.Analysis.Logs")}
-          </Tabs.Tab>
-        </Tabs.List>
-        <Tabs.Panel
-          value="engines"
-          style={{
-            overflow: "hidden",
-            display: tab === "engines" ? "flex" : "none",
-            flexDirection: "column",
+    <>
+      <PanelScroll onScroll={() => document.dispatchEvent(new Event("analysis-panel-scroll"))}>
+        {pos &&
+          (getPiecesCount(pos) <= 7 ||
+            (getPiecesCount(pos) === 8 && (hasCaptures(pos) || isOp1(pos)))) && (
+            <>
+              <TablebaseInfo fen={currentNodeFen} turn={pos.turn} />
+              <Space h="sm" />
+            </>
+          )}
+        <Accordion
+          variant="separated"
+          multiple
+          chevronSize={0}
+          classNames={{ item: classes.engine, control: classes.control }}
+          value={expanded ?? loadedEngines.map((e) => e.id)}
+          onChange={(v) => setExpanded(v)}
+          styles={{
+            label: {
+              paddingTop: 0,
+              paddingBottom: 0,
+            },
+            content: {
+              padding: "0 6px 6px",
+            },
           }}
-          pt="sm"
         >
-          <ScrollArea
-            offsetScrollbars
-            onScrollPositionChange={() =>
-              document.dispatchEvent(new Event("analysis-panel-scroll"))
-            }
+          <DragDropContext
+            onDragEnd={({ destination, source }) => {
+              if (destination?.index === undefined) return;
+              startTransition(async () => {
+                const reordered = reorderEngines(
+                  optimisticEngines,
+                  source.index,
+                  destination!.index,
+                );
+                setOptimisticEngines(reordered);
+                await setEngines(reordered);
+              });
+            }}
           >
-            {pos &&
-              (getPiecesCount(pos) <= 7 ||
-                (getPiecesCount(pos) === 8 && (hasCaptures(pos) || isOp1(pos)))) && (
-                <>
-                  <TablebaseInfo fen={currentNodeFen} turn={pos.turn} />
-                  <Space h="sm" />
-                </>
-              )}
-            {loadedEngines.length > 1 && (
-              <Paper withBorder p="xs" flex={1}>
-                <Group w="100%" gap="xs" wrap="nowrap">
-                  <ActionIcon size="lg" variant="default" onClick={() => enable(!allEnabled)}>
-                    {allEnabled ? (
-                      <IconPlayerPause size="1.25rem" />
-                    ) : (
-                      <IconChevronsRight size="1.25rem" />
-                    )}
-                  </ActionIcon>
-                  <Group grow flex={1} gap="xs">
+            <Droppable droppableId="droppable" direction="vertical">
+              {(provided) => (
+                <div ref={provided.innerRef} {...provided.droppableProps}>
+                  <Stack w="100%" gap="xs">
                     {loadedEngines.map((engine, i) => (
-                      <EngineSummary
-                        key={engine.id}
-                        engine={engine}
-                        fen={rootFen}
-                        moves={moves}
-                        shorten={loadedEngines.length > 3}
-                        i={i}
-                      />
+                      <Draggable key={engine.id} draggableId={engine.id} index={i}>
+                        {(provided) => (
+                          <div ref={provided.innerRef} {...provided.draggableProps}>
+                            <Accordion.Item value={engine.id}>
+                              <BestMoves
+                                id={i}
+                                engine={engine}
+                                fen={rootFen}
+                                currentFen={currentNodeFen}
+                                moves={moves}
+                                halfMoves={currentNodeHalfMoves}
+                                dragHandleProps={provided.dragHandleProps}
+                                orientation={headers.orientation || "white"}
+                              />
+                            </Accordion.Item>
+                          </div>
+                        )}
+                      </Draggable>
                     ))}
-                  </Group>
-                </Group>
-              </Paper>
-            )}
-            <Stack mt="sm">
-              <Accordion
-                variant="separated"
-                multiple
-                chevronSize={0}
-                value={expanded ?? loadedEngines.map((e) => e.id)}
-                onChange={(v) => setExpanded(v)}
-                styles={{
-                  label: {
-                    paddingTop: 0,
-                    paddingBottom: 0,
-                  },
-                  content: {
-                    padding: "0.3rem",
-                  },
-                }}
-              >
-                <DragDropContext
-                  onDragEnd={({ destination, source }) => {
-                    if (destination?.index === undefined) return;
-                    startTransition(async () => {
-                      const reordered = reorderEngines(
-                        optimisticEngines,
-                        source.index,
-                        destination!.index,
-                      );
-                      setOptimisticEngines(reordered);
-                      await setEngines(reordered);
-                    });
-                  }}
-                >
-                  <Droppable droppableId="droppable" direction="vertical">
-                    {(provided) => (
-                      <div ref={provided.innerRef} {...provided.droppableProps}>
-                        <Stack w="100%" gap="xs">
-                          {loadedEngines.map((engine, i) => (
-                            <Draggable key={engine.id} draggableId={engine.id} index={i}>
-                              {(provided) => (
-                                <div ref={provided.innerRef} {...provided.draggableProps}>
-                                  <Accordion.Item value={engine.id}>
-                                    <BestMoves
-                                      id={i}
-                                      engine={engine}
-                                      fen={rootFen}
-                                      currentFen={currentNodeFen}
-                                      moves={moves}
-                                      halfMoves={currentNodeHalfMoves}
-                                      dragHandleProps={provided.dragHandleProps}
-                                      orientation={headers.orientation || "white"}
-                                    />
-                                  </Accordion.Item>
-                                </div>
-                              )}
-                            </Draggable>
-                          ))}
-                        </Stack>
+                  </Stack>
 
-                        {provided.placeholder}
-                      </div>
-                    )}
-                  </Droppable>
-                </DragDropContext>
-              </Accordion>
-              <Group gap="xs">
-                <Button
-                  flex={1}
-                  variant="default"
-                  onClick={() => {
-                    navigate({ to: "/engines" });
-                  }}
-                  leftSection={<IconSettings size="0.875rem" />}
-                >
-                  {t("Board.Analysis.ManageEngines")}
-                </Button>
-                <Popover width={250} position="top-end" shadow="md">
-                  <Popover.Target>
-                    <ActionIcon variant="default" size="lg">
-                      <IconSelector />
-                    </ActionIcon>
-                  </Popover.Target>
-
-                  <Popover.Dropdown>
-                    <EngineSelection />
-                  </Popover.Dropdown>
-                </Popover>
-              </Group>
+                  {provided.placeholder}
+                </div>
+              )}
+            </Droppable>
+          </DragDropContext>
+        </Accordion>
+        {loadedEngines.length === 0 && (
+          <Text size="sm" c="dimmed" ta="center" py="md">
+            {t("Board.Engines.NoneSelected")}
+          </Text>
+        )}
+      </PanelScroll>
+      <Group grow gap="xs">
+        <Button
+          variant={allEnabled ? "default" : "filled"}
+          disabled={loadedEngines.length === 0}
+          leftSection={allEnabled ? <IconPlayerPause size={17} /> : <IconPlayerPlay size={17} />}
+          onClick={() => enable(!allEnabled)}
+        >
+          {t(allEnabled ? "Board.Engines.Pause" : "Board.Engines.Start")}
+        </Button>
+        <Popover width={280} position="top-end" shadow="md">
+          <Popover.Target>
+            <Button variant="default" leftSection={<IconSettings size={17} />}>
+              {t("Board.Engines.Settings")}
+            </Button>
+          </Popover.Target>
+          <Popover.Dropdown>
+            <Stack gap="xs">
+              <EngineSelection />
+              <Button component={Link} to="/engines" variant="light" fullWidth>
+                {t("Board.Analysis.ManageEngines")}
+              </Button>
             </Stack>
-          </ScrollArea>
-        </Tabs.Panel>
-        <Tabs.Panel
-          value="report"
-          pt="xs"
-          style={{
-            overflow: "hidden",
-            display: tab === "report" ? "flex" : "none",
-            flexDirection: "column",
-          }}
-        >
-          <ReportPanel />
-        </Tabs.Panel>
-        <Tabs.Panel
-          value="logs"
-          pt="xs"
-          style={{
-            overflow: "hidden",
-            display: tab === "logs" ? "flex" : "none",
-            flexDirection: "column",
-          }}
-        >
-          <LogsPanel />
-        </Tabs.Panel>
-      </Tabs>
-    </Stack>
+          </Popover.Dropdown>
+        </Popover>
+      </Group>
+    </>
   );
 }
 
@@ -286,54 +187,6 @@ function reorderEngines(
   });
 
   return result;
-}
-
-function EngineSummary({
-  engine,
-  fen,
-  moves,
-  shorten,
-  i,
-}: {
-  engine: Engine;
-  fen: string;
-  moves: string[];
-  shorten: boolean;
-  i: number;
-}) {
-  const activeTab = useAtomValue(activeTabAtom);
-  const [ev] = useAtom(engineMovesFamily({ engine: engine.id, tab: activeTab! }));
-
-  const curEval = useDeferredValue(
-    useMemo(() => ev.get(`${fen}:${moves.join(",")}`), [ev, fen, moves]),
-  );
-  const score = curEval && curEval.length > 0 ? curEval[0].score : null;
-
-  return (
-    <Card withBorder c={arrowColors[i]?.strong} py={4} px="xs">
-      <Group gap="xs" wrap="nowrap" justify="center">
-        <Text
-          fw="bold"
-          fz="xs"
-          style={{
-            whiteSpace: "nowrap",
-            overflow: "hidden",
-          }}
-        >
-          {(shorten && engine.name.length > 3) || engine.name.length > 10
-            ? `${getInitials(engine.name)}.`
-            : engine.name}
-        </Text>
-        {score ? (
-          <ScoreBubble size="sm" score={score} />
-        ) : (
-          <Text fz="sm" c="dimmed">
-            ???
-          </Text>
-        )}
-      </Group>
-    </Card>
-  );
 }
 
 export default memo(AnalysisPanel);

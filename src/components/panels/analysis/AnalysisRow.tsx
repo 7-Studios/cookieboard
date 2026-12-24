@@ -33,7 +33,10 @@ function AnalysisRow({
   threat,
   fen,
   orientation,
+  single,
 }: {
+  /** The only line: its score is already in the card header. */
+  single?: boolean;
   engine: string;
   score: Score;
   moves: string[];
@@ -80,14 +83,16 @@ function AnalysisRow({
   return (
     <>
       <Table.Tr style={{ verticalAlign: "top" }}>
-        <Table.Td width={70}>
-          <ScoreBubble
-            size="md"
-            score={score}
-            evalDisplay={evalDisplay}
-            setEvalDisplay={setEvalDisplay}
-          />
-        </Table.Td>
+        {!single && (
+          <Table.Td width={70}>
+            <ScoreBubble
+              size="md"
+              score={score}
+              evalDisplay={evalDisplay}
+              setEvalDisplay={setEvalDisplay}
+            />
+          </Table.Td>
+        )}
         <Table.Td>
           <Flex
             direction="row"

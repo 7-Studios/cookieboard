@@ -31,6 +31,8 @@ export type OpponentSettings =
       engine: LocalEngine | null;
       go: GoMode;
       engineSettings?: EngineSettings;
+      /** Set for a computer opponent of a given level (see utils/botLevels). */
+      bot?: { name: string; elo: number | null; mistakeChance: number | null };
       timeUnit?: TimeType;
       incrementUnit?: TimeType;
     };

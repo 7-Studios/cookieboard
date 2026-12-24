@@ -20,7 +20,10 @@ import { TreeStateContext } from "./TreeStateContext";
 
 interface EvalChartProps {
   isAnalysing: boolean;
-  startAnalysis: () => void;
+  /** Only the graph, without the chart type switch and the accuracy per phase. */
+  compact?: boolean;
+  /** Called with the ply of a point picked on the graph. */
+  onJump?: (ply: number) => void;
 }
 
 /** Classifications that get a dot on the graph. */
@@ -60,7 +63,9 @@ function EvalChart(props: EvalChartProps) {
   const position = useStore(store, (s) => s.position);
   const goToMove = useStore(store, (s) => s.goToMove);
   const report = useStore(store, (s) => s.report.active ?? null);
-  const [chartType, setChartType] = useAtom(reportTypeAtom);
+  const { onJump } = props;
+  const [storedType, setChartType] = useAtom(reportTypeAtom);
+  const chartType = props.compact ? "CP" : storedType;
 
   const points = useMemo<Point[]>(() => {
     const out: Point[] = [];
@@ -135,8 +140,12 @@ function EvalChart(props: EvalChartProps) {
   while (currentIndex < position.length && position[currentIndex] === 0) currentIndex++;
 
   const onSelect = useCallback(
-    (i: number) => goToMove(points[i]?.path ?? [], { sound: true }),
-    [goToMove, points],
+    (i: number) => {
+      const path = points[i]?.path ?? [];
+      goToMove(path, { sound: true });
+      onJump?.(path.length);
+    },
+    [goToMove, points, onJump],
   );
 
   const renderTooltip = useCallback(
@@ -170,6 +179,19 @@ function EvalChart(props: EvalChartProps) {
     },
     [points, chartType, t],
   );
+
+  if (props.compact) {
+    return (
+      <EvalGraph
+        series={series}
+        markers={markers}
+        currentIndex={currentIndex}
+        height={110}
+        onSelect={onSelect}
+        renderTooltip={renderTooltip}
+      />
+    );
+  }
 
   const hasWdl = points.some((p) => p.wdl !== null);
 

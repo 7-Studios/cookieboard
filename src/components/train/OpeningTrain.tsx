@@ -1,33 +1,19 @@
 import type { DrawBrushes, DrawShape } from "@lichess-org/chessground/draw";
 import type { Key } from "@lichess-org/chessground/types";
-import {
-  Alert,
-  Box,
-  Button,
-  Group,
-  Loader,
-  Paper,
-  Portal,
-  ScrollArea,
-  SegmentedControl,
-  Stack,
-  Text,
-  UnstyledButton,
-} from "@mantine/core";
+import { ActionIcon, Alert, Box, Button, Group, Loader, Portal, Text } from "@mantine/core";
 import {
   IconArrowBackUp,
-  IconArrowLeft,
-  IconArrowsShuffle,
   IconArrowRight,
   IconArrowsExchange,
   IconBook,
   IconBulb,
-  IconChessKnight,
-  IconFlask,
+  IconChevronLeft,
   IconList,
   IconMicroscope,
+  IconPlayerPlay,
   IconPlayerTrackNext,
   IconRefresh,
+  IconSwitchVertical,
   IconTarget,
   IconTrophy,
 } from "@tabler/icons-react";
@@ -53,10 +39,15 @@ import {
 } from "@/chessground/arrows";
 import { Chessground, type ChessgroundRef } from "@/chessground/Chessground";
 import { BoardBadge } from "@/components/boards/BoardBadge";
+import { ControlButton } from "@/components/boards/BoardControls";
+import controls from "@/components/boards/BoardControls.module.css";
+import { BoardPanel, PanelContent, PanelMoves, PanelScroll } from "@/components/boards/BoardPanel";
+import EvalBar from "@/components/boards/EvalBar";
 import { CLASSIFICATION_COLORS } from "@/components/icons/classification/glyphs";
 import { ClassificationIcon } from "@/components/icons/classification/ClassificationIcon";
 import {
   activeTabAtom,
+  currentEvalOpenAtom,
   enginesAtom,
   moveHighlightAtom,
   showCoordinatesAtom,
@@ -73,9 +64,9 @@ import type { LocalEngine } from "@/utils/engines";
 import {
   bookKey,
   bookLines,
+  formatLine,
   type EngineLine,
   isBadMove,
-  OPENING_LEVELS,
   type OpeningBook,
   type OpeningLevel,
   pickOpponentMove,
@@ -87,21 +78,22 @@ import {
   type UserMoveRecord,
   withSan,
 } from "@/utils/openingTrainer";
+import { linePositions } from "@/utils/reports/linePositions";
 import { getTrainOutcome, pickTrainEngine } from "@/utils/train";
 import {
   findTrainOpening,
   findTrainVariation,
   BASE_VARIATION,
   pickTrainVariation,
-  RANDOM_VARIATION,
   TRAIN_OPENINGS,
   type TrainOpening,
 } from "@/utils/trainOpenings";
 import { treeIteratorMainLine } from "@/utils/treeReducer";
 import GameNotation from "../common/GameNotation";
 import MoveControls from "../common/MoveControls";
-import PieceComponent from "../common/Piece";
 import { TreeStateContext } from "../common/TreeStateContext";
+import { type OpeningProgress, OpeningPicker } from "./OpeningPicker";
+import own from "./OpeningTrain.module.css";
 import styles from "./Train.module.css";
 import { TrainModeSwitch } from "./TrainModeSwitch";
 
@@ -117,6 +109,8 @@ const LIVE_LINES = 6;
 const OPPONENT_DELAY_MS = 800;
 /** Pace of the opening's common first moves, played automatically at the start. */
 const PRELUDE_MS = 250;
+/** Pace of "Replay the line" while choosing an opening. */
+const REPLAY_MS = 550;
 /** How long a wrong theory move stays on the board before it is taken back. */
 const WRONG_UNDO_MS = 900;
 
@@ -138,8 +132,6 @@ const selectionFamily = atomFamily((tab: string) =>
   }),
 );
 
-/** Finished sessions and best accuracy per opening and per "opening/variation". */
-type OpeningProgress = Record<string, { sessions: number; best: number | null }>;
 const progressAtom = atomWithStorage<OpeningProgress>("train-opening-progress", {});
 
 type Feedback =
@@ -271,30 +263,6 @@ function formatEval(cp: number | undefined) {
   return `${pawns > 0 ? "+" : ""}${pawns.toFixed(1)}`;
 }
 
-/** The theory line as move-pair chips; the user's own moves stand out. */
-function LineChips({ line, side }: { line: string[]; side: Color }) {
-  const pairs: string[][] = [];
-  line.forEach((san, i) => {
-    if (i % 2 === 0) pairs.push([san]);
-    else pairs[pairs.length - 1].push(san);
-  });
-  const userIndex = side === "white" ? 0 : 1;
-  return (
-    <div className={styles.lineChips}>
-      {pairs.map((pair, n) => (
-        <span key={n} className={styles.lineChip}>
-          <span className={styles.lineNo}>{n + 1}.</span>
-          {pair.map((san, j) => (
-            <span key={j} className={j === userIndex ? styles.lineOwn : undefined}>
-              {san}
-            </span>
-          ))}
-        </span>
-      ))}
-    </div>
-  );
-}
-
 function OpeningTrain({ id }: { id: string }) {
   const { t } = useTranslation();
   const store = useContext(TreeStateContext)!;
@@ -322,6 +290,7 @@ function OpeningTrain({ id }: { id: string }) {
   const [engineError, setEngineError] = useState<string | null>(null);
   const [hint, setHint] = useState<{ fen: string; uci: string; san: string } | null>(null);
   const [progress, setProgress] = useAtom(progressAtom);
+  const [evalOpen, setEvalOpen] = useAtom(currentEvalOpenAtom);
   const setTabs = useSetAtom(tabsAtom);
   const setActiveTab = useSetAtom(activeTabAtom);
   const recordedSession = useRef<number | null>(null);
@@ -331,9 +300,25 @@ function OpeningTrain({ id }: { id: string }) {
   const variation = session.picking ? undefined : findTrainVariation(opening, session.variation);
   const line = variation?.line ?? opening.line;
   const theory = useMemo(() => theoryMoves({ line }), [line]);
-  // Picking: the opening whose variations are listed, or null for the opening list.
-  const [browsing, setBrowsing] = useState<string | null>(null);
-  const browsed = findTrainOpening(browsing);
+  const [flipped, setFlipped] = useState(false);
+
+  // Picking: the board shows the chosen line, at its end unless it is being replayed.
+  const choice = selection.variations?.[opening.id] ?? BASE_VARIATION;
+  const previewLine = (session.picking && findTrainVariation(opening, choice)?.line) || line;
+  const preview = useMemo(
+    () => (session.picking ? linePositions(INITIAL_FEN, previewLine) : []),
+    [session.picking, previewLine],
+  );
+  const [replayPly, setReplayPly] = useState<number | null>(null);
+  const previewPly = replayPly ?? preview.length;
+  useEffect(() => {
+    if (replayPly === null) return;
+    const timer = setTimeout(
+      () => setReplayPly(replayPly < preview.length ? replayPly + 1 : null),
+      REPLAY_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [replayPly, preview.length]);
   const book = useOpeningBook(opening.id);
   const userColor: Color = opening.side;
   const playing = !session.picking;
@@ -368,7 +353,9 @@ function OpeningTrain({ id }: { id: string }) {
   const forwarding = playing && explore === null && plies < prelude;
   const opponentColor: Color = opening.side === "white" ? "black" : "white";
   const currentNode = mainLine.find((n) => equal(n.position, position))?.node ?? end.node;
-  const [pos] = positionFromFen(currentNode.fen);
+  const shown = session.picking ? preview[previewPly - 1] : undefined;
+  const boardFen = shown?.fen ?? currentNode.fen;
+  const [pos] = positionFromFen(boardFen);
 
   // --- Engine and book ------------------------------------------------------
 
@@ -439,7 +426,8 @@ function OpeningTrain({ id }: { id: string }) {
       session.opening === openingId ? session.variation : undefined,
     );
     cancelAll();
-    setBrowsing(null);
+    setReplayPly(null);
+    setFlipped(false);
     setSelection((s) => ({
       ...s,
       opening: openingId,
@@ -936,7 +924,7 @@ function OpeningTrain({ id }: { id: string }) {
 
   // --- Board ----------------------------------------------------------------------
 
-  const orientation = userColor;
+  const orientation: Color = flipped ? (userColor === "white" ? "black" : "white") : userColor;
   const arrow = (uci: string, color: string): DrawShape | null => {
     const m = parseUci(uci);
     if (!m || !("from" in m)) return null;
@@ -1133,134 +1121,13 @@ function OpeningTrain({ id }: { id: string }) {
     };
   })();
 
-  const phaseLabel =
-    explore !== null
-      ? t("Train.Openings.ExploreTag")
-      : inTheory
-        ? t("Train.Openings.TheoryPhase", {
-            n: Math.min(theory.length, plies + 1),
-            total: theory.length,
-          })
-        : t("Train.Openings.FreePhase", { n: Math.floor(plies / 2) + 1 });
+  /** The theory in full moves, for the progress bar. */
+  const theoryTotal = Math.ceil(theory.length / 2);
+  const moveNumber = Math.floor(plies / 2) + 1;
 
-  const whiteOpenings = TRAIN_OPENINGS.filter((o) => o.side === "white");
-  const blackOpenings = TRAIN_OPENINGS.filter((o) => o.side === "black");
-
-  const openingCard = (o: TrainOpening) => (
-    <UnstyledButton
-      key={o.id}
-      className={styles.drill}
-      data-active={selection.opening === o.id || undefined}
-      disabled={!engine}
-      onClick={() => (o.variations.length > 0 ? setBrowsing(o.id) : start(o.id))}
-    >
-      <div className={styles.drillPieces}>
-        <PieceComponent piece={{ role: "knight", color: o.side }} size={34} />
-      </div>
-      <div style={{ minWidth: 0 }}>
-        <div className={styles.drillTitle}>
-          {t(`Train.Opening.${o.id}`, { defaultValue: o.name })}
-        </div>
-        <LineChips line={o.line} side={o.side} />
-        <div className={styles.drillMeta} style={{ marginTop: 6 }}>
-          {[
-            o.variations.length > 0 &&
-              t("Train.Openings.VariationCount", { count: o.variations.length }),
-            progressText(o.id),
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </div>
-      </div>
-    </UnstyledButton>
-  );
-
-  function progressText(key: string) {
-    const p = progress[key];
-    if (!p) return "";
-    return p.best === null
-      ? t("Train.Openings.Progress.Sessions", { count: p.sessions })
-      : t("Train.Openings.Progress.Best", { count: p.sessions, best: Math.round(p.best) });
-  }
-
-  const variationCard = (
-    o: TrainOpening,
-    v: TrainOpening["variations"][number] | typeof BASE_VARIATION | null,
-  ) => {
-    if (v === BASE_VARIATION) {
-      return (
-        <UnstyledButton
-          key={BASE_VARIATION}
-          className={styles.drill}
-          data-active={
-            (selection.variations?.[o.id] ?? BASE_VARIATION) === BASE_VARIATION || undefined
-          }
-          disabled={!engine}
-          onClick={() => start(o.id, BASE_VARIATION)}
-        >
-          <div className={styles.drillPieces}>
-            <PieceComponent piece={{ role: "knight", color: o.side }} size={34} />
-          </div>
-          <div style={{ minWidth: 0 }}>
-            <div className={styles.drillTitle}>{t("Train.Openings.BaseMode")}</div>
-            <LineChips line={o.line} side={o.side} />
-            <div className={styles.drillMeta} style={{ marginTop: 6 }}>
-              {[t("Train.Openings.BaseModeDesc"), progressText(`${o.id}/${BASE_VARIATION}`)]
-                .filter(Boolean)
-                .join(" · ")}
-            </div>
-          </div>
-        </UnstyledButton>
-      );
-    }
-    const choice = v?.id ?? RANDOM_VARIATION;
-    const meta = v ? progressText(`${o.id}/${v.id}`) : "";
-    return (
-      <UnstyledButton
-        key={choice}
-        className={styles.drill}
-        data-active={(selection.variations?.[o.id] ?? BASE_VARIATION) === choice || undefined}
-        disabled={!engine}
-        onClick={() => start(o.id, choice)}
-      >
-        <div className={styles.drillPieces}>
-          {v ? (
-            <PieceComponent piece={{ role: "knight", color: o.side }} size={34} />
-          ) : (
-            <div className={styles.randomIcon}>
-              <IconArrowsShuffle size={20} />
-            </div>
-          )}
-        </div>
-        <div style={{ minWidth: 0 }}>
-          <div className={styles.drillTitle}>
-            {v ? variationName(o, v) : t("Train.Openings.RandomVariation")}
-          </div>
-          {v ? (
-            <LineChips line={v.line} side={o.side} />
-          ) : (
-            <div className={styles.drillMeta}>{t("Train.Openings.RandomVariationDesc")}</div>
-          )}
-          {meta && (
-            <div className={styles.drillMeta} style={{ marginTop: 6 }}>
-              {meta}
-            </div>
-          )}
-        </div>
-      </UnstyledButton>
-    );
-  };
-
-  const levelControl = (
-    <SegmentedControl
-      fullWidth
-      radius="xl"
-      size="xs"
-      value={selection.level}
-      onChange={(v) => setSelection((s) => ({ ...s, level: v as OpeningLevel }))}
-      data={OPENING_LEVELS.map((l) => ({ value: l, label: t(`Train.Openings.Level.${l}`) }))}
-    />
-  );
+  /** Evaluation of the position on the board, when the book or the engine has it. */
+  const value = playing ? peekLines(currentNode.fen)?.[0]?.score.value : undefined;
+  const score = value ? { value, wdl: null } : null;
 
   const counts = CLASSIFICATIONS.filter((c) => (summary.counts[c] ?? 0) > 0);
 
@@ -1268,161 +1135,231 @@ function OpeningTrain({ id }: { id: string }) {
     <>
       <Portal target="#left" style={{ height: "100%" }}>
         <Box w="100%" h="100%" style={{ containerType: "size" }}>
-          <Box
-            ref={boardBoxRef}
-            className={classes.chessboard}
-            data-board-frame=""
-            style={{ maxWidth: "100cqh" }}
-            data-explore={explore !== null || undefined}
-            onClick={clearShapes}
-          >
-            <Chessground
-              ref={cgRef}
-              onPremove={playUserMove}
-              animation={{ enabled: true }}
-              coordinates={showCoordinates !== "no"}
-              coordinatesOnSquares={showCoordinates === "all"}
-              orientation={orientation}
-              drawable={{
-                enabled: true,
-                visible: true,
-                defaultSnapToValidMove: snapArrows,
-                autoShapes: shapes,
-                // As on the analysis board: the node keeps the shapes, chessground's own list stays empty.
-                shapes: [],
-                brushes: DRAWING_BRUSHES as unknown as DrawBrushes,
-                onChange: (drawn) => setShapes(drawn),
-              }}
-              movable={{
-                free: false,
-                color: canMove ? (replacing ? opponentColor : userColor) : undefined,
-                dests,
-                showDests,
-                events: {
-                  after: (orig, dest) => {
-                    playUserMove({ from: parseSquare(orig)!, to: parseSquare(dest)! });
-                  },
-                },
-              }}
-              premovable={{ enabled: canMove }}
-              lastMove={
-                moveHighlight && currentNode.move ? chessgroundMove(currentNode.move) : undefined
-              }
-              turnColor={pos?.turn ?? "white"}
-              fen={currentNode.fen}
-              check={pos?.isCheck() ? pos.turn : false}
-            />
-            <BoardBadge
-              classification={badge}
-              square={badgeSquare}
-              orientation={orientation}
-              containerRef={boardBoxRef}
-            />
-          </Box>
-        </Box>
-      </Portal>
-      <Portal target="#topRight" style={{ height: "100%" }}>
-        <Paper h="100%" withBorder p="md" style={{ overflow: "hidden" }}>
-          <ScrollArea h="100%" offsetScrollbars>
-            <Stack gap="md">
-              <TrainModeSwitch id={id} />
-
-              {!engine && (
-                <Alert color="yellow" title={t("Train.NoEngine.Title")}>
-                  <Text size="sm">
-                    {t("Train.Openings.NoEngineDesc")}{" "}
-                    <Link to="/engines">{t("Train.NoEngine.Link")}</Link>
-                  </Text>
-                </Alert>
-              )}
-
-              {!playing && browsed ? (
+          <div className={own.frame}>
+            <div className={own.bar}>
+              {playing ? (
                 <>
-                  <Button
-                    variant="subtle"
-                    color="gray"
-                    radius="xl"
-                    size="compact-sm"
-                    leftSection={<IconArrowLeft size={16} />}
-                    onClick={() => setBrowsing(null)}
-                    style={{ alignSelf: "flex-start" }}
-                  >
-                    {t("Train.Openings.Back")}
-                  </Button>
-                  <div>
-                    <div className={styles.drillTitle}>{openingName(browsed)}</div>
-                    <div className={styles.drillMeta}>
-                      {t(`Train.Opening.${browsed.id}.Desc`, {
-                        defaultValue: browsed.description,
-                      })}
-                    </div>
-                  </div>
-                  <Stack gap={6}>
-                    <span className={styles.sectionLabel}>{t("Train.Openings.Level")}</span>
-                    {levelControl}
-                  </Stack>
-                  <Stack gap={6}>
-                    <span className={styles.sectionLabel}>{t("Train.Openings.BaseSection")}</span>
-                    <div className={styles.openings}>{variationCard(browsed, BASE_VARIATION)}</div>
-                  </Stack>
-                  <Stack gap={6}>
-                    <span className={styles.sectionLabel}>{t("Train.Openings.Variations")}</span>
-                    <div className={styles.openings}>
-                      {variationCard(browsed, null)}
-                      {browsed.variations.map((v) => variationCard(browsed, v))}
-                    </div>
-                  </Stack>
-                </>
-              ) : !playing ? (
-                <>
-                  <Stack gap={6}>
-                    <span className={styles.sectionLabel}>{t("Train.Openings.AsWhite")}</span>
-                    <div className={styles.openings}>{whiteOpenings.map(openingCard)}</div>
-                  </Stack>
-                  <Stack gap={6}>
-                    <span className={styles.sectionLabel}>{t("Train.Openings.AsBlack")}</span>
-                    <div className={styles.openings}>{blackOpenings.map(openingCard)}</div>
-                  </Stack>
+                  <Text fw={600}>{engine?.name ?? "Stockfish"}</Text>
                   <Text size="sm" c="dimmed">
-                    {t("Train.Openings.HowItWorks")}
+                    {t(`Train.Openings.Level.${selection.level}`)}
                   </Text>
                 </>
               ) : (
                 <>
-                  <Button
-                    variant="subtle"
-                    color="gray"
-                    radius="xl"
-                    size="compact-sm"
-                    leftSection={<IconArrowLeft size={16} />}
+                  <Text fw={600}>{openingName(opening)}</Text>
+                  <Text size="sm" c="dimmed" truncate>
+                    {formatLine(previewLine)}
+                  </Text>
+                </>
+              )}
+            </div>
+            <div className={own.board}>
+              <div className={own.eval} onClick={() => !evalOpen && setEvalOpen(true)}>
+                {playing && evalOpen && <EvalBar score={score} orientation={orientation} />}
+              </div>
+              <Box
+                ref={boardBoxRef}
+                className={classes.chessboard}
+                data-board-frame=""
+                data-explore={explore !== null || undefined}
+                onClick={clearShapes}
+              >
+                <Chessground
+                  ref={cgRef}
+                  onPremove={playUserMove}
+                  animation={{ enabled: true }}
+                  coordinates={showCoordinates !== "no"}
+                  coordinatesOnSquares={showCoordinates === "all"}
+                  orientation={orientation}
+                  drawable={{
+                    enabled: true,
+                    visible: true,
+                    defaultSnapToValidMove: snapArrows,
+                    autoShapes: shapes,
+                    // As on the analysis board: the node keeps the shapes, chessground's own list stays empty.
+                    shapes: [],
+                    brushes: DRAWING_BRUSHES as unknown as DrawBrushes,
+                    onChange: (drawn) => setShapes(drawn),
+                  }}
+                  movable={{
+                    free: false,
+                    color: canMove ? (replacing ? opponentColor : userColor) : undefined,
+                    dests,
+                    showDests,
+                    events: {
+                      after: (orig, dest) => {
+                        playUserMove({ from: parseSquare(orig)!, to: parseSquare(dest)! });
+                      },
+                    },
+                  }}
+                  premovable={{ enabled: canMove }}
+                  lastMove={
+                    !moveHighlight
+                      ? undefined
+                      : shown
+                        ? [shown.from, shown.to]
+                        : currentNode.move
+                          ? chessgroundMove(currentNode.move)
+                          : undefined
+                  }
+                  turnColor={pos?.turn ?? "white"}
+                  fen={boardFen}
+                  check={pos?.isCheck() ? pos.turn : false}
+                />
+                <BoardBadge
+                  classification={badge}
+                  square={badgeSquare}
+                  orientation={orientation}
+                  containerRef={boardBoxRef}
+                />
+              </Box>
+            </div>
+            <div className={own.bar}>
+              <Text fw={600}>
+                {playing
+                  ? t("Review.You")
+                  : t(
+                      userColor === "white" ? "Train.Openings.YouWhite" : "Train.Openings.YouBlack",
+                    )}
+              </Text>
+              {playing && (
+                <Text size="sm" c="dimmed">
+                  {t(userColor === "white" ? "Fen.White" : "Fen.Black")}
+                </Text>
+              )}
+            </div>
+            <div className={own.controls}>
+              <div className={controls.row}>
+                {playing ? (
+                  <>
+                    <ControlButton
+                      icon={<IconArrowBackUp size={17} />}
+                      label={t("Train.TakeBack")}
+                      disabled={!!session.end || awaitingChoice || lastUserPly === null}
+                      onClick={takeBack}
+                    />
+                    <ControlButton
+                      icon={<IconRefresh size={17} />}
+                      label={t("Train.Restart")}
+                      onClick={() => start(opening.id, session.choice)}
+                    />
+                    <ControlButton
+                      icon={<IconArrowsExchange size={17} />}
+                      label={t("Train.Openings.Replace")}
+                      disabled={explore !== null || replaceablePly === null}
+                      onClick={replaceOpponentMove}
+                    />
+                  </>
+                ) : (
+                  <ControlButton
+                    icon={<IconPlayerPlay size={17} />}
+                    label={t("Train.Openings.Replay")}
+                    onClick={() => setReplayPly(0)}
+                  />
+                )}
+                <ControlButton
+                  icon={<IconSwitchVertical size={17} />}
+                  label={t("Board.Controls.Flip")}
+                  onClick={() => setFlipped((f) => !f)}
+                />
+              </div>
+            </div>
+          </div>
+        </Box>
+      </Portal>
+      <Portal target="#topRight" style={{ height: "100%" }}>
+        <BoardPanel>
+          {!playing && <TrainModeSwitch id={id} />}
+          {!engine && (
+            <Alert color="yellow" title={t("Train.NoEngine.Title")} style={{ flexShrink: 0 }}>
+              <Text size="sm">
+                {t("Train.Openings.NoEngineDesc")}{" "}
+                <Link to="/engines">{t("Train.NoEngine.Link")}</Link>
+              </Text>
+            </Alert>
+          )}
+          {!playing ? (
+            <OpeningPicker
+              opening={opening}
+              choice={choice}
+              level={selection.level}
+              progress={progress}
+              disabled={!engine}
+              onOpening={(openingId) => {
+                setReplayPly(null);
+                setFlipped(false);
+                setSelection((s) => ({ ...s, opening: openingId }));
+              }}
+              onChoice={(picked) => {
+                setReplayPly(null);
+                setSelection((s) => ({
+                  ...s,
+                  variations: { ...s.variations, [opening.id]: picked },
+                }));
+              }}
+              onLevel={(level) => setSelection((s) => ({ ...s, level }))}
+              onStart={() => start(opening.id, choice)}
+            />
+          ) : (
+            <>
+              <PanelContent>
+                <div className={own.header}>
+                  <ActionIcon
+                    variant="default"
+                    size={40}
+                    radius="sm"
+                    aria-label={t("Train.Openings.Back")}
                     onClick={choose}
-                    style={{ alignSelf: "flex-start" }}
                   >
-                    {t("Train.Openings.Back")}
-                  </Button>
-                  <div className={styles.drill} data-active>
-                    <div className={styles.drillPieces}>
-                      <PieceComponent piece={{ role: "knight", color: opening.side }} size={34} />
-                    </div>
-                    <div style={{ minWidth: 0, flex: 1 }}>
-                      <div className={styles.drillTitle}>{openingName(opening)}</div>
-                      {variation && (
-                        <div className={styles.variationName}>
-                          {variationName(opening, variation)}
-                        </div>
-                      )}
-                      <div className={styles.drillMeta}>
-                        {variation
-                          ? t(`Train.Variation.${opening.id}.${variation.id}.Desc`, {
-                              defaultValue: variation.description,
-                            })
-                          : t(`Train.Opening.${opening.id}.Desc`, {
-                              defaultValue: opening.description,
-                            })}
-                      </div>
-                    </div>
+                    <IconChevronLeft size={18} />
+                  </ActionIcon>
+                  <div style={{ minWidth: 0 }}>
+                    <h2 className={own.title}>
+                      {variation ? variationName(opening, variation) : openingName(opening)}
+                    </h2>
+                    <Text size="sm" c="dimmed">
+                      {variation ? openingName(opening) : t("Train.Openings.MainLine")}
+                    </Text>
                   </div>
-
+                </div>
+                {!session.end && (
+                  <div>
+                    <Group justify="space-between">
+                      <Text size="sm" fw={600}>
+                        {t(
+                          explore !== null
+                            ? "Train.Openings.ExploreTag"
+                            : inTheory
+                              ? "Train.Openings.Theory"
+                              : "Train.Openings.FreePlay",
+                        )}
+                      </Text>
+                      <Text size="sm" c="dimmed">
+                        {inTheory
+                          ? t("Train.Openings.MoveOf", { n: moveNumber, total: theoryTotal })
+                          : t("Train.Openings.FreePhase", { n: moveNumber })}
+                      </Text>
+                    </Group>
+                    {explore === null && (
+                      <div className={own.progress}>
+                        {Array.from({ length: theoryTotal }, (_, i) => (
+                          <span
+                            key={i}
+                            className={own.step}
+                            data-state={
+                              !inTheory || i < moveNumber - 1
+                                ? "done"
+                                : i === moveNumber - 1
+                                  ? "current"
+                                  : undefined
+                            }
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+                <PanelScroll>
                   {session.end ? (
                     <div
                       className={styles.status}
@@ -1505,24 +1442,10 @@ function OpeningTrain({ id }: { id: string }) {
                       className={styles.status}
                       style={{ "--status-color": status.color } as CSSProperties}
                     >
-                      <Group justify="space-between" wrap="nowrap" gap="xs">
-                        <div className={styles.statusTitle}>
-                          {status.icon}
-                          {status.title}
-                        </div>
-                        <Group gap={6} wrap="nowrap">
-                          {explore !== null ? (
-                            <IconFlask size={14} color="var(--cb-text-secondary)" />
-                          ) : inTheory ? (
-                            <IconBook size={14} color="var(--cb-text-secondary)" />
-                          ) : (
-                            <IconChessKnight size={14} color="var(--cb-text-secondary)" />
-                          )}
-                          <Text size="xs" c="dimmed" fw={600} style={{ whiteSpace: "nowrap" }}>
-                            {phaseLabel}
-                          </Text>
-                        </Group>
-                      </Group>
+                      <div className={styles.statusTitle}>
+                        {status.icon}
+                        {status.title}
+                      </div>
                       {status.text && (
                         <Text size="sm" c="dimmed" mt={4}>
                           {status.text}
@@ -1535,114 +1458,57 @@ function OpeningTrain({ id }: { id: string }) {
                       )}
                     </div>
                   )}
-
-                  {!session.end && awaitingChoice && (
-                    <Group gap="xs" grow>
-                      <Button
-                        radius="xl"
-                        leftSection={<IconArrowBackUp size={16} />}
-                        onClick={tryAgain}
-                      >
-                        {t("Train.Openings.TryAgain")}
-                      </Button>
-                      <Button
-                        variant="default"
-                        radius="xl"
-                        rightSection={<IconArrowRight size={16} />}
-                        onClick={acknowledge}
-                      >
-                        {t("Train.Openings.Continue")}
-                      </Button>
-                    </Group>
-                  )}
-
-                  {!session.end && !awaitingChoice && (
-                    <Group gap="xs" grow>
-                      <Button
-                        variant="default"
-                        radius="xl"
-                        leftSection={<IconArrowBackUp size={16} />}
-                        onClick={takeBack}
-                        disabled={lastUserPly === null}
-                      >
-                        {t("Train.TakeBack")}
-                      </Button>
+                </PanelScroll>
+                {!session.end && awaitingChoice && (
+                  <Group gap="xs" grow>
+                    <Button leftSection={<IconArrowBackUp size={16} />} onClick={tryAgain}>
+                      {t("Train.Openings.TryAgain")}
+                    </Button>
+                    <Button
+                      variant="default"
+                      rightSection={<IconArrowRight size={16} />}
+                      onClick={acknowledge}
+                    >
+                      {t("Train.Openings.Continue")}
+                    </Button>
+                  </Group>
+                )}
+                {!session.end && !awaitingChoice && (
+                  <Group gap="xs" grow>
+                    <Button
+                      variant="default"
+                      leftSection={<IconBulb size={17} />}
+                      onClick={showHint}
+                      disabled={!userTurn || !atEnd || paused}
+                    >
+                      {hint && hint.fen === endFen
+                        ? t("Train.Openings.HintShown", { san: hint.san })
+                        : t("Train.Openings.ShowHint")}
+                    </Button>
+                    {explore !== null && (
                       <Button
                         variant="default"
-                        radius="xl"
-                        leftSection={<IconBulb size={16} />}
-                        onClick={showHint}
-                        disabled={!userTurn || !atEnd || paused}
+                        leftSection={<IconBook size={16} />}
+                        onClick={backToTraining}
                       >
-                        {t("Train.Openings.Hint")}
-                        {session.hints > 0 ? ` (${session.hints})` : ""}
+                        {t("Train.Openings.BackToTraining")}
                       </Button>
-                      <Button
-                        variant="default"
-                        radius="xl"
-                        leftSection={<IconRefresh size={16} />}
-                        onClick={() => start(opening.id, session.choice)}
-                      >
-                        {t("Train.Restart")}
-                      </Button>
-                    </Group>
-                  )}
-
-                  {!session.end && !awaitingChoice && (
-                    <Group gap="xs" grow>
-                      {explore === null ? (
-                        <Button
-                          variant="light"
-                          radius="xl"
-                          leftSection={<IconArrowsExchange size={16} />}
-                          onClick={replaceOpponentMove}
-                          disabled={replaceablePly === null}
-                        >
-                          {t("Train.Openings.Replace")}
-                        </Button>
-                      ) : (
-                        <Button
-                          variant="default"
-                          radius="xl"
-                          leftSection={<IconBook size={16} />}
-                          onClick={backToTraining}
-                        >
-                          {t("Train.Openings.BackToTraining")}
-                        </Button>
-                      )}
-                    </Group>
-                  )}
-
-                  <div className={styles.help}>
-                    <Group justify="space-between" wrap="nowrap" gap="xs">
-                      <Text size="sm" fw={600} truncate>
-                        {t("Train.Openings.Level")}: {t(`Train.Openings.Level.${selection.level}`)}
-                      </Text>
-                      <Group gap={6} wrap="nowrap">
-                        {hint && hint.fen === endFen && (
-                          <Text size="xs" fw={600} c="dimmed" style={{ whiteSpace: "nowrap" }}>
-                            {t("Train.Openings.HintShown", { san: hint.san })}
-                          </Text>
-                        )}
-                        {lastEval !== undefined && (
-                          <span className={styles.evalPill}>{formatEval(lastEval)}</span>
-                        )}
-                      </Group>
-                    </Group>
-                  </div>
-                </>
-              )}
-            </Stack>
-          </ScrollArea>
-        </Paper>
-      </Portal>
-      <Portal target="#bottomRight" style={{ height: "100%" }}>
-        <Stack h="100%" gap="xs">
-          <Stack flex={1} gap="xs" mih={0}>
-            <GameNotation analysisBoard />
-            <MoveControls readOnly />
-          </Stack>
-        </Stack>
+                    )}
+                  </Group>
+                )}
+              </PanelContent>
+              <PanelMoves>
+                <GameNotation analysisBoard />
+                {inTheory && !session.end && (
+                  <Text size="sm" c="dimmed">
+                    {t("Train.Openings.TheoryNote", { n: theoryTotal })}
+                  </Text>
+                )}
+                <MoveControls readOnly />
+              </PanelMoves>
+            </>
+          )}
+        </BoardPanel>
       </Portal>
     </>
   );

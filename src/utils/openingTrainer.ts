@@ -305,3 +305,8 @@ export function withSan(lines: EngineLine[], fen: string): EngineLine[] {
         return { ...line, sanMoves: [makeSan(pos.value, move), ...line.sanMoves.slice(1)] };
     });
 }
+
+/** A line as text: "1. e4 e5 2. Nf3". */
+export function formatLine(line: string[]): string {
+    return line.map((san, i) => (i % 2 === 0 ? `${i / 2 + 1}. ${san}` : san)).join(" ");
+}

@@ -289,12 +289,11 @@ export default function BoardsPage() {
   );
 }
 
-type ViewId = "left" | "topRight" | "bottomRight";
+type ViewId = "left" | "topRight";
 
 const fullLayout: { [viewId: string]: ReactNode } = {
   left: <div id="left" />,
   topRight: <div id="topRight" />,
-  bottomRight: <div id="bottomRight" />,
 };
 
 interface WindowsState {
@@ -304,11 +303,8 @@ interface WindowsState {
 const defaultWideNode: MosaicNode<ViewId> = {
   direction: "row",
   first: "left",
-  second: {
-    direction: "column",
-    first: "topRight",
-    second: "bottomRight",
-  },
+  second: "topRight",
+  splitPercentage: 60,
 };
 
 const defaultCompactNode: MosaicNode<ViewId> = {
@@ -318,11 +314,11 @@ const defaultCompactNode: MosaicNode<ViewId> = {
   splitPercentage: 50,
 };
 
-const windowsStateAtom = atomWithStorage<WindowsState>("windowsState", {
+const windowsStateAtom = atomWithStorage<WindowsState>("board-layout", {
   currentNode: defaultWideNode,
 });
 
-const compactWindowsStateAtom = atomWithStorage<WindowsState>("compactWindowsState", {
+const compactWindowsStateAtom = atomWithStorage<WindowsState>("board-layout-compact", {
   currentNode: defaultCompactNode,
 });
 
@@ -363,7 +359,7 @@ function TabSwitch({ tab }: { tab: Tab }) {
               renderTile={(id) => fullLayout[id]}
               value={currentLayoutNode}
               onChange={handleLayoutChange}
-              resize={{ minimumPaneSizePercentage: 0 }}
+              resize={{ minimumPaneSizePercentage: 20 }}
             />
             <BoardGame />
           </TreeStateProvider>
@@ -374,7 +370,7 @@ function TabSwitch({ tab }: { tab: Tab }) {
               renderTile={(id) => fullLayout[id]}
               value={currentLayoutNode}
               onChange={handleLayoutChange}
-              resize={{ minimumPaneSizePercentage: 0 }}
+              resize={{ minimumPaneSizePercentage: 20 }}
             />
             <BoardAnalysis />
           </TreeStateProvider>
@@ -385,7 +381,7 @@ function TabSwitch({ tab }: { tab: Tab }) {
               renderTile={(id) => fullLayout[id]}
               value={currentLayoutNode}
               onChange={handleLayoutChange}
-              resize={{ minimumPaneSizePercentage: 0 }}
+              resize={{ minimumPaneSizePercentage: 20 }}
             />
             <Train id={tab.value} />
           </TreeStateProvider>

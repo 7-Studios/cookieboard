@@ -16,3 +16,6 @@ export interface LinePreview {
     score: BestMoves["score"];
 }
 export const linePreviewAtom = atom<LinePreview | null>(null);
+
+/** While the player looks for a better move themself, the board does not show the best one. */
+export const hideBestMoveAtom = atom(false);

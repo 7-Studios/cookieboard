@@ -1,18 +1,17 @@
 import {
   ActionIcon,
   Box,
-  Divider,
   Group,
+  Menu,
   Overlay,
-  Paper,
   ScrollArea,
   Stack,
   Table,
   Text,
-  Tooltip,
 } from "@mantine/core";
 import { useColorScheme } from "@mantine/hooks";
 import {
+  IconAdjustmentsHorizontal,
   IconArrowRight,
   IconArrowsSplit,
   IconArticle,
@@ -45,20 +44,13 @@ import { keyMapAtom } from "@/state/keybinds";
 import { notationSegments, visibleVariations } from "@/utils/reports/variations";
 import { formatScore } from "@/utils/score";
 import { getNodeAtPath } from "@/utils/treeReducer";
+import { SnapshotMenuItem } from "@/components/boards/BoardControls";
 import CompleteMoveCell from "./CompleteMoveCell";
 import styles from "./GameNotation.module.css";
 import OpeningName from "./OpeningName";
 import { makeLan } from "@/utils/chess";
 
-function GameNotation({
-  topBar,
-  controls,
-  analysisBoard,
-}: {
-  analysisBoard?: boolean;
-  topBar?: boolean;
-  controls?: React.ReactNode;
-}) {
+function GameNotation({ topBar, analysisBoard }: { analysisBoard?: boolean; topBar?: boolean }) {
   const store = useContext(TreeStateContext)!;
   const currentFen = useStore(store, (s) => s.currentNode().fen);
   const copyPgn = useStore(store, (s) => s.copyPgn);
@@ -97,65 +89,55 @@ function GameNotation({
   useHotkeys(keyMap.COPY_PGN.keys, () => copyPgn());
 
   return (
-    <Paper withBorder flex={1} style={{ position: "relative", overflow: "hidden" }}>
-      <Group h="100%" wrap="nowrap" align="stretch" gap={0}>
-        {controls && (
-          <>
-            <ScrollArea type="never" py="md" mx="xs" style={{ flexShrink: 0 }}>
-              {controls}
-            </ScrollArea>
-            <Divider orientation="vertical" />
-          </>
-        )}
-        <Stack h="100%" gap={0} style={{ flex: 1, minWidth: 0 }}>
-          {topBar && <NotationHeader analysisBoard={analysisBoard} />}
-          <ScrollArea flex={1} offsetScrollbars scrollbars="y" viewportRef={viewport}>
-            <Stack gap="xs">
-              <Box>
-                {invisible && (
-                  <Overlay
-                    backgroundOpacity={0.6}
-                    color={colorScheme === "dark" ? "#1a1b1e" : undefined}
-                    blur={8}
-                    zIndex={2}
-                  />
-                )}
-                {showComments && rootComment && (
-                  <Box p="sm" fz="sm">
-                    <Comment comment={rootComment} />
-                  </Box>
-                )}
-                {tableView ? (
-                  // Without the header, the first row would touch the rounded top edge.
-                  <Box pt={topBar ? 0 : "xs"}>
-                    <TableNotation targetRef={targetRef} />
-                  </Box>
-                ) : (
-                  <Box pt="md" px="sm">
-                    <RenderVariationTree targetRef={targetRef} nodePath={[]} depth={0} first />
-                  </Box>
-                )}
-              </Box>
-              <Box pb="md">
-                {headers.result !== "*" && (
-                  <Text ta="center">
-                    {headers.result}
-                    <br />
-                    <Text span fs="italic">
-                      {headers.result === "1/2-1/2"
-                        ? "Draw"
-                        : headers.result === "1-0"
-                          ? "White wins"
-                          : "Black wins"}
-                    </Text>
+    <Box flex={1} mih={0} style={{ position: "relative", overflow: "hidden" }}>
+      <Stack h="100%" gap={0} style={{ minWidth: 0 }}>
+        {topBar && <NotationHeader analysisBoard={analysisBoard} />}
+        <ScrollArea flex={1} offsetScrollbars scrollbars="y" viewportRef={viewport}>
+          <Stack gap="xs">
+            <Box>
+              {invisible && (
+                <Overlay
+                  backgroundOpacity={0.6}
+                  color={colorScheme === "dark" ? "#1a1b1e" : undefined}
+                  blur={8}
+                  zIndex={2}
+                />
+              )}
+              {showComments && rootComment && (
+                <Box p="sm" fz="sm">
+                  <Comment comment={rootComment} />
+                </Box>
+              )}
+              {tableView ? (
+                // Without the header, the first row would touch the rounded top edge.
+                <Box pt={topBar ? 0 : "xs"}>
+                  <TableNotation targetRef={targetRef} />
+                </Box>
+              ) : (
+                <Box pt="md" px="sm">
+                  <RenderVariationTree targetRef={targetRef} nodePath={[]} depth={0} first />
+                </Box>
+              )}
+            </Box>
+            <Box pb="md">
+              {headers.result !== "*" && (
+                <Text ta="center">
+                  {headers.result}
+                  <br />
+                  <Text span fs="italic">
+                    {headers.result === "1/2-1/2"
+                      ? "Draw"
+                      : headers.result === "1-0"
+                        ? "White wins"
+                        : "Black wins"}
                   </Text>
-                )}
-              </Box>
-            </Stack>
-          </ScrollArea>
-        </Stack>
-      </Group>
-    </Paper>
+                </Text>
+              )}
+            </Box>
+          </Stack>
+        </ScrollArea>
+      </Stack>
+    </Box>
   );
 }
 
@@ -165,37 +147,49 @@ function NotationHeader({ analysisBoard }: { analysisBoard?: boolean }) {
   const [showComments, setShowComments] = useAtom(currentShowCommentsAtom);
   const [showVariations, setShowVariations] = useAtom(currentShowVariationsAtom);
   const [tableView, setTableView] = useAtom(analysisBoard ? analysisTableViewAtom : tableViewAtom);
+  const option = (
+    Icon: typeof IconEye,
+    label: string,
+    toggle: (update: (value: boolean) => boolean) => void,
+  ) => (
+    <Menu.Item leftSection={<Icon size={16} />} onClick={() => toggle((v) => !v)}>
+      {label}
+    </Menu.Item>
+  );
   return (
-    <Stack gap="xs" pt="xs">
-      <Group justify="space-between" px="sm">
-        <OpeningName />
-        <Group gap="sm">
-          <Tooltip label={invisible ? t("Notation.ShowMoves") : t("Notation.HideMoves")}>
-            <ActionIcon onClick={() => setInvisible((v) => !v)}>
-              {invisible ? <IconEyeOff size="1rem" /> : <IconEye size="1rem" />}
-            </ActionIcon>
-          </Tooltip>
-          <Tooltip label={tableView ? t("Notation.NormalView") : t("Notation.TableView")}>
-            <ActionIcon onClick={() => setTableView((v) => !v)}>
-              {tableView ? <IconList size="1rem" /> : <IconLayoutList size="1rem" />}
-            </ActionIcon>
-          </Tooltip>
-          <Tooltip label={showComments ? t("Notation.HideComments") : t("Notation.ShowComments")}>
-            <ActionIcon onClick={() => setShowComments((v) => !v)}>
-              {showComments ? <IconArticle size="1rem" /> : <IconArticleOff size="1rem" />}
-            </ActionIcon>
-          </Tooltip>
-          <Tooltip
-            label={showVariations ? t("Notation.HideVariations") : t("Notation.ShowVariations")}
-          >
-            <ActionIcon onClick={() => setShowVariations((v) => !v)}>
-              {showVariations ? <IconArrowsSplit size="1rem" /> : <IconArrowRight size="1rem" />}
-            </ActionIcon>
-          </Tooltip>
-        </Group>
-      </Group>
-      <Divider />
-    </Stack>
+    <Group justify="space-between" wrap="nowrap" gap="xs" pb={6} mih={30}>
+      <OpeningName />
+      <Menu position="bottom-end">
+        <Menu.Target>
+          <ActionIcon variant="subtle" color="gray" aria-label={t("Notation.Options")}>
+            <IconAdjustmentsHorizontal size={17} />
+          </ActionIcon>
+        </Menu.Target>
+        <Menu.Dropdown>
+          {option(
+            invisible ? IconEye : IconEyeOff,
+            t(invisible ? "Notation.ShowMoves" : "Notation.HideMoves"),
+            setInvisible,
+          )}
+          {option(
+            tableView ? IconList : IconLayoutList,
+            t(tableView ? "Notation.NormalView" : "Notation.TableView"),
+            setTableView,
+          )}
+          {option(
+            showComments ? IconArticleOff : IconArticle,
+            t(showComments ? "Notation.HideComments" : "Notation.ShowComments"),
+            setShowComments,
+          )}
+          {option(
+            showVariations ? IconArrowRight : IconArrowsSplit,
+            t(showVariations ? "Notation.HideVariations" : "Notation.ShowVariations"),
+            setShowVariations,
+          )}
+          {!analysisBoard && <SnapshotMenuItem />}
+        </Menu.Dropdown>
+      </Menu>
+    </Group>
   );
 }
 

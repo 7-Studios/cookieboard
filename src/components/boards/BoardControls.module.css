@@ -1,0 +1,39 @@
+.row {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 2.25rem;
+  container-type: inline-size;
+}
+
+.button {
+  color: var(--cb-text-secondary);
+  font-weight: 500;
+}
+
+.button:disabled {
+  background-color: transparent;
+  opacity: 0.45;
+}
+
+.button:not(:disabled):hover {
+  color: var(--cb-text);
+  background-color: var(--cb-surface-high);
+}
+
+.button[data-dirty] {
+  color: var(--cb-caramel);
+}
+
+/* Narrow boards keep only the icons. */
+@container (max-width: 560px) {
+  .button :global(.mantine-Button-label) {
+    display: none;
+  }
+
+  .button :global(.mantine-Button-section) {
+    margin: 0;
+  }
+}

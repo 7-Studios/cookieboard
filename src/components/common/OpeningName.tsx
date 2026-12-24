@@ -19,7 +19,7 @@ function OpeningName() {
   );
 
   return (
-    <Text style={{ userSelect: "text" }} fz="sm">
+    <Text style={{ userSelect: "text" }} fz="sm" fw={600} truncate title={openingName}>
       {openingName}
     </Text>
   );

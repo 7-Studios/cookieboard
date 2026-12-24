@@ -1,34 +1,19 @@
-import {
-  ActionIcon,
-  Box,
-  Button,
-  Checkbox,
-  Divider,
-  Group,
-  NumberInput,
-  Paper,
-  Portal,
-  ScrollArea,
-  SegmentedControl,
-  Stack,
-  Text,
-} from "@mantine/core";
+import { ActionIcon, Button, Group, Portal, SegmentedControl } from "@mantine/core";
 import { useToggle } from "@mantine/hooks";
 import {
-  IconArrowsExchange,
   IconFileText,
+  IconFlag,
+  IconPlayerPlay,
   IconPlus,
   IconX,
   IconZoomCheck,
 } from "@tabler/icons-react";
-import { open } from "@tauri-apps/plugin-dialog";
 import type { Piece } from "chessops";
 import { makeUci, parseUci } from "chessops";
 import { INITIAL_FEN } from "chessops/fen";
 import { useAtom, useAtomValue } from "jotai";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { match } from "ts-pattern";
 import { useStore } from "zustand";
 import type { Outcome } from "@/bindings";
 import {
@@ -46,28 +31,38 @@ import {
   currentGameIdAtom,
   currentGameStateAtom,
   currentPlayersAtom,
+  enginesAtom,
+  gameBotEngineAtom,
+  gameBotLevelAtom,
+  gameCustomTimeAtom,
+  type GameInputColor,
   gameInputColorAtom,
+  gameManualAtom,
+  gameTimeChoiceAtom,
   gameOpeningBookEnabledAtom,
   gameOpeningBookMaxPlyAtom,
   gameOpeningBookPathAtom,
   gamePlayer1SettingsAtom,
   gamePlayer2SettingsAtom,
-  gameSameTimeControlAtom,
+  sessionsAtom,
   tabsAtom,
 } from "@/state/atoms";
 import { positionFromFen } from "@/utils/chessops";
 import type { GameHeaders } from "@/utils/treeReducer";
 import { unwrap } from "@/utils/unwrap";
 import EngineLogsView from "../common/EngineLogsView";
-import FileInput from "../common/FileInput";
 import GameInfo from "../common/GameInfo";
 import GameNotation from "../common/GameNotation";
 import MoveControls from "../common/MoveControls";
 import { TreeStateContext } from "../common/TreeStateContext";
 import Board from "./Board";
 import BoardControls from "./BoardControls";
+import { BoardPanel, PanelContent, PanelMoves, PanelScroll } from "./BoardPanel";
 import EditingCard from "./EditingCard";
-import { OpponentForm, type OpponentSettings } from "./OpponentForm";
+import type { OpponentSettings } from "./OpponentForm";
+import { PlaySetup } from "./PlaySetup";
+import { botConfig, botEngine, TIME_PRESETS } from "@/utils/botLevels";
+import type { LocalEngine } from "@/utils/engines";
 import { playSoundEvent } from "@/utils/sound";
 
 function gameResultToOutcome(result: GameResult): Outcome {
@@ -92,31 +87,72 @@ function BoardGame() {
   const [editingMode, toggleEditingMode] = useToggle();
   const [selectedPiece, setSelectedPiece] = useState<Piece | null>(null);
 
-  const [inputColor, setInputColor] = useAtom(gameInputColorAtom);
-  function cycleColor() {
-    setInputColor((prev) =>
-      match(prev)
-        .with("white", () => "black" as const)
-        .with("black", () => "random" as const)
-        .with("random", () => "white" as const)
-        .exhaustive(),
-    );
+  const inputColor = useAtomValue(gameInputColorAtom);
+  const player1Settings = useAtomValue(gamePlayer1SettingsAtom);
+  const player2Settings = useAtomValue(gamePlayer2SettingsAtom);
+  const manual = useAtomValue(gameManualAtom);
+  const level = useAtomValue(gameBotLevelAtom);
+  const botEngineId = useAtomValue(gameBotEngineAtom);
+  const timeChoice = useAtomValue(gameTimeChoiceAtom);
+  const customTime = useAtomValue(gameCustomTimeAtom);
+  const engines = useAtomValue(enginesAtom);
+  const sessions = useAtomValue(sessionsAtom);
+  const bot = botEngine(
+    (engines ?? []).filter((e): e is LocalEngine => e.type === "local"),
+    botEngineId,
+  );
+
+  /** The person against the computer, from the level and time picked in the setup. */
+  function levelPlayers(): { me: OpponentSettings; computer: OpponentSettings } {
+    const preset = TIME_PRESETS.find((p) => p.id === timeChoice);
+    const timeControl =
+      timeChoice === "none"
+        ? undefined
+        : preset
+          ? { seconds: preset.seconds, increment: preset.increment }
+          : customTime;
+    const account = sessions[0];
+    const me: OpponentSettings = {
+      type: "human",
+      name:
+        account?.player || account?.chessCom?.username || account?.lichess?.username || "Player",
+      timeControl,
+    };
+    if (level === "max") {
+      return {
+        me,
+        computer: {
+          type: "engine",
+          engine: bot,
+          go: { t: "Time", c: 1000 },
+          timeControl,
+          bot: { name: bot?.name ?? "Engine", elo: bot?.elo ?? null, mistakeChance: null },
+        },
+      };
+    }
+    const config = botConfig(level);
+    return {
+      me,
+      computer: {
+        type: "engine",
+        engine: bot,
+        go: config.go,
+        engineSettings: config.settings,
+        timeControl,
+        bot: {
+          name: t("Play.Computer"),
+          elo: level,
+          mistakeChance: config.mistakeChance,
+        },
+      },
+    };
   }
 
-  const [player1Settings, setPlayer1Settings] = useAtom(gamePlayer1SettingsAtom);
-  const [player2Settings, setPlayer2Settings] = useAtom(gamePlayer2SettingsAtom);
-
   function getPlayers() {
-    let isPlayer1White = inputColor === "white";
-
-    if (inputColor === "random") {
-      isPlayer1White = Math.random() > 0.5;
-    }
-
-    return {
-      white: isPlayer1White ? player1Settings : player2Settings,
-      black: isPlayer1White ? player2Settings : player1Settings,
-    };
+    const isPlayer1White = inputColor === "random" ? Math.random() > 0.5 : inputColor === "white";
+    const { me, computer } = levelPlayers();
+    const [first, second] = manual ? [player1Settings, player2Settings] : [me, computer];
+    return isPlayer1White ? { white: first, black: second } : { white: second, black: first };
   }
 
   const store = useContext(TreeStateContext)!;
@@ -143,9 +179,9 @@ function BoardGame() {
   const [logsOpened, toggleLogsOpened] = useToggle();
   const [logsColor, setLogsColor] = useState<"white" | "black">("white");
   const [engineLogs, setEngineLogs] = useState<EngineLog[]>([]);
-  const [openingBookPath, setOpeningBookPath] = useAtom(gameOpeningBookPathAtom);
-  const [openingBookEnabled, setOpeningBookEnabled] = useAtom(gameOpeningBookEnabledAtom);
-  const [openingBookMaxPly, setOpeningBookMaxPly] = useAtom(gameOpeningBookMaxPlyAtom);
+  const openingBookPath = useAtomValue(gameOpeningBookPathAtom);
+  const openingBookEnabled = useAtomValue(gameOpeningBookEnabledAtom);
+  const openingBookMaxPly = useAtomValue(gameOpeningBookMaxPlyAtom);
 
   const hasEngine = players.white.type === "engine" || players.black.type === "engine";
 
@@ -264,7 +300,7 @@ function BoardGame() {
     }
     return {
       type: "engine",
-      name: settings.engine?.name ?? "Engine",
+      name: settings.bot?.name ?? settings.engine?.name ?? "Engine",
       path: settings.engine?.path ?? "",
       options: (settings.engineSettings ?? settings.engine?.settings ?? [])
         .filter((s) => s.name !== "MultiPV")
@@ -272,7 +308,9 @@ function BoardGame() {
           name: s.name,
           value: s.value?.toString() ?? "",
         })),
-      go: settings.timeControl ? null : settings.go,
+      // A limited computer keeps its short search even with a clock.
+      go: settings.timeControl && settings.bot?.mistakeChance == null ? null : settings.go,
+      mistake_chance: settings.bot?.mistakeChance ?? null,
     };
   }
 
@@ -393,11 +431,13 @@ function BoardGame() {
       }
 
       if (playerSettings.white.type === "engine") {
-        newHeaders.white_elo = playerSettings.white.engine?.elo ?? undefined;
+        newHeaders.white_elo =
+          (playerSettings.white.bot ?? playerSettings.white.engine)?.elo ?? undefined;
       }
 
       if (playerSettings.black.type === "engine") {
-        newHeaders.black_elo = playerSettings.black.engine?.elo ?? undefined;
+        newHeaders.black_elo =
+          (playerSettings.black.bot ?? playerSettings.black.engine)?.elo ?? undefined;
       }
 
       setHeaders({
@@ -564,8 +604,6 @@ function BoardGame() {
     return "none";
   }, [players]);
 
-  const [sameTimeControl, setSameTimeControl] = useAtom(gameSameTimeControlAtom);
-
   const onePlayerIsEngine = players.white.type !== players.black.type;
   const isEngineVsEngine = players.white.type === "engine" && players.black.type === "engine";
 
@@ -597,21 +635,16 @@ function BoardGame() {
     resetTree();
   }
 
-  async function handleSelectOpeningBook() {
-    const selected = await open({
-      multiple: false,
-      filters: [
-        {
-          name: "Opening Book",
-          extensions: ["pgn", "epd", "bin", "zip"],
-        },
-      ],
+  function previewColor(color: GameInputColor) {
+    setHeaders({
+      ...headers,
+      fen: root.fen,
+      orientation: color === "black" ? "black" : "white",
     });
-
-    if (typeof selected === "string") {
-      setOpeningBookPath(selected);
-    }
   }
+
+  const settingUp = gameState === "settingUp";
+  const editing = settingUp && editingMode;
 
   return (
     <>
@@ -628,210 +661,127 @@ function BoardGame() {
           selectedPiece={selectedPiece}
           cgRef={cgRef}
           enablePremoves={isPlayerVsEngine && gameState === "playing"}
+          controls={
+            <BoardControls
+              editingMode={editing}
+              toggleEditingMode={toggleEditingMode}
+              dirty={false}
+              canTakeBack={gameState === "playing" && onePlayerIsEngine}
+              onTakeBack={onTakeBack}
+              disableVariations
+              allowEditing={settingUp}
+              hideModeSwitch
+            />
+          }
         />
       </Portal>
-      <Portal target="#topRight" style={{ height: "100%", overflow: "hidden" }}>
-        <Paper withBorder shadow="sm" p="md" h="100%">
+      <Portal target="#topRight" style={{ height: "100%" }}>
+        <BoardPanel>
           {logsOpened ? (
-            <EngineLogsView
-              logs={engineLogs}
-              onRefresh={fetchEngineLogs}
-              additionalControls={
-                <>
-                  {players.white.type === "engine" && players.black.type === "engine" ? (
-                    <SegmentedControl
-                      value={logsColor}
-                      onChange={(value) => setLogsColor(value as "white" | "black")}
-                      data={[
-                        { value: "white", label: "White" },
-                        { value: "black", label: "Black" },
-                      ]}
-                    />
-                  ) : (
-                    <div />
-                  )}
-                  <ActionIcon flex={0} onClick={() => toggleLogsOpened()}>
-                    <IconX size="1.2rem" />
-                  </ActionIcon>
-                </>
-              }
-            />
+            <PanelContent only>
+              <EngineLogsView
+                logs={engineLogs}
+                onRefresh={fetchEngineLogs}
+                additionalControls={
+                  <>
+                    {isEngineVsEngine ? (
+                      <SegmentedControl
+                        value={logsColor}
+                        onChange={(value) => setLogsColor(value as "white" | "black")}
+                        data={[
+                          { value: "white", label: t("Fen.White") },
+                          { value: "black", label: t("Fen.Black") },
+                        ]}
+                      />
+                    ) : (
+                      <div />
+                    )}
+                    <ActionIcon
+                      flex={0}
+                      aria-label={t("Common.Back")}
+                      onClick={() => toggleLogsOpened()}
+                    >
+                      <IconX size="1.2rem" />
+                    </ActionIcon>
+                  </>
+                }
+              />
+            </PanelContent>
+          ) : settingUp ? (
+            <PanelContent only>
+              <PanelScroll>
+                {editing ? (
+                  <EditingCard
+                    boardRef={boardRef}
+                    setEditingMode={toggleEditingMode}
+                    selectedPiece={selectedPiece}
+                    setSelectedPiece={setSelectedPiece}
+                  />
+                ) : (
+                  <PlaySetup onColor={previewColor} />
+                )}
+              </PanelScroll>
+              <Button
+                mt="auto"
+                size="lg"
+                style={{ flexShrink: 0 }}
+                onClick={startGame}
+                disabled={error !== null || (!manual && !bot)}
+                leftSection={<IconPlayerPlay size={20} />}
+              >
+                {t("SideBar.Play")}
+              </Button>
+            </PanelContent>
           ) : (
             <>
-              {gameState === "settingUp" && (
-                <Stack h="100%" gap={0}>
-                  <ScrollArea style={{ flex: 1 }} offsetScrollbars>
-                    <Stack>
-                      <Group>
-                        <Text flex={1} ta="center" fz="lg" fw="bold">
-                          {match(inputColor)
-                            .with("white", () => "White")
-                            .with("random", () => "Random")
-                            .with("black", () => "Black")
-                            .exhaustive()}
-                        </Text>
-                        <ActionIcon onClick={cycleColor}>
-                          <IconArrowsExchange />
-                        </ActionIcon>
-                        <Text flex={1} ta="center" fz="lg" fw="bold">
-                          {match(inputColor)
-                            .with("white", () => "Black")
-                            .with("random", () => "Random")
-                            .with("black", () => "White")
-                            .exhaustive()}
-                        </Text>
-                      </Group>
-                      <Box flex={1}>
-                        <Group style={{ alignItems: "start" }}>
-                          <OpponentForm
-                            sameTimeControl={sameTimeControl}
-                            opponent={player1Settings}
-                            setOpponent={setPlayer1Settings}
-                            setOtherOpponent={setPlayer2Settings}
-                          />
-                          <Divider orientation="vertical" />
-                          <OpponentForm
-                            sameTimeControl={sameTimeControl}
-                            opponent={player2Settings}
-                            setOpponent={setPlayer2Settings}
-                            setOtherOpponent={setPlayer1Settings}
-                          />
-                        </Group>
-                      </Box>
-
-                      <Paper withBorder p="sm">
-                        <Stack>
-                          <Checkbox
-                            label={t("Board.Opponent.SameTimeControl")}
-                            checked={sameTimeControl}
-                            onChange={(e) => {
-                              const checked = e.target.checked;
-                              setSameTimeControl(checked);
-                              if (checked) {
-                                setPlayer2Settings((prev) => ({
-                                  ...prev,
-                                  timeControl: player1Settings.timeControl,
-                                  timeUnit: player1Settings.timeUnit,
-                                  incrementUnit: player1Settings.incrementUnit,
-                                }));
-                              }
-                            }}
-                          />
-
-                          <Divider variant="dashed" />
-
-                          <Checkbox
-                            label={t("Board.Opponent.EnableOpeningBook")}
-                            checked={openingBookEnabled}
-                            onChange={(e) => setOpeningBookEnabled(e.currentTarget.checked)}
-                          />
-
-                          {openingBookEnabled && (
-                            <>
-                              <FileInput
-                                label="Opening book (.pgn/.epd/.bin/.zip)"
-                                description={t("Import.PGN.ClickToSelect")}
-                                filename={openingBookPath}
-                                onClick={handleSelectOpeningBook}
-                              />
-                              {openingBookPath?.includes(".bin") && (
-                                <NumberInput
-                                  label="Polyglot max plies"
-                                  description="Maximum number of plies from the starting position that the opening book will be used for."
-                                  min={1}
-                                  value={openingBookMaxPly}
-                                  onChange={(value) => {
-                                    if (typeof value === "number" && Number.isFinite(value)) {
-                                      setOpeningBookMaxPly(Math.max(1, Math.trunc(value)));
-                                    }
-                                  }}
-                                />
-                              )}
-                            </>
-                          )}
-                        </Stack>
-                      </Paper>
-                    </Stack>
-                  </ScrollArea>
-
-                  <Divider pb="sm" />
-                  <Button onClick={startGame} fullWidth variant="light" disabled={error !== null}>
-                    {t("Board.Opponent.StartGame")}
-                  </Button>
-                </Stack>
-              )}
-              {(gameState === "playing" || gameState === "gameOver") && (
-                <Stack h="100%">
-                  <Box flex={1}>
-                    <GameInfo headers={headers} />
-                  </Box>
-                  <Group grow>
-                    {gameState === "playing" && (
+              <PanelContent>
+                <PanelScroll>
+                  <GameInfo headers={headers} />
+                </PanelScroll>
+                <Group grow gap="xs">
+                  {gameState === "gameOver" ? (
+                    <>
+                      <Button
+                        onClick={() => changeToAnalysisMode()}
+                        leftSection={<IconZoomCheck size={18} />}
+                      >
+                        {t("Play.Review")}
+                      </Button>
                       <Button
                         variant="default"
-                        color="red"
-                        onClick={isEngineVsEngine ? handleAbort : handleResign}
-                        leftSection={<IconX />}
+                        onClick={handleNewGame}
+                        leftSection={<IconPlus size={18} />}
                       >
-                        {isEngineVsEngine ? "Abort" : "Resign"}
+                        {t("Play.NewGame")}
                       </Button>
-                    )}
-                    {gameState === "gameOver" && (
-                      <Button variant="default" onClick={handleNewGame} leftSection={<IconPlus />}>
-                        New Game
-                      </Button>
-                    )}
+                    </>
+                  ) : (
                     <Button
                       variant="default"
-                      onClick={() => changeToAnalysisMode()}
-                      leftSection={<IconZoomCheck />}
+                      onClick={isEngineVsEngine ? handleAbort : handleResign}
+                      leftSection={isEngineVsEngine ? <IconX size={18} /> : <IconFlag size={18} />}
                     >
-                      Analyze
+                      {t(isEngineVsEngine ? "Play.Abort" : "Play.Resign")}
                     </Button>
-
-                    {hasEngine && (
-                      <Button
-                        variant="default"
-                        onClick={() => toggleLogsOpened()}
-                        leftSection={<IconFileText size="1rem" />}
-                      >
-                        Engine Logs
-                      </Button>
-                    )}
-                  </Group>
-                </Stack>
-              )}
+                  )}
+                  {hasEngine && (
+                    <Button
+                      variant="default"
+                      onClick={() => toggleLogsOpened()}
+                      leftSection={<IconFileText size={18} />}
+                    >
+                      {t("Board.Menu.Logs")}
+                    </Button>
+                  )}
+                </Group>
+              </PanelContent>
+              <PanelMoves>
+                <GameNotation topBar />
+                <MoveControls />
+              </PanelMoves>
             </>
           )}
-        </Paper>
-      </Portal>
-      <Portal target="#bottomRight" style={{ height: "100%" }}>
-        {gameState === "settingUp" && editingMode ? (
-          <EditingCard
-            boardRef={boardRef}
-            setEditingMode={toggleEditingMode}
-            selectedPiece={selectedPiece}
-            setSelectedPiece={setSelectedPiece}
-          />
-        ) : (
-          <Stack h="100%" gap="xs">
-            <GameNotation
-              topBar
-              controls={
-                <BoardControls
-                  editingMode={gameState === "settingUp" && editingMode}
-                  toggleEditingMode={toggleEditingMode}
-                  dirty={false}
-                  canTakeBack={onePlayerIsEngine}
-                  onTakeBack={onTakeBack}
-                  disableVariations
-                  allowEditing={gameState === "settingUp"}
-                />
-              }
-            />
-            <MoveControls />
-          </Stack>
-        )}
+        </BoardPanel>
       </Portal>
     </>
   );

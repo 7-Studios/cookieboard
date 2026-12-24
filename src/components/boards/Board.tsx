@@ -16,7 +16,7 @@ import { chessgroundDests, chessgroundMove } from "chessops/compat";
 import { makeFen, parseFen } from "chessops/fen";
 import { makeSan } from "chessops/san";
 import { useAtom, useAtomValue } from "jotai";
-import { memo, useCallback, useContext, useMemo, useState } from "react";
+import { memo, type ReactNode, useCallback, useContext, useMemo, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
 import { useTranslation } from "react-i18next";
 import { match } from "ts-pattern";
@@ -46,7 +46,7 @@ import {
   showVariationArrowsAtom,
   snapArrowsAtom,
 } from "@/state/atoms";
-import { linePreviewAtom, tacticPreviewAtom } from "@/state/tacticPreview";
+import { hideBestMoveAtom, linePreviewAtom, tacticPreviewAtom } from "@/state/tacticPreview";
 import { keyMapAtom } from "@/state/keybinds";
 import { REVIEW_BEST_ARROW_COLOR } from "@/styles/boardColors";
 import classes from "@/styles/Chessboard.module.css";
@@ -112,6 +112,8 @@ const LARGE_BRUSH = 11;
 const MEDIUM_BRUSH = 7.5;
 const SMALL_BRUSH = 4;
 const BAR_HEIGHT = "1.9rem";
+/** The row of controls under the board, with its gap. */
+const CONTROLS_HEIGHT = "2.75rem";
 
 interface ChessboardProps {
   analysisBoard?: boolean;
@@ -127,6 +129,8 @@ interface ChessboardProps {
   onMove?: (uci: string, premove: boolean) => void;
   cgRef?: React.Ref<ChessgroundRef>;
   enablePremoves?: boolean;
+  /** Row of buttons under the board. */
+  controls?: ReactNode;
 }
 
 function Board({
@@ -143,6 +147,7 @@ function Board({
   onMove,
   cgRef,
   enablePremoves = false,
+  controls,
 }: ChessboardProps) {
   const { t } = useTranslation();
 
@@ -333,7 +338,9 @@ function Board({
     currentClassified
       ? findBestReply(reportState, currentClassified)
       : null;
+  const hideBestMove = useAtomValue(hideBestMoveAtom) && analysisBoard;
   const missedBest =
+    !hideBestMove &&
     reportMove?.bestUci &&
     reportMove.classification &&
     !MISSED_BEST_EXEMPT.has(reportMove.classification) &&
@@ -352,7 +359,15 @@ function Board({
       ),
     );
   }
-  if (!missedBest && !blunderReply && showArrows && evalOpen && arrows.size > 0 && pos) {
+  if (
+    !hideBestMove &&
+    !missedBest &&
+    !blunderReply &&
+    showArrows &&
+    evalOpen &&
+    arrows.size > 0 &&
+    pos
+  ) {
     const entries = Array.from(arrows.entries()).sort((a, b) => a[0] - b[0]);
     for (const [i, moves] of entries) {
       if (i < 4) {
@@ -645,7 +660,7 @@ function Board({
             // board on the h-file and the 8th rank, like chess.com.
             overflow: "visible",
             margin: "0 auto",
-            maxWidth: `calc(100cqh - 2 * ${BAR_HEIGHT} - 1rem + 25px + var(--mantine-spacing-sm))`,
+            maxWidth: `calc(100cqh - 2 * ${BAR_HEIGHT} - 1rem - ${controls ? CONTROLS_HEIGHT : "0rem"} + 25px + var(--mantine-spacing-sm))`,
           }}
         >
           <BoardBar
@@ -939,6 +954,7 @@ function Board({
               <Clock color={orientation} turn={turn} whiteTime={whiteTime} blackTime={blackTime} />
             )}
           </BoardBar>
+          {controls}
         </Box>
       </Box>
       <FideInfo opened={whiteFideOpen} setOpened={setWhiteFideOpen} name={headers.white} />

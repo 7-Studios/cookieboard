@@ -31,13 +31,11 @@ import { useStore } from "zustand";
 import { Chessground } from "@/chessground/Chessground";
 import {
   activeTabAtom,
-  currentAnalysisTabAtom,
   currentBoardEditingAtom,
   currentPositionDraftAtom,
   currentTabAtom,
   currentTabSelectedAtom,
   is3dAtom,
-  isCompactLayoutAtom,
   pieceSetAtom,
   requestPositionAnalysisAtom,
   tabsAtom,
@@ -69,7 +67,6 @@ export default function AnalysisPositionEditor() {
   const { t } = useTranslation();
   const store = useContext(TreeStateContext)!;
   const tab = useAtomValue(currentTabAtom)!;
-  const compact = useAtomValue(isCompactLayoutAtom);
   const pieceSet = useAtomValue(pieceSetAtom);
   const is3d = useAtomValue(is3dAtom);
   const centerNeo = !is3d && pieceSet === "pack:Neo";
@@ -77,7 +74,6 @@ export default function AnalysisPositionEditor() {
   const setTabs = useSetAtom(tabsAtom);
   const setEditing = useSetAtom(currentBoardEditingAtom);
   const setPanel = useSetAtom(currentTabSelectedAtom);
-  const setAnalysis = useSetAtom(currentAnalysisTabAtom);
   const requestAnalysis = useSetAtom(requestPositionAnalysisAtom);
   const root = useStore(store, (s) => s.root);
   const headers = useStore(store, (s) => s.headers);
@@ -124,8 +120,7 @@ export default function AnalysisPositionEditor() {
           setActiveTab: (id) => {
             close();
             setActiveTab(id);
-            setPanel("analysis");
-            setAnalysis("engines");
+            setPanel("engines");
             requestAnalysis();
           },
           pgn: "*",
@@ -143,8 +138,7 @@ export default function AnalysisPositionEditor() {
       store.getState().setHeaders({ ...headers, orientation });
     }
     close();
-    setPanel("analysis");
-    setAnalysis("engines");
+    setPanel("engines");
     requestAnalysis();
   };
   useHotkeys([
@@ -430,16 +424,9 @@ export default function AnalysisPositionEditor() {
       <Portal target="#topRight" style={{ height: "100%" }}>
         <Paper withBorder className={css.panel}>
           {tools}
-          {compact && options}
+          {options}
         </Paper>
       </Portal>
-      {!compact && (
-        <Portal target="#bottomRight" style={{ height: "100%" }}>
-          <Paper withBorder className={css.panel}>
-            {options}
-          </Paper>
-        </Portal>
-      )}
       {importingImage && (
         <PositionImageImport
           initialOrientation={orientation}
