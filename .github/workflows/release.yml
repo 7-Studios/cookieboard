@@ -51,10 +51,11 @@ jobs:
       ref: ${{ inputs.ref || github.sha }}
 
   # GitHub often has no free Apple Silicon Mac and cancels the job above after 15
-  # minutes in the queue, so try again before giving up.
+  # minutes in the queue, so try again before giving up. That also makes cancelled()
+  # true for the run, so the jobs below use always() and check the results themselves.
   macos-retry-1:
     needs: macos
-    if: ${{ !cancelled() && (needs.macos.result == 'failure' || needs.macos.result == 'cancelled') }}
+    if: ${{ always() && (needs.macos.result == 'failure' || needs.macos.result == 'cancelled') }}
     permissions:
       contents: write
     uses: ./.github/workflows/build-release.yml
@@ -68,7 +69,7 @@ jobs:
 
   macos-retry-2:
     needs: macos-retry-1
-    if: ${{ !cancelled() && (needs.macos-retry-1.result == 'failure' || needs.macos-retry-1.result == 'cancelled') }}
+    if: ${{ always() && (needs.macos-retry-1.result == 'failure' || needs.macos-retry-1.result == 'cancelled') }}
     permissions:
       contents: write
     uses: ./.github/workflows/build-release.yml
@@ -82,7 +83,7 @@ jobs:
 
   macos-retry-3:
     needs: macos-retry-2
-    if: ${{ !cancelled() && (needs.macos-retry-2.result == 'failure' || needs.macos-retry-2.result == 'cancelled') }}
+    if: ${{ always() && (needs.macos-retry-2.result == 'failure' || needs.macos-retry-2.result == 'cancelled') }}
     permissions:
       contents: write
     uses: ./.github/workflows/build-release.yml
@@ -99,7 +100,7 @@ jobs:
     # A build that was not asked for is skipped; the steps below check that both
     # installers are in the release.
     if: >-
-      !cancelled() && inputs.publish &&
+      always() && inputs.publish &&
       (needs.windows.result == 'success' || needs.windows.result == 'skipped') &&
       (needs.macos.result == 'success' || needs.macos-retry-1.result == 'success' ||
       needs.macos-retry-2.result == 'success' || needs.macos-retry-3.result == 'success' ||
