@@ -81,7 +81,8 @@ function GameNotation({ topBar, analysisBoard }: { analysisBoard?: boolean; topB
   const [invisibleValue, setInvisible] = useAtom(currentInvisibleAtom);
   const invisible = topBar && invisibleValue;
   const showComments = useAtomValue(currentShowCommentsAtom);
-  const tableView = useAtomValue(analysisBoard ? analysisTableViewAtom : tableViewAtom);
+  // Analysis, training and games on Play share the table view; database previews keep the list.
+  const tableView = useAtomValue(analysisBoard || topBar ? analysisTableViewAtom : tableViewAtom);
   const colorScheme = useColorScheme();
 
   const keyMap = useAtomValue(keyMapAtom);
@@ -146,7 +147,7 @@ function NotationHeader({ analysisBoard }: { analysisBoard?: boolean }) {
   const [invisible, setInvisible] = useAtom(currentInvisibleAtom);
   const [showComments, setShowComments] = useAtom(currentShowCommentsAtom);
   const [showVariations, setShowVariations] = useAtom(currentShowVariationsAtom);
-  const [tableView, setTableView] = useAtom(analysisBoard ? analysisTableViewAtom : tableViewAtom);
+  const [tableView, setTableView] = useAtom(analysisTableViewAtom);
   const option = (
     Icon: typeof IconEye,
     label: string,
