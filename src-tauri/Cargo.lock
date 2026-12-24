@@ -1225,7 +1225,7 @@ dependencies = [
 
 [[package]]
 name = "cookieboard"
-version = "2.0.1"
+version = "2.0.2"
 dependencies = [
  "aix-chess-compression",
  "axum",
