@@ -3,14 +3,12 @@ import { gameOutcomeBadges } from "@/utils/gameOutcome";
 import type { DrawShape } from "@lichess-org/chessground/draw";
 import type { Key } from "@lichess-org/chessground/types";
 import {
-  Alert,
   Box,
   Button,
   Group,
   Loader,
   Portal,
   Stack,
-  Switch,
   Text,
   Tooltip,
   UnstyledButton,
@@ -26,28 +24,28 @@ import {
   IconTarget,
   IconTrophy,
 } from "@tabler/icons-react";
-import { Link } from "@tanstack/react-router";
-import { makeSquare, type NormalMove, parseSquare, parseUci } from "chessops";
+import { makeSquare, type NormalMove, parseSquare } from "chessops";
 import { chessgroundDests, chessgroundMove } from "chessops/compat";
+import { makeSan } from "chessops/san";
 import equal from "fast-deep-equal";
-import { atom, useAtom, useAtomValue } from "jotai";
+import { useAtom, useAtomValue } from "jotai";
 import { atomFamily, atomWithStorage } from "jotai/utils";
 import { type CSSProperties, useContext, useEffect, useMemo, useRef, useState } from "react";
-import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
-import { type BestMoves, commands, type ScoreValue } from "@/bindings";
 import { ENGINE_ARROW_COLORS, ENGINE_ARROW_OPACITY, styledArrow } from "@/chessground/arrows";
 import { Chessground, type ChessgroundRef } from "@/chessground/Chessground";
-import { enginesAtom, moveHighlightAtom, showCoordinatesAtom, showDestsAtom } from "@/state/atoms";
+import { ControlButton } from "@/components/boards/BoardControls";
+import controls from "@/components/boards/BoardControls.module.css";
+import { moveHighlightAtom, showCoordinatesAtom, showDestsAtom } from "@/state/atoms";
 import classes from "@/styles/Chessboard.module.css";
 import { positionFromFen } from "@/utils/chessops";
-import type { LocalEngine } from "@/utils/engines";
+import { loadMateTable } from "@/utils/loadMateTable";
+import { bestAttack, bestDefence, type MateTable, movesToMate } from "@/utils/mateTable";
 import {
   DRILLS,
   type DrillId,
   getTrainOutcome,
-  pickTrainEngine,
   randomPosition,
   type TrainOutcome,
 } from "@/utils/train";
@@ -61,11 +59,8 @@ import styles from "./Train.module.css";
 import { BoardPanel, PanelContent, PanelMoves, PanelScroll } from "@/components/boards/BoardPanel";
 import { TrainModeSwitch, trainModeFamily } from "./TrainModeSwitch";
 
-/** Engine time for the defending king's reply and for the help line. */
-const DEFENCE_MS = 400;
-const HELP_MS = 1000;
-/** Longer for the start position: its mate distance is the "best possible" target. */
-const START_MS = 2500;
+/** The king answers at once: this short wait lets the user see their own move first. */
+const REPLY_MS = 350;
 
 type Selection = {
   drill: DrillId;
@@ -87,59 +82,12 @@ const helpAtom = atomWithStorage<boolean>("train-help", false);
 /** Fewest moves the user needed to mate, by "drill-index" (hand-picked starts only). */
 const solvedAtom = atomWithStorage<Record<string, number>>("train-solved", {});
 
-/** Best line per FEN, shared by the hint and the "best possible" target. */
-const analysisCacheAtom = atom(new Map<string, BestMoves>());
-
-let runCounter = 0;
-
-async function bestLine(
-  engine: LocalEngine,
-  tab: string,
-  fen: string,
-  ms: number,
-  signal: { cancelled: boolean; id?: string },
-): Promise<BestMoves | null> {
-  const id = `train_${tab}_${++runCounter}`;
-  signal.id = id;
-  // Short searches of three-piece positions: a few threads and a small hash
-  // are plenty, and a big hash (e.g. 4 GB) would be allocated on every move.
-  const settings = (engine.settings ?? [])
-    .filter((s) => s.name !== "Threads" && s.name !== "Hash")
-    .map((s) => ({ name: s.name, value: s.value?.toString() ?? "" }));
-  settings.push({ name: "Threads", value: "2" }, { name: "Hash", value: "64" });
-  const res = await commands.analyzeGame(
-    id,
-    engine.path,
-    { t: "Time", c: ms },
-    {
-      fen,
-      moves: [],
-      reversed: false,
-      annotateNovelties: false,
-      referenceDb: null,
-      earlyStop: false,
-    },
-    settings,
-  );
-  if (signal.cancelled || res.status !== "ok") return null;
-  return res.data[0]?.best[0] ?? null;
-}
-
-function cancel(signal: { cancelled: boolean; id?: string }) {
-  signal.cancelled = true;
-  if (signal.id) commands.cancelAnalysis(signal.id);
-}
-
-function formatScore(score: ScoreValue | undefined, t: TFunction) {
-  if (!score) return "";
-  if (score.type === "mate") {
-    if (score.value === 0) return "#";
-    return score.value > 0
-      ? t("Train.MateIn", { count: score.value })
-      : t("Train.MatedIn", { count: -score.value });
-  }
-  const pawns = score.value / 100;
-  return `${pawns > 0 ? "+" : ""}${pawns.toFixed(2)}`;
+/** The corners where a bishop and knight mate: those of the bishop's color. */
+function matingCorners(fen: string): [string, string] {
+  const [pos] = positionFromFen(fen);
+  const bishop = pos?.board.bishop.first();
+  const dark = bishop === undefined || ((bishop & 7) + (bishop >> 3)) % 2 === 0;
+  return dark ? ["a1", "h8"] : ["a8", "h1"];
 }
 
 function MateTrain({ id }: { id: string }) {
@@ -155,16 +103,31 @@ function MateTrain({ id }: { id: string }) {
 
   const [selection, setSelection] = useAtom(selectionFamily(id));
   const [help, setHelp] = useAtom(helpAtom);
-  const [cache, setCache] = useAtom(analysisCacheAtom);
-  const engines = useAtomValue(enginesAtom);
-  const engine = useMemo(() => pickTrainEngine(engines), [engines]);
   const moveHighlight = useAtomValue(moveHighlightAtom);
   const showDests = useAtomValue(showDestsAtom);
   const showCoordinates = useAtomValue(showCoordinatesAtom);
   const [solved, setSolved] = useAtom(solvedAtom);
   const cgRef = useRef<ChessgroundRef>(null);
-  const [thinking, setThinking] = useState(false);
-  const [engineError, setEngineError] = useState<string | null>(null);
+  const drill = DRILLS[selection.drill];
+  const [loaded, setLoaded] = useState<{ drill: DrillId; table: MateTable } | null>(null);
+  const [failed, setFailed] = useState(false);
+  /** Restarting a position also tries again to prepare a table that failed. */
+  const [attempt, setAttempt] = useState(0);
+  const table = loaded?.drill === drill.id ? loaded.table : null;
+
+  useEffect(() => {
+    let cancelled = false;
+    loadMateTable(drill.pieces)
+      .then((solved) => {
+        if (cancelled) return;
+        setLoaded({ drill: drill.id, table: solved });
+        setFailed(false);
+      })
+      .catch(() => !cancelled && setFailed(true));
+    return () => {
+      cancelled = true;
+    };
+  }, [drill, attempt]);
 
   // Load the selected start into the tab's tree when it is not there yet.
   useEffect(() => {
@@ -186,68 +149,35 @@ function MateTrain({ id }: { id: string }) {
   const currentNode = mainLine.find((n) => equal(n.position, position))?.node ?? end.node;
   const [pos] = positionFromFen(currentNode.fen);
 
-  // The defending king (Stockfish) answers every move of the user.
-  const defenceRef = useRef<{ cancelled: boolean; id?: string } | null>(null);
+  // The lone king answers every move with its toughest defence.
+  const replyRef = useRef<number | undefined>(undefined);
   useEffect(() => {
-    if (!engine || outcome || endTurn !== "black" || root.fen !== selection.fen) return;
-    const signal = { cancelled: false };
-    defenceRef.current = signal;
-    setThinking(true);
-    setEngineError(null);
-    bestLine(engine, id, endFen, DEFENCE_MS, signal)
-      .then((line) => {
-        if (signal.cancelled) return;
-        const uci = line?.uciMoves[0];
-        const move = uci ? parseUci(uci) : undefined;
-        if (!move) {
-          setEngineError(t("Train.EngineFailed"));
-          return;
-        }
-        appendMove({ payload: move, opponent: true });
-      })
-      .catch((e) => !signal.cancelled && setEngineError(String(e)))
-      .finally(() => !signal.cancelled && setThinking(false));
-    return () => {
-      cancel(signal);
-      setThinking(false);
-    };
-  }, [engine, outcome, endTurn, endFen, root.fen, selection.fen, id, appendMove, t]);
+    if (!table || outcome || endTurn !== "black" || root.fen !== selection.fen) return;
+    replyRef.current = window.setTimeout(() => {
+      const move = bestDefence(table, endFen);
+      if (move) appendMove({ payload: { from: move.from, to: move.to }, opponent: true });
+    }, REPLY_MS);
+    return () => window.clearTimeout(replyRef.current);
+  }, [table, outcome, endTurn, endFen, root.fen, selection.fen, appendMove]);
 
-  // Stockfish's best line for the user: shown as help, and used once at the
-  // start as the "best possible" target.
-  const analysedFens = useMemo(() => {
-    const list: string[] = [];
-    if (!outcome && endTurn === "white" && (help || mainLine.length === 1)) list.push(endFen);
-    if (root.fen === selection.fen && !cache.has(root.fen) && !list.includes(root.fen)) {
-      list.push(root.fen);
-    }
-    return list.filter((f) => !cache.has(f));
-  }, [outcome, endTurn, help, mainLine.length, endFen, root.fen, selection.fen, cache]);
-  const target = analysedFens[0];
-
-  useEffect(() => {
-    if (!engine || !target) return;
-    const signal = { cancelled: false };
-    bestLine(engine, id, target, target === root.fen ? START_MS : HELP_MS, signal).then((line) => {
-      if (signal.cancelled || !line) return;
-      setCache((prev) => new Map(prev).set(target, line));
-    });
-    return () => cancel(signal);
-  }, [engine, target, id, setCache, root.fen]);
-
-  const startLine = cache.get(root.fen);
-  const bestPossible =
-    startLine?.score.value.type === "mate" && startLine.score.value.value > 0
-      ? startLine.score.value.value
-      : null;
-  const hint = help && !outcome && endTurn === "white" ? cache.get(endFen) : undefined;
-  const hintMove = hint?.uciMoves[0] ? parseUci(hint.uciMoves[0]) : undefined;
+  const bestPossible = useMemo(
+    () => (table ? movesToMate(table, selection.fen) : null),
+    [table, selection.fen],
+  );
+  const best = useMemo(
+    () => (table && !outcome && endTurn === "white" ? bestAttack(table, endFen) : null),
+    [table, outcome, endTurn, endFen],
+  );
+  /** White still has the pieces, but can no longer force the mate. */
+  const winLost = !!table && !outcome && endTurn === "white" && best === null;
+  const hint = help ? best : null;
+  const [endPos] = positionFromFen(endFen);
   const hintShapes: DrawShape[] =
-    hint && hintMove && "from" in hintMove && atEnd
+    hint && atEnd
       ? [
           styledArrow(
-            makeSquare(hintMove.from) as Key,
-            makeSquare(hintMove.to) as Key,
+            makeSquare(hint.from) as Key,
+            makeSquare(hint.to) as Key,
             "white",
             ENGINE_ARROW_COLORS[0],
             "primary",
@@ -265,7 +195,7 @@ function MateTrain({ id }: { id: string }) {
   }, [outcome, selection.drill, selection.index, userMoves, setSolved]);
 
   function select(next: Selection) {
-    if (defenceRef.current) cancel(defenceRef.current);
+    window.clearTimeout(replyRef.current);
     cgRef.current?.cancelPremove();
     setSelection(next);
     setFen(next.fen);
@@ -277,10 +207,13 @@ function MateTrain({ id }: { id: string }) {
   }
 
   function selectRandom(drill: DrillId) {
-    select({ drill, index: null, fen: randomPosition(drill) });
+    if (!table) return;
+    const wins = (fen: string) => movesToMate(table, fen) !== null;
+    select({ drill, index: null, fen: randomPosition(drill, wins) });
   }
 
   function restart() {
+    if (failed) setAttempt((n) => n + 1);
     select({ ...selection });
   }
 
@@ -298,7 +231,7 @@ function MateTrain({ id }: { id: string }) {
     let i = mainLine.length - 1;
     while (i > 0 && mainLine[i].node.fen.split(" ")[1] !== "b") i--;
     if (i <= 0) return;
-    if (defenceRef.current) cancel(defenceRef.current);
+    window.clearTimeout(replyRef.current);
     cgRef.current?.cancelPremove();
     deleteMove(mainLine[i].position);
     setResult("*");
@@ -311,11 +244,10 @@ function MateTrain({ id }: { id: string }) {
 
   const userTurn = endTurn === "white";
   const dests = pos && userTurn ? chessgroundDests(pos) : new Map();
-  // While Stockfish thinks, the user's pieces stay movable: chessground queues
+  // Until the king answers, the user's pieces stay movable: chessground queues
   // the move as a premove (turnColor is black).
-  const canMove = !!engine && atEnd && !outcome;
-
-  const drill = DRILLS[selection.drill];
+  const canMove = atEnd && !outcome;
+  const corners = matingCorners(endFen);
 
   const status = (() => {
     if (outcome === "checkmate") {
@@ -324,9 +256,11 @@ function MateTrain({ id }: { id: string }) {
         icon: <IconTrophy size={18} />,
         title: t("Train.Result.Checkmate"),
         text:
-          bestPossible !== null
-            ? t("Train.Result.CheckmateMoves", { count: userMoves, best: bestPossible })
-            : t("Train.Result.CheckmateMovesNoBest", { count: userMoves }),
+          bestPossible !== null && userMoves <= bestPossible
+            ? t("Train.Result.CheckmateBest", { count: userMoves })
+            : bestPossible !== null
+              ? t("Train.Result.CheckmateMoves", { count: userMoves, best: bestPossible })
+              : t("Train.Result.CheckmateMovesNoBest", { count: userMoves }),
       };
     }
     if (outcome) {
@@ -337,20 +271,27 @@ function MateTrain({ id }: { id: string }) {
         text: t("Train.Result.DrawHint"),
       };
     }
-    if (thinking) {
+    if (failed) {
       return {
-        color: "var(--cb-text-secondary)",
-        icon: <Loader size={14} color="var(--cb-text-secondary)" />,
-        title: t("Train.Thinking"),
-        text: t("Train.PremoveHint"),
+        color: "var(--cb-error)",
+        icon: <IconAlertTriangle size={18} />,
+        title: t("Train.TableFailed"),
+        text: t("Train.TableFailed.Desc"),
+      };
+    }
+    if (winLost) {
+      return {
+        color: "var(--cb-warning)",
+        icon: <IconAlertTriangle size={18} />,
+        title: t("Train.WinLost"),
+        text: t("Train.WinLost.Desc"),
       };
     }
     return {
       color: "var(--cb-caramel)",
       icon: <IconTarget size={18} />,
       title: t("Train.YourMove"),
-      text:
-        bestPossible !== null ? t("Train.Goal", { count: bestPossible }) : t("Train.GoalNoBest"),
+      text: t(`Train.Tip.${drill.id}`, { corner1: corners[0], corner2: corners[1] }),
     };
   })();
 
@@ -361,49 +302,73 @@ function MateTrain({ id }: { id: string }) {
     <>
       <Portal target="#left" style={{ height: "100%" }}>
         <Box w="100%" h="100%" style={{ containerType: "size" }}>
-          <Box className={classes.chessboard} data-board-frame="" style={{ maxWidth: "100cqh" }}>
-            <Chessground
-              ref={cgRef}
-              onPremove={playUserMove}
-              animation={{ enabled: true }}
-              coordinates={showCoordinates !== "no"}
-              coordinatesOnSquares={showCoordinates === "all"}
-              orientation="white"
-              drawable={{
-                enabled: true,
-                visible: true,
-                autoShapes: hintShapes,
-              }}
-              movable={{
-                free: false,
-                color: canMove ? "white" : undefined,
-                dests,
-                showDests,
-                events: {
-                  after: (orig, dest) => {
-                    playUserMove({ from: parseSquare(orig)!, to: parseSquare(dest)! });
-                  },
-                },
-              }}
-              premovable={{ enabled: canMove }}
-              lastMove={
-                moveHighlight && currentNode.move ? chessgroundMove(currentNode.move) : undefined
-              }
-              turnColor={pos?.turn ?? "white"}
-              fen={currentNode.fen}
-              check={pos?.isCheck() ? pos.turn : false}
-            />
-            {atEnd && outcome === "checkmate" && pos && (
-              <GameOutcomeBadges
-                badges={gameOutcomeBadges(pos)}
+          <div className={styles.frame}>
+            <Box className={classes.chessboard} data-board-frame="">
+              <Chessground
+                ref={cgRef}
+                onPremove={playUserMove}
+                animation={{ enabled: true }}
+                coordinates={showCoordinates !== "no"}
+                coordinatesOnSquares={showCoordinates === "all"}
                 orientation="white"
-                describe={({ color, kind }) =>
-                  `${t(color === "white" ? "Fen.White" : "Fen.Black")} · ${t(kind === "winner" ? "Board.Outcome.Winner" : "Board.Outcome.Checkmate")}`
+                drawable={{
+                  enabled: true,
+                  visible: true,
+                  autoShapes: hintShapes,
+                }}
+                movable={{
+                  free: false,
+                  color: canMove ? "white" : undefined,
+                  dests,
+                  showDests,
+                  events: {
+                    after: (orig, dest) => {
+                      playUserMove({ from: parseSquare(orig)!, to: parseSquare(dest)! });
+                    },
+                  },
+                }}
+                premovable={{ enabled: canMove }}
+                lastMove={
+                  moveHighlight && currentNode.move ? chessgroundMove(currentNode.move) : undefined
                 }
-                positionKey={currentNode.fen}
+                turnColor={pos?.turn ?? "white"}
+                fen={currentNode.fen}
+                check={pos?.isCheck() ? pos.turn : false}
               />
-            )}
-          </Box>
+              {atEnd && outcome === "checkmate" && pos && (
+                <GameOutcomeBadges
+                  badges={gameOutcomeBadges(pos)}
+                  orientation="white"
+                  describe={({ color, kind }) =>
+                    `${t(color === "white" ? "Fen.White" : "Fen.Black")} · ${t(kind === "winner" ? "Board.Outcome.Winner" : "Board.Outcome.Checkmate")}`
+                  }
+                  positionKey={currentNode.fen}
+                />
+              )}
+            </Box>
+            <div className={styles.controls}>
+              <div className={controls.row}>
+                <ControlButton
+                  icon={<IconArrowBackUp size={17} />}
+                  label={t("Train.TakeBack")}
+                  disabled={mainLine.length < 2}
+                  onClick={takeBack}
+                />
+                <ControlButton
+                  icon={<IconRefresh size={17} />}
+                  label={t("Train.Restart")}
+                  onClick={restart}
+                />
+                <ControlButton
+                  icon={<IconBulb size={17} />}
+                  label={t("Train.ShowBest")}
+                  hint={t("Train.ShowBest.Desc")}
+                  active={help}
+                  onClick={() => setHelp(!help)}
+                />
+              </div>
+            </div>
+          </div>
         </Box>
       </Portal>
       <Portal target="#topRight" style={{ height: "100%" }}>
@@ -412,37 +377,34 @@ function MateTrain({ id }: { id: string }) {
           <PanelContent>
             <PanelScroll>
               <div className={styles.drills}>
-                {(Object.keys(DRILLS) as DrillId[]).map((d) => (
-                  <UnstyledButton
-                    key={d}
-                    className={styles.drill}
-                    data-active={selection.drill === d || undefined}
-                    onClick={() => selection.drill !== d && selectIndex(d, 0)}
-                  >
-                    <div className={styles.drillPieces}>
-                      <PieceComponent piece={{ role: "king", color: "white" }} size={34} />
-                      <PieceComponent piece={{ role: DRILLS[d].piece, color: "white" }} size={34} />
-                    </div>
-                    <div>
-                      <div className={styles.drillTitle}>{t(`Train.Drill.${d}`)}</div>
-                      <div className={styles.drillMeta}>
-                        {t("Train.Solved", {
-                          solved: solvedCount(d),
-                          total: DRILLS[d].positions.length,
-                        })}
-                      </div>
-                    </div>
-                  </UnstyledButton>
-                ))}
+                {Object.values(DRILLS).map((d) => {
+                  const pieces = d.pieces.length > 1 ? d.pieces : (["king", ...d.pieces] as const);
+                  const done = solvedCount(d.id);
+                  const total = d.positions.length;
+                  return (
+                    <UnstyledButton
+                      key={d.id}
+                      className={styles.drill}
+                      data-active={drill.id === d.id || undefined}
+                      aria-pressed={drill.id === d.id}
+                      onClick={() => drill.id !== d.id && selectIndex(d.id, 0)}
+                    >
+                      <span className={styles.drillPieces}>
+                        {pieces.map((role, i) => (
+                          <PieceComponent key={i} piece={{ role, color: "white" }} size={34} />
+                        ))}
+                      </span>
+                      <span className={styles.drillTitle}>{t(`Train.Drill.${d.id}`)}</span>
+                      <span className={styles.drillBar}>
+                        <span style={{ width: `${(done / total) * 100}%` }} />
+                      </span>
+                      <span className={styles.drillMeta}>
+                        {done}/{total}
+                      </span>
+                    </UnstyledButton>
+                  );
+                })}
               </div>
-
-              {!engine && (
-                <Alert color="yellow" title={t("Train.NoEngine.Title")}>
-                  <Text size="sm">
-                    {t("Train.NoEngine.Desc")} <Link to="/engines">{t("Train.NoEngine.Link")}</Link>
-                  </Text>
-                </Alert>
-              )}
 
               <div
                 className={styles.status}
@@ -453,89 +415,60 @@ function MateTrain({ id }: { id: string }) {
                     {status.icon}
                     {status.title}
                   </div>
-                  <Text size="xs" c="dimmed" fw={600}>
-                    {selection.index === null
-                      ? t("Train.Random")
-                      : t("Train.PositionN", { n: selection.index + 1 })}
+                  <Text size="sm" c="dimmed" style={{ whiteSpace: "nowrap" }}>
+                    {!outcome
+                      ? t("Train.MoveCount", { n: Math.floor((endPos?.halfmoves ?? 0) / 2) + 1 })
+                      : selection.index === null
+                        ? t("Train.Random")
+                        : t("Train.PositionN", { n: selection.index + 1 })}
                   </Text>
                 </Group>
-                {status.text && (
-                  <Text size="sm" c="dimmed" mt={4}>
-                    {status.text}
-                  </Text>
-                )}
-                {engineError && (
-                  <Text size="sm" c="red" mt={4}>
-                    {engineError}
-                  </Text>
-                )}
-              </div>
-
-              <Group gap="xs" grow>
-                <Button
-                  variant="default"
-                  radius="xl"
-                  leftSection={<IconArrowBackUp size={16} />}
-                  onClick={takeBack}
-                  disabled={mainLine.length < 2}
-                >
-                  {t("Train.TakeBack")}
-                </Button>
-                <Button
-                  variant="default"
-                  radius="xl"
-                  leftSection={<IconRefresh size={16} />}
-                  onClick={restart}
-                >
-                  {t("Train.Restart")}
-                </Button>
-                <Button
-                  radius="xl"
-                  rightSection={<IconArrowRight size={16} />}
-                  onClick={nextPosition}
-                >
-                  {t("Train.Next")}
-                </Button>
-              </Group>
-
-              <div className={styles.help}>
-                <Group justify="space-between" wrap="nowrap">
-                  <Switch
-                    checked={help}
-                    onChange={(e) => setHelp(e.currentTarget.checked)}
-                    label={t("Train.Help")}
-                    description={t("Train.Help.Desc")}
-                    thumbIcon={<IconBulb size={10} />}
-                  />
-                  {help && !outcome && (
-                    <Group gap="xs" wrap="nowrap">
-                      {hint ? (
-                        <>
-                          <Text size="sm" c="dimmed">
-                            {t("Train.BestMove")}{" "}
-                            <Text span fw={700} c="var(--cb-text)">
-                              {hint.sanMoves[0]}
-                            </Text>
-                          </Text>
-                          <span className={styles.evalPill}>
-                            {formatScore(hint.score.value, t)}
-                          </span>
-                        </>
-                      ) : (
+                <Text size="sm" c="dimmed" mt={4}>
+                  {status.text}
+                </Text>
+                {!outcome && !failed && !winLost && (
+                  <div className={styles.target}>
+                    {!table ? (
+                      <>
                         <Loader size={14} color="var(--cb-text-secondary)" />
-                      )}
-                    </Group>
-                  )}
-                </Group>
+                        {t("Train.Preparing")}
+                      </>
+                    ) : hint && endPos ? (
+                      <>
+                        {t("Train.BestMove")}
+                        <Text span fw={700} c="var(--cb-text)">
+                          {makeSan(endPos, { from: hint.from, to: hint.to })}
+                        </Text>
+                        <span className={styles.evalPill}>
+                          {t("Train.MateIn", { count: Math.ceil(((hint.plies ?? 0) + 1) / 2) })}
+                        </span>
+                      </>
+                    ) : (
+                      bestPossible !== null && t("Train.BestPossible", { count: bestPossible })
+                    )}
+                  </div>
+                )}
               </div>
+
+              <Button
+                variant={outcome === "checkmate" ? "filled" : "default"}
+                rightSection={<IconArrowRight size={16} />}
+                disabled={selection.index === null && !table}
+                onClick={nextPosition}
+              >
+                {t("Train.Next")}
+              </Button>
               <Stack gap="xs">
                 <Group justify="space-between">
-                  <span className={styles.sectionLabel}>{t("Train.Positions")}</span>
+                  <Text size="sm" fw={600}>
+                    {t("Train.Positions")}
+                  </Text>
                   <Button
                     size="compact-sm"
                     variant="subtle"
                     radius="xl"
                     leftSection={<IconDice5 size={16} />}
+                    disabled={!table}
                     onClick={() => selectRandom(drill.id)}
                   >
                     {t("Train.RandomPosition")}

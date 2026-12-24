@@ -1,29 +1,45 @@
+.frame {
+  --controls: 2.75rem;
+  width: 100%;
+  max-width: calc(100cqh - var(--controls));
+  margin: 0 auto;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  height: var(--controls);
+}
+
+.controls > * {
+  flex: 1;
+}
+
 .drills {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--cb-space-3);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
 }
 
 .drill {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: var(--cb-space-3);
-  padding: var(--cb-space-3);
-  border-radius: 14px;
-  background: var(--cb-surface);
-  border: 1px solid var(--cb-divider);
-  transition:
-    background-color 120ms ease,
-    border-color 120ms ease;
+  gap: 6px;
+  min-width: 0;
+  padding: var(--cb-space-2) 6px 10px;
+  border: 1.5px solid transparent;
+  border-radius: var(--cb-radius-sm);
+  background-color: var(--cb-surface-high);
 }
 
 .drill:hover {
-  background: var(--cb-hover);
+  background-color: var(--cb-hover);
 }
 
 .drill[data-active] {
-  background: var(--cb-surface-high);
   border-color: var(--cb-caramel);
+  background-color: var(--cb-caramel-soft);
 }
 
 .drillPieces {
@@ -32,14 +48,33 @@
 }
 
 .drillPieces > div + div {
-  margin-left: -12px;
+  margin-left: -8px;
 }
 
+/* Two lines for every name, so the bars line up. */
 .drillTitle {
-  font-weight: 700;
-  font-size: 15px;
+  display: flex;
+  align-items: center;
+  height: 2.4em;
+  font-weight: 600;
+  font-size: 13px;
   line-height: 1.2;
+  text-align: center;
   color: var(--cb-text);
+}
+
+.drillBar {
+  width: 100%;
+  height: 5px;
+  overflow: hidden;
+  border-radius: var(--cb-radius-full);
+  background-color: var(--cb-divider);
+}
+
+.drillBar > span {
+  display: block;
+  height: 100%;
+  background-color: var(--cb-success);
 }
 
 .drillMeta {
@@ -76,11 +111,14 @@
   color: var(--status-color, var(--cb-text));
 }
 
-.help {
-  padding: var(--cb-space-2) var(--cb-space-4);
-  border-radius: 14px;
-  background: var(--cb-surface);
-  border: 1px solid var(--cb-divider);
+.target {
+  display: flex;
+  align-items: center;
+  gap: var(--cb-space-2);
+  min-height: 26px;
+  margin-top: 6px;
+  font-size: var(--mantine-font-size-sm);
+  color: var(--cb-text-secondary);
 }
 
 .evalPill {
@@ -92,14 +130,6 @@
   font-size: 13px;
   background: var(--cb-caramel);
   color: var(--cb-bg);
-}
-
-.sectionLabel {
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--cb-text-muted);
 }
 
 .positions {

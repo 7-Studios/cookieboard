@@ -23,6 +23,12 @@
   background-color: var(--cb-surface-high);
 }
 
+.button[data-active],
+.button[data-active]:not(:disabled):hover {
+  color: var(--cb-caramel-light);
+  background-color: var(--cb-caramel-soft);
+}
+
 .button[data-dirty] {
   color: var(--cb-caramel);
 }

@@ -23,7 +23,8 @@ describe("train drills", () => {
         it(`${drill.id}: every start is legal, White to move and distinct`, () => {
             expect(drill.positions.length).toBe(20);
             expect(new Set(drill.positions).size).toBe(drill.positions.length);
-            const expected = drill.piece === "queen" ? "KQk" : "KRk";
+            const letters = { queen: "Q", rook: "R", bishop: "B", knight: "N" };
+            const expected = `Kk${drill.pieces.map((p) => letters[p]).join("")}`;
             for (const fen of drill.positions) {
                 expect({ fen, ok: isPlayableStart(fen) }).toEqual({ fen, ok: true });
                 expect(material(fen)).toBe(expected.split("").sort().join(""));
@@ -37,11 +38,15 @@ describe("train drills", () => {
                 return seed / 2147483647;
             };
             for (let i = 0; i < 200; i++) {
-                const fen = randomPosition(drill.id, random);
+                const fen = randomPosition(drill.id, () => true, random);
                 expect({ fen, ok: isPlayableStart(fen) }).toEqual({ fen, ok: true });
                 const pos = Chess.fromSetup(parseFen(fen).unwrap()).unwrap();
-                expect(pos.board.occupied.size()).toBe(3);
-                expect(pos.board[drill.piece].size()).toBe(1);
+                expect(pos.board.occupied.size()).toBe(drill.pieces.length + 2);
+                for (const piece of drill.pieces) {
+                    expect(pos.board[piece].size()).toBe(
+                        drill.pieces.filter((p) => p === piece).length,
+                    );
+                }
             }
         });
     }

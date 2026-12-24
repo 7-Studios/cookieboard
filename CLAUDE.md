@@ -67,7 +67,7 @@ Bump the version in `package.json`, `src-tauri/Cargo.toml` and `Cargo.lock`, pus
 - `src/styles/theme.ts` — Mantine theme (`createCookieTheme`, `cookieCssVariablesResolver`)
 - `src/styles/global.css` — `--cb-*` tokens, Outfit `@font-face`
 - `src/assets/fonts/Outfit-Variable.ttf` — bundled font (OFL 1.1), no CDN
-- `src/components/train/` — Train tab: mates (`Train.tsx`) and openings (`OpeningTrain.tsx`, chosen in `OpeningPicker.tsx`). Openings are listed in `src/utils/trainOpenings.ts`; the opponent's move choice per level and session rules are in `src/utils/openingTrainer.ts`. `src/data/openingBook/<id>.json` is a precomputed Stockfish book (lazy-loaded, used before the live engine): after adding or changing an opening, rebuild it with `node scripts/build-opening-book.ts <stockfish path> [id]` (~2 min per opening at depth 18, 4 plies past the line).
+- `src/components/train/` — Train tab: mates (`Train.tsx`; no engine: `src/utils/mateTable.ts` solves each ending exactly in a worker, for the defence, the best move and the shortest mate; starts are in `src/utils/train.ts`) and openings (`OpeningTrain.tsx`, chosen in `OpeningPicker.tsx`). Openings are listed in `src/utils/trainOpenings.ts`; the opponent's move choice per level and session rules are in `src/utils/openingTrainer.ts`. `src/data/openingBook/<id>.json` is a precomputed Stockfish book (lazy-loaded, used before the live engine): after adding or changing an opening, rebuild it with `node scripts/build-opening-book.ts <stockfish path> [id]` (~2 min per opening at depth 18, 4 plies past the line).
 
 ## Design system (Cookie, CookieRunner base)
 

@@ -42,6 +42,7 @@ export default defineConfig({
             "Train.Openings.Feedback.*",
             "Train.Openings.Level.*",
             "Train.Openings.Summary.End.*",
+            "Train.Tip.*",
             "Train.Variation.*",
             "Train.Result.Fifty",
             "Train.Result.Insufficient",

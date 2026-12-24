@@ -45,6 +45,7 @@ export function ControlButton({
   loading,
   dirty,
   disabled,
+  active,
 }: {
   icon: ReactNode;
   label: string;
@@ -53,6 +54,8 @@ export function ControlButton({
   loading?: boolean;
   dirty?: boolean;
   disabled?: boolean;
+  /** For a button that switches something on and off. */
+  active?: boolean;
 }) {
   return (
     <Tooltip label={hint ?? label} openDelay={500}>
@@ -69,6 +72,8 @@ export function ControlButton({
         loading={loading}
         disabled={disabled}
         data-dirty={dirty || undefined}
+        data-active={active || undefined}
+        aria-pressed={active}
         onClick={onClick}
       >
         {label}
