@@ -9,7 +9,7 @@ on:
         description: "Commit to build (default: the branch the workflow runs on)"
         required: false
       platforms:
-        description: "What to build. macos-intel builds the same Apple Silicon app on GitHub's Intel Macs, without waiting for an Apple Silicon one"
+        description: "Build Windows x64, macOS Apple Silicon, or both"
         required: true
         default: "all"
         type: choice
@@ -17,7 +17,6 @@ on:
           - all
           - windows
           - macos
-          - macos-intel
       publish:
         description: "Publish the release once every Windows x64 and macOS Apple Silicon build, signature and latest.json entry is uploaded (default: keep it as a draft)"
         required: false
@@ -52,32 +51,58 @@ jobs:
       ref: ${{ inputs.ref || github.sha }}
 
   # GitHub often has no free Apple Silicon Mac and cancels the job above after 15
-  # minutes in the queue. The Intel Macs are a separate pool and cross-compile the
-  # same Apple Silicon app.
-  macos-intel:
+  # minutes in the queue, so try again before giving up.
+  macos-retry-1:
     needs: macos
-    if: >-
-      !cancelled() && (inputs.platforms == 'macos-intel' ||
-      needs.macos.result == 'failure' || needs.macos.result == 'cancelled')
+    if: ${{ !cancelled() && (needs.macos.result == 'failure' || needs.macos.result == 'cancelled') }}
     permissions:
       contents: write
     uses: ./.github/workflows/build-release.yml
     secrets: inherit
     with:
-      runs-on: macos-15-intel
+      runs-on: macos-15
+      args: "--target aarch64-apple-darwin --bundles app,dmg"
+      aix-target: osx_arm64
+      tag: ${{ inputs.tag }}
+      ref: ${{ inputs.ref || github.sha }}
+
+  macos-retry-2:
+    needs: macos-retry-1
+    if: ${{ !cancelled() && (needs.macos-retry-1.result == 'failure' || needs.macos-retry-1.result == 'cancelled') }}
+    permissions:
+      contents: write
+    uses: ./.github/workflows/build-release.yml
+    secrets: inherit
+    with:
+      runs-on: macos-latest
+      args: "--target aarch64-apple-darwin --bundles app,dmg"
+      aix-target: osx_arm64
+      tag: ${{ inputs.tag }}
+      ref: ${{ inputs.ref || github.sha }}
+
+  macos-retry-3:
+    needs: macos-retry-2
+    if: ${{ !cancelled() && (needs.macos-retry-2.result == 'failure' || needs.macos-retry-2.result == 'cancelled') }}
+    permissions:
+      contents: write
+    uses: ./.github/workflows/build-release.yml
+    secrets: inherit
+    with:
+      runs-on: macos-15
       args: "--target aarch64-apple-darwin --bundles app,dmg"
       aix-target: osx_arm64
       tag: ${{ inputs.tag }}
       ref: ${{ inputs.ref || github.sha }}
 
   publish:
-    needs: [windows, macos, macos-intel]
+    needs: [windows, macos, macos-retry-1, macos-retry-2, macos-retry-3]
     # A build that was not asked for is skipped; the steps below check that both
     # installers are in the release.
     if: >-
       !cancelled() && inputs.publish &&
       (needs.windows.result == 'success' || needs.windows.result == 'skipped') &&
-      (needs.macos.result == 'success' || needs.macos-intel.result == 'success' ||
+      (needs.macos.result == 'success' || needs.macos-retry-1.result == 'success' ||
+      needs.macos-retry-2.result == 'success' || needs.macos-retry-3.result == 'success' ||
       inputs.platforms == 'windows')
     runs-on: ubuntu-latest
     permissions:

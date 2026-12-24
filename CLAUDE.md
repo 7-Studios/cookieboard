@@ -42,7 +42,7 @@ English (`src/translation/en-US.json`) is the source; other locales fall back to
 
 ## Release
 
-Bump the version in `package.json`, `src-tauri/Cargo.toml` and `Cargo.lock`, push, then run `gh workflow run release.yml -f tag=vX.Y.Z -f platforms=all -f publish=true`. GitHub regularly has no free Apple Silicon runner and cancels that job after 15 minutes in the queue ("The job was not acquired by Runner of type hosted"); `macos-intel` then builds the same arm64 app on an Intel Mac. `platforms=macos-intel` goes straight there. To finish a release whose tag commit is not the latest, pass `ref`.
+Bump the version in `package.json`, `src-tauri/Cargo.toml` and `Cargo.lock`, push, then run `gh workflow run release.yml -f tag=vX.Y.Z -f platforms=all -f publish=true`. GitHub regularly has no free Apple Silicon runner and cancels that job after 15 minutes in the queue ("The job was not acquired by Runner of type hosted"); the workflow then tries again up to three times. If they all fail, rerun with `-f platforms=macos`. Only Windows x64 and Apple Silicon are released, built on their own machines (no Intel Mac). To finish a release whose tag commit is not the latest, pass `ref`.
 
 ## Release notes ("What's new")
 
