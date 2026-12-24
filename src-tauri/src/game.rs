@@ -45,7 +45,12 @@ pub enum PlayerConfig {
         path: String,
         #[serde(default)]
         options: Vec<EngineOption>,
+        /// Search limit. In a game with a clock, `None` lets the engine manage its time.
         go: Option<GoMode>,
+        /// Share of the moves (0 to 1) picked at random, for opponents weaker than the
+        /// engine's own limits. When set, the engine also takes a moment before moving.
+        #[serde(default)]
+        mistake_chance: Option<f32>,
     },
 }
 
@@ -1459,7 +1464,7 @@ async fn request_engine_move(
         }
     }
 
-    let (engine_arc, go_mode, initial_fen, moves, turn) = {
+    let (engine_arc, go_mode, initial_fen, moves, turn, slip, pause) = {
         let ctrl = controller.read().await;
 
         if ctrl.status != GameStatus::Playing {
@@ -1478,8 +1483,10 @@ async fn request_engine_move(
             None => return Err(Error::EngineNotInitialized),
         };
 
-        let go = match player_config {
-            PlayerConfig::Engine { go, .. } => go,
+        let (go, mistake_chance) = match player_config {
+            PlayerConfig::Engine {
+                go, mistake_chance, ..
+            } => (go, mistake_chance),
             _ => return Err(Error::NotEngineTurn),
         };
 
@@ -1493,7 +1500,12 @@ async fn request_engine_move(
             black_time
         };
 
-        let go_mode = if current_time.is_some() {
+        let slip = mistake_chance.and_then(|chance| random_slip(&ctrl.position, chance));
+        let pause = mistake_chance.map(|_| thinking_pause(current_time));
+
+        let go_mode = if let (Some(_), Some(go)) = (current_time, &go) {
+            go.clone()
+        } else if current_time.is_some() {
             let (winc, binc) = ctrl
                 .clock
                 .as_ref()
@@ -1507,10 +1519,16 @@ async fn request_engine_move(
             go.unwrap_or(GoMode::Depth(20))
         };
 
-        (engine, go_mode, initial_fen, moves, turn)
+        (engine, go_mode, initial_fen, moves, turn, slip, pause)
     };
 
-    let best_move = {
+    if let Some(pause) = pause {
+        tokio::time::sleep(pause).await;
+    }
+
+    let best_move = if let Some(slip) = slip {
+        slip
+    } else {
         let mut engine = engine_arc.lock().await;
         engine.set_position(&initial_fen, &moves).await?;
         engine.go(&go_mode).await?;
@@ -1550,6 +1568,26 @@ async fn request_engine_move(
     }
 
     Ok(())
+}
+
+/// A random legal move, `chance` of the time.
+fn random_slip(position: &Chess, chance: f32) -> Option<String> {
+    let mut rng = rand::thread_rng();
+    if !rng.gen_bool(f64::from(chance.clamp(0.0, 1.0))) {
+        return None;
+    }
+    position
+        .legal_moves()
+        .iter()
+        .choose(&mut rng)
+        .map(|m| UciMove::from_move(m.clone(), CastlingMode::Standard).to_string())
+}
+
+/// How long a limited opponent waits before moving, so it does not answer instantly.
+/// Never more than a small part of what is left on its clock.
+fn thinking_pause(time_left: Option<u64>) -> Duration {
+    let wait: u64 = rand::thread_rng().gen_range(350..1400);
+    Duration::from_millis(time_left.map_or(wait, |left| wait.min(left / 40)))
 }
 
 #[tauri::command]
@@ -1635,6 +1673,21 @@ pub async fn get_game_engine_logs(
 #[cfg(test)]
 mod premove_tests {
     use super::*;
+
+    #[test]
+    fn slips_are_legal_and_follow_the_chance() {
+        let position = Chess::default();
+        assert_eq!(random_slip(&position, 0.0), None);
+        let slip = random_slip(&position, 1.0).unwrap();
+        let uci: UciMove = slip.parse().unwrap();
+        assert!(uci.to_move(&position).is_ok());
+    }
+
+    #[test]
+    fn the_pause_never_costs_much_of_the_clock() {
+        assert!(thinking_pause(Some(4000)) <= Duration::from_millis(100));
+        assert!(thinking_pause(None) >= Duration::from_millis(350));
+    }
 
     #[test]
     fn premoves_charge_one_tenth_before_increment_and_flag_at_the_limit() {
