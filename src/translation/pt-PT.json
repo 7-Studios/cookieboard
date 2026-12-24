@@ -992,7 +992,7 @@
     "SideBar.Train": "Treinar",
     "SideBar.Update": "Atualizar para v{{version}}",
     "SideBar.UpdateFailed": "Não foi possível instalar a atualização",
-    "SideBar.Updating": "Baixando atualização… {{percent}}%",
+    "SideBar.Updating": "Baixando {{percent}}%",
     "SideBar.User": "Utilizador",
     "Stats.Accounts": "",
     "Stats.Accuracy": "Precisão média",

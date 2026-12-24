@@ -352,21 +352,23 @@ function RootLayout() {
     ],
   );
 
+  // Windows and Linux draw their own title bar, unless the user prefers the system's.
+  const customTitleBar =
+    !isNative &&
+    (import.meta.env.VITE_PLATFORM === "win32" || import.meta.env.VITE_PLATFORM === "linux");
+
   const { data: menu } = useSWRImmutable(["menu", menuActions], () => createMenu(menuActions));
 
   useEffect(() => {
     if (!menu) return;
-    if (
-      isNative ||
-      (import.meta.env.VITE_PLATFORM !== "win32" && import.meta.env.VITE_PLATFORM !== "linux")
-    ) {
+    if (!customTitleBar) {
       menu.setAsAppMenu();
       getCurrentWindow().setDecorations(true);
     } else {
       Menu.new().then((m) => m.setAsAppMenu());
       getCurrentWindow().setDecorations(false);
     }
-  }, [menu, isNative]);
+  }, [menu, customTitleBar]);
 
   useEffect(() => {
     const unlisten = getCurrentWindow().listen(TauriEvent.DRAG_DROP, (event) => {
@@ -399,12 +401,11 @@ function RootLayout() {
         },
       }}
       header={
-        isNative ||
-        (import.meta.env.VITE_PLATFORM !== "win32" && import.meta.env.VITE_PLATFORM !== "linux")
-          ? undefined
-          : {
+        customTitleBar
+          ? {
               height: "2.5rem",
             }
+          : undefined
       }
       styles={{
         main: {
@@ -415,16 +416,14 @@ function RootLayout() {
     >
       <AboutModal opened={opened} setOpened={setOpened} />
       <WhatsNew />
-      {!isNative &&
-        (import.meta.env.VITE_PLATFORM === "win32" ||
-          import.meta.env.VITE_PLATFORM === "linux") && (
-          <AppShell.Header withBorder={false}>
-            <TopBar menuActions={menuActions} />
-          </AppShell.Header>
-        )}
+      {customTitleBar && (
+        <AppShell.Header withBorder={false}>
+          <TopBar menuActions={menuActions} />
+        </AppShell.Header>
+      )}
       {showSidebar && (
         <AppShell.Navbar withBorder={false} style={{ borderRight: "1px solid var(--cb-divider)" }}>
-          <SideBar />
+          <SideBar brand={!customTitleBar} />
         </AppShell.Navbar>
       )}
       <AppShell.Main>

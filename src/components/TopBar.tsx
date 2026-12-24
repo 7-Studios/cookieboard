@@ -1,5 +1,6 @@
 import { Box, Button, Center, Group, Menu, Text } from "@mantine/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
+import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { CookieBoardLogo } from "./CookieBoardLogo";
 import classes from "./TopBar.module.css";
@@ -101,9 +102,10 @@ function TopBar({ menuActions }: { menuActions: MenuGroup[] }) {
     <Group className={classes.bar} gap={0}>
       <Box style={{ flexGrow: 1 }}>
         <Group data-tauri-drag-region gap="xs" px="sm">
-          <Center h="1.4rem" w="1.4rem">
-            <CookieBoardLogo size={20} />
-          </Center>
+          <Link to="/" className={classes.brand} aria-label="CookieBoard">
+            <CookieBoardLogo size={24} />
+            CookieBoard
+          </Link>
           <Group gap={0}>
             {menuActions.map((action) => (
               <Menu

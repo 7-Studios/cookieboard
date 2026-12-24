@@ -216,7 +216,8 @@ function useActiveArea(): "play" | "analyze" | "games" | "train" | null {
   }
 }
 
-export function SideBar() {
+/** `brand`: show the logo here; off when the title bar above already has it. */
+export function SideBar({ brand }: { brand: boolean }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [collapsed, setCollapsed] = useAtom(sidebarCollapsedAtom);
@@ -239,12 +240,14 @@ export function SideBar() {
 
   return (
     <div className={cx(classes.root, { [classes.collapsed]: collapsed })}>
-      <AppShellSection>
-        <Link to="/" className={classes.brand} aria-label="CookieBoard">
-          <CookieBoardLogo size={collapsed ? 34 : 32} />
-          {!collapsed && <span className={classes.brandName}>CookieBoard</span>}
-        </Link>
-      </AppShellSection>
+      {brand && (
+        <AppShellSection>
+          <Link to="/" className={classes.brand} aria-label="CookieBoard">
+            <CookieBoardLogo size={collapsed ? 34 : 32} />
+            {!collapsed && <span className={classes.brandName}>CookieBoard</span>}
+          </Link>
+        </AppShellSection>
+      )}
 
       <AppShellSection grow className={classes.nav}>
         <HistoryButtons collapsed={collapsed} />

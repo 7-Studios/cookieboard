@@ -4,6 +4,18 @@
   border-bottom: 1px solid var(--cb-divider);
 }
 
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: var(--cb-space-2);
+  color: var(--cb-text);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+
 .menuButton {
   color: var(--cb-text-secondary);
 }

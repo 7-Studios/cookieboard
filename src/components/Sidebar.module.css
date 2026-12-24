@@ -129,6 +129,8 @@
   justify-content: center;
   width: 26px;
   height: 26px;
+  /* Same space as the 22px icons, so the labels line up. */
+  margin: 0 -2px;
   border-radius: var(--cb-radius-full);
   background-color: var(--cb-caramel);
   box-shadow: var(--cb-shadow-sm);

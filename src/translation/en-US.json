@@ -1073,7 +1073,7 @@
     "SideBar.Train": "Train",
     "SideBar.Update": "Update to v{{version}}",
     "SideBar.UpdateFailed": "Couldn't install the update",
-    "SideBar.Updating": "Downloading update… {{percent}}%",
+    "SideBar.Updating": "Downloading {{percent}}%",
     "SideBar.User": "User",
     "Stats.Accounts": "Accounts",
     "Stats.Accuracy": "Average accuracy",
