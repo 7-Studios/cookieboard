@@ -36,6 +36,7 @@ import {
   type TrendKey,
 } from "@/utils/accounts/weaknesses";
 import { CLASSIFICATIONS, type Classification } from "@/utils/classification/types";
+import { formatDayMonthYear } from "@/utils/format";
 import type { Theme } from "@/utils/reports/themes";
 import { findingIcon, THEME_ICONS, useFindingText } from "./findings";
 import { StatsPractice } from "./StatsPractice";
@@ -163,7 +164,8 @@ function ExampleChip({ example, onOpen }: { example: Example; onOpen: (e: Exampl
           {t("Weak.ExampleHint", {
             played: example.san,
             best: example.bestSan ?? "?",
-            date: example.game.date,
+            date: formatDayMonthYear(example.game.date),
+            interpolation: { escapeValue: false },
           })}
         </Text>
       </HoverCard.Dropdown>

@@ -90,6 +90,12 @@ export function formatTime(ms: number) {
     return `${seconds}.${tenths}s`;
 }
 
+/** A game date ("2026.12.24" or "2026-12-24") as day/month/year; other text is kept. */
+export function formatDayMonthYear(date: string) {
+    const m = /^(\d{4})[.-](\d{2})[.-](\d{2})/.exec(date);
+    return m ? `${m[3]}/${m[2]}/${m[1]}` : date;
+}
+
 export function getInitials(name: string) {
     const names = name.split(" ");
     const initials = names.map((n) => n.charAt(0).toUpperCase()).join("");

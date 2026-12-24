@@ -7,9 +7,18 @@
   flex-shrink: 0;
   width: min(640px, calc(100vh - 180px), calc(100vw - 460px));
   min-width: 320px;
+}
+/* Rounds the board only: the move's badge may stick out over its edge. */
+.clip {
+  width: 100%;
   border-radius: 14px;
   overflow: hidden;
   box-shadow: 0 12px 20px rgba(5, 3, 2, 0.34);
+}
+.clock {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 .side {
   width: 300px;

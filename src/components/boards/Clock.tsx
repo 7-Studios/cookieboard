@@ -90,7 +90,7 @@ function Clock({
   );
 }
 
-function formatClock(seconds: number) {
+export function formatClock(seconds: number) {
   let s = Math.max(0, seconds);
   const hours = Math.floor(s / 3600);
   const minutes = Math.floor((s % 3600) / 60);

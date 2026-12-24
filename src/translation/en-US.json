@@ -1491,6 +1491,7 @@
     "Weak.PhaseText": "The {{phase}} is your weakest phase: {{accuracy}}% accuracy against {{bestAccuracy}}% in the {{best}}.",
     "Weak.Practice.Answer": "The best move was {{move}}.",
     "Weak.Practice.Black": "Black to move: find the best move",
+    "Weak.Practice.Clock": "{{time}} on your clock",
     "Weak.Practice.Finish": "Finish · {{n}}/{{total}}",
     "Weak.Practice.Next": "Next",
     "Weak.Practice.Played": "In the game you played {{move}} against {{opponent}} ({{date}}).",
