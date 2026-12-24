@@ -20,7 +20,7 @@ export function BoardBar({ name, rating, onNameClick, height, children }: BoardB
       align="flex-end"
       style={{ flexShrink: 0 }}
     >
-      <Group gap={6} align="baseline" style={{ minWidth: 0, flexShrink: 1 }}>
+      <Group wrap="nowrap" miw={0} gap={6} align="baseline" style={{ minWidth: 0, flexShrink: 1 }}>
         <Text fw="bold" size="md" truncate style={{ cursor: "pointer" }} onClick={onNameClick}>
           {name !== "?" && name}
         </Text>

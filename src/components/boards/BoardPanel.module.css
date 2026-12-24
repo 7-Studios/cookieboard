@@ -7,6 +7,12 @@
   padding: var(--cb-space-3) var(--cb-space-4);
   overflow: hidden;
   background-color: var(--cb-surface);
+  container: board-panel / size;
+}
+
+/* Tabs and switches keep their height in a short window; the scroll area gives way. */
+.panel > :not(.content, .moves) {
+  flex-shrink: 0;
 }
 
 /* Takes the height it needs and leaves the rest to the moves. */
@@ -51,4 +57,17 @@
   flex-direction: column;
   gap: var(--cb-space-2);
   min-height: 7rem;
+}
+
+/* Under the board in a small window: only the last moves and the navigation. */
+@container board-panel (max-height: 360px) {
+  .content {
+    max-height: none;
+  }
+
+  .moves {
+    flex: 0 0 auto;
+    min-height: 0;
+    max-height: 5.5rem;
+  }
 }
