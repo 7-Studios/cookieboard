@@ -9,7 +9,7 @@ on:
         description: "Commit to build (default: the branch the workflow runs on)"
         required: false
       platforms:
-        description: "Build Windows x64, macOS Apple Silicon, or both"
+        description: "What to build. macos-intel builds the same Apple Silicon app on GitHub's Intel Macs, without waiting for an Apple Silicon one"
         required: true
         default: "all"
         type: choice
@@ -17,6 +17,7 @@ on:
           - all
           - windows
           - macos
+          - macos-intel
       publish:
         description: "Publish the release once every Windows x64 and macOS Apple Silicon build, signature and latest.json entry is uploaded (default: keep it as a draft)"
         required: false
@@ -24,92 +25,60 @@ on:
         type: boolean
 
 jobs:
-  matrix:
-    runs-on: ubuntu-latest
-    outputs:
-      include: ${{ steps.pick.outputs.include }}
-    steps:
-      - id: pick
-        env:
-          PLATFORMS: ${{ inputs.platforms }}
-        run: |
-          all='[
-            {"os":"windows","platform":"windows-latest","args":"--bundles nsis","aix_target":"windows_amd64"},
-            {"os":"macos","platform":"macos-latest","args":"--target aarch64-apple-darwin --bundles app,dmg","aix_target":"osx_arm64"}
-          ]'
-          if [ "$PLATFORMS" = "all" ]; then pick="$all"
-          else pick=$(echo "$all" | jq -c --arg os "$PLATFORMS" '[.[] | select(.os == $os)]'); fi
-          echo "include=$(echo "$pick" | jq -c .)" >> "$GITHUB_OUTPUT"
-
-  release:
-    needs: matrix
+  windows:
+    if: inputs.platforms == 'all' || inputs.platforms == 'windows'
     permissions:
       contents: write
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.matrix.outputs.include) }}
-    runs-on: ${{ matrix.platform }}
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.ref || github.sha }}
+    uses: ./.github/workflows/build-release.yml
+    secrets: inherit
+    with:
+      runs-on: windows-latest
+      args: "--bundles nsis"
+      aix-target: windows_amd64
+      tag: ${{ inputs.tag }}
+      ref: ${{ inputs.ref || github.sha }}
 
-      - name: Rust setup
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          # Only install macos targets on macos runners
-          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin' || '' }}
+  macos:
+    if: inputs.platforms == 'all' || inputs.platforms == 'macos'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/build-release.yml
+    secrets: inherit
+    with:
+      runs-on: macos-latest
+      args: "--target aarch64-apple-darwin --bundles app,dmg"
+      aix-target: osx_arm64
+      tag: ${{ inputs.tag }}
+      ref: ${{ inputs.ref || github.sha }}
 
-      - name: Rust cache
-        uses: swatinem/rust-cache@v2
-        with:
-          workspaces: "./src-tauri -> target"
-          # The macOS entry predates the --target build and only held target/release,
-          # so every macOS build recompiled all crates (DuckDB included) and never
-          # saved a new entry. A new key lets the next build store the right folder.
-          key: ${{ matrix.os == 'macos' && 'aarch64-apple-darwin' || '' }}
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@v4
-
-      - name: Sync node version and setup cache
-        uses: actions/setup-node@v4
-        with:
-          node-version: "24"
-          cache: "pnpm"
-
-      - name: Install app dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Build the app
-        uses: tauri-apps/tauri-action@v0
-
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          AIX_EXTENSION_TARGET: ${{ matrix.aix_target }}
-          AIX_EXTENSION_FORCE_DOWNLOAD: "1"
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_KEY_PASSWORD }}
-          CI: false
-        with:
-          tagName: ${{ inputs.tag }}
-          releaseName: "CookieBoard ${{ inputs.tag }}"
-          releaseBody: |
-            CookieBoard is a desktop chess application based on [En Croissant](https://github.com/franciscoBSalgueiro/en-croissant) by Francisco Salgueiro and contributors, distributed under the GPL-3.0 license.
-
-            Download the installer for your platform from the assets below: the `.exe` for Windows x64 and the `.dmg` for macOS on Apple Silicon. Existing installations update themselves from within the app.
-
-            The macOS build is not notarized. See the [README](https://github.com/7-Studios/cookieboard#download) for how to open it the first time.
-          releaseDraft: true
-          includeUpdaterJson: true
-          prerelease: false
-          args: ${{ matrix.args }}
+  # GitHub often has no free Apple Silicon Mac and cancels the job above after 15
+  # minutes in the queue. The Intel Macs are a separate pool and cross-compile the
+  # same Apple Silicon app.
+  macos-intel:
+    needs: macos
+    if: >-
+      !cancelled() && (inputs.platforms == 'macos-intel' ||
+      needs.macos.result == 'failure' || needs.macos.result == 'cancelled')
+    permissions:
+      contents: write
+    uses: ./.github/workflows/build-release.yml
+    secrets: inherit
+    with:
+      runs-on: macos-15-intel
+      args: "--target aarch64-apple-darwin --bundles app,dmg"
+      aix-target: osx_arm64
+      tag: ${{ inputs.tag }}
+      ref: ${{ inputs.ref || github.sha }}
 
   publish:
-    needs: release
-    if: inputs.publish
+    needs: [windows, macos, macos-intel]
+    # A build that was not asked for is skipped; the steps below check that both
+    # installers are in the release.
+    if: >-
+      !cancelled() && inputs.publish &&
+      (needs.windows.result == 'success' || needs.windows.result == 'skipped') &&
+      (needs.macos.result == 'success' || needs.macos-intel.result == 'success' ||
+      inputs.platforms == 'windows')
     runs-on: ubuntu-latest
     permissions:
       contents: write

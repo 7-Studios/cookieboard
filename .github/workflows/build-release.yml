@@ -1,0 +1,90 @@
+# One installer of a release; called by release.yml.
+name: Build release
+on:
+  workflow_call:
+    inputs:
+      runs-on:
+        required: true
+        type: string
+      args:
+        required: true
+        type: string
+      aix-target:
+        required: true
+        type: string
+      tag:
+        required: true
+        type: string
+      ref:
+        required: true
+        type: string
+
+jobs:
+  build:
+    permissions:
+      contents: write
+    runs-on: ${{ inputs.runs-on }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Rust setup
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          # Only install macos targets on macos runners
+          targets: ${{ startsWith(inputs.runs-on, 'macos') && 'aarch64-apple-darwin' || '' }}
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+          # The macOS entry predates the --target build and only held target/release,
+          # so every macOS build recompiled all crates (DuckDB included) and never
+          # saved a new entry. A new key lets the next build store the right folder.
+          key: ${{ startsWith(inputs.runs-on, 'macos') && 'aarch64-apple-darwin' || '' }}
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Sync node version and setup cache
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "pnpm"
+
+      - name: Install app dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build the app
+        uses: tauri-apps/tauri-action@v0
+
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          AIX_EXTENSION_TARGET: ${{ inputs.aix-target }}
+          AIX_EXTENSION_FORCE_DOWNLOAD: "1"
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_KEY_PASSWORD }}
+          CI: false
+        with:
+          tagName: ${{ inputs.tag }}
+          releaseName: "CookieBoard ${{ inputs.tag }}"
+          releaseBody: |
+            CookieBoard is a desktop chess application based on [En Croissant](https://github.com/franciscoBSalgueiro/en-croissant) by Francisco Salgueiro and contributors, distributed under the GPL-3.0 license.
+
+            Download the installer for your platform from the assets below: the `.exe` for Windows x64 and the `.dmg` for macOS on Apple Silicon. Existing installations update themselves from within the app.
+
+            The macOS build is not notarized. See the [README](https://github.com/7-Studios/cookieboard#download) for how to open it the first time.
+          releaseDraft: true
+          includeUpdaterJson: true
+          prerelease: false
+          args: ${{ inputs.args }}
+
+      - name: Check the macOS app
+        if: runner.os == 'macOS'
+        run: |
+          app=src-tauri/target/aarch64-apple-darwin/release/bundle/macos/CookieBoard.app
+          [ "$(lipo -archs "$app/Contents/MacOS/cookieboard")" = arm64 ] || { echo "::error::The app is not arm64"; exit 1; }
+          codesign --verify --deep --strict "$app"
+          file "$app/Contents/Resources/aixchess.duckdb_extension"
