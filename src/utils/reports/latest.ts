@@ -104,3 +104,39 @@ export function useGameReportStats(game: StatsGame): Record<Side, SideStats> | n
     });
     return data;
 }
+
+export interface WinCurve {
+    /** White's winning chances (0 to 100), from the start position to the last move. */
+    white: number[];
+    /** Serious errors: index in `white` of the position they led to. */
+    errors: { ply: number; color: Side; kind: "mistake" | "miss" | "blunder" }[];
+}
+
+/** The winning chances through a report's game, for the small chart in lists. */
+export function winCurve(report: Pick<GameReport, "classified">): WinCurve {
+    const white = [50];
+    const errors: WinCurve["errors"] = [];
+    for (const m of report.classified) {
+        const last = white[white.length - 1];
+        white.push(
+            m.winAfter === null ? last : m.color === "white" ? m.winAfter : 100 - m.winAfter,
+        );
+        const kind = m.classification;
+        if (kind === "mistake" || kind === "miss" || kind === "blunder")
+            errors.push({ ply: white.length - 1, color: m.color, kind });
+    }
+    return { white, errors };
+}
+
+/** {@link winCurve} of the game's newest report; `ready` is false until it has one. */
+export function useWinCurve(game: StatsGame, ready: boolean): WinCurve | null | undefined {
+    const { data } = useSWR(
+        ready ? ["game-win-curve", game.fen, game.moves] : null,
+        async () => {
+            const report = await latestStockfishReport(game.moves, game.fen);
+            return report && winCurve(report);
+        },
+        { revalidateOnFocus: false },
+    );
+    return data;
+}

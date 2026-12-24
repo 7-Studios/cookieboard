@@ -1,6 +1,7 @@
 import { makeFen } from "chessops/fen";
 import { parsePgn, startingPosition } from "chessops/pgn";
 import { parseSan } from "chessops/san";
+import { makeSquare } from "chessops/util";
 import type { NormalizedGame } from "@/bindings";
 
 /** Pure helpers for chess.com "Game History"-style game cards and rows. */
@@ -79,6 +80,8 @@ export interface FinalPosition {
     ending: string | null;
     /** FENs of the first OPENING_PLIES positions, for the opening name lookup. */
     openingFens: string[];
+    /** Squares of the last move, to highlight on the thumbnail. */
+    lastMove: [string, string] | null;
 }
 
 const OPENING_PLIES = 40;
@@ -91,9 +94,18 @@ export function finalPosition(game: Pick<NormalizedGame, "fen" | "moves">): Fina
         if (!pgn) return null;
         const pos = startingPosition(pgn.headers).unwrap();
         const openingFens: string[] = [];
+        let lastMove: FinalPosition["lastMove"] = null;
         for (const node of pgn.moves.mainline()) {
             const move = parseSan(pos, node.san);
             if (!move) break;
+            if ("from" in move) {
+                const castles = /^O-O/.test(node.san);
+                // chessops castles by "king takes rook"; show where the king lands.
+                const to = castles
+                    ? (move.from & ~7) + (node.san.startsWith("O-O-O") ? 2 : 6)
+                    : move.to;
+                lastMove = [makeSquare(move.from), makeSquare(to)];
+            }
             pos.play(move);
             if (openingFens.length < OPENING_PLIES) openingFens.push(makeFen(pos.toSetup()));
         }
@@ -104,8 +116,49 @@ export function finalPosition(game: Pick<NormalizedGame, "fen" | "moves">): Fina
               : pos.isInsufficientMaterial()
                 ? "Insufficient material"
                 : null;
-        return { fen: makeFen(pos.toSetup()), ending, openingFens };
+        return { fen: makeFen(pos.toSetup()), ending, openingFens, lastMove };
     } catch {
         return null;
     }
+}
+
+/** When the game was played, from its UTC date and time (local noon without a time). */
+export function playedAt(game: Pick<NormalizedGame, "date" | "time">): Date | null {
+    const m = /^(\d{4})\.(\d{2})\.(\d{2})/.exec(game.date ?? "");
+    if (!m) return null;
+    const time = /^\d{2}:\d{2}:\d{2}$/.test(game.time ?? "") ? `${game.time}Z` : "12:00:00";
+    const at = new Date(`${m[1]}-${m[2]}-${m[3]}T${time}`);
+    return Number.isNaN(at.getTime()) ? null : at;
+}
+
+/** Larger jumps come from another rating pool (a variant, a reset), not from one game. */
+const MAX_RATING_CHANGE = 60;
+
+/**
+ * Rating the player won or lost in each game, by game id. Games come newest first.
+ * chess.com stores the rating after the game, Lichess the one before it.
+ */
+export function ratingChanges(
+    games: Pick<
+        NormalizedGame,
+        "id" | "white" | "black" | "white_elo" | "black_elo" | "time_control"
+    >[],
+    player: string,
+    ratingIsBefore: boolean,
+): Map<number, number> {
+    const out = new Map<number, number>();
+    const newer = new Map<Speed, { id: number; elo: number }>();
+    for (const g of games) {
+        const speed = parseTimeControl(g.time_control)?.speed;
+        const elo = g.white.toLowerCase() === player.toLowerCase() ? g.white_elo : g.black_elo;
+        if (!speed || !elo) continue;
+        const next = newer.get(speed);
+        if (next) {
+            const change = next.elo - elo;
+            if (Math.abs(change) <= MAX_RATING_CHANGE)
+                out.set(ratingIsBefore ? g.id : next.id, change);
+        }
+        newer.set(speed, { id: g.id, elo });
+    }
+    return out;
 }

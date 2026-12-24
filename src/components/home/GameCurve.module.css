@@ -1,0 +1,30 @@
+.curve {
+  position: relative;
+  height: 100%;
+}
+
+.curve svg {
+  /* Out of the flow, so the measured box can shrink with the window. */
+  position: absolute;
+  inset: 0;
+}
+
+.middle {
+  stroke: var(--cb-text-muted);
+  stroke-opacity: 0.45;
+}
+
+.line {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.5;
+}
+
+.error {
+  position: absolute;
+  display: flex;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--cb-surface);
+  transform: translate(-50%, -50%);
+}

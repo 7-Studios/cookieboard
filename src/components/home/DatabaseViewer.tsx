@@ -2,7 +2,6 @@ import {
   ActionIcon,
   Badge,
   Button,
-  Card,
   Center,
   Chip,
   Group,
@@ -17,16 +16,8 @@ import {
   Text,
   TextInput,
   Tooltip,
-  UnstyledButton,
 } from "@mantine/core";
-import {
-  IconFilter,
-  IconRefresh,
-  IconSearch,
-  IconStar,
-  IconStarFilled,
-  IconX,
-} from "@tabler/icons-react";
+import { IconDatabase, IconFilter, IconRefresh, IconSearch, IconX } from "@tabler/icons-react";
 import { notifications } from "@mantine/notifications";
 import { useNavigate } from "@tanstack/react-router";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
@@ -35,24 +26,15 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import useSWR, { useSWRConfig } from "swr";
 import type { NormalizedGame } from "@/bindings";
-import {
-  GameDate,
-  GameFooter,
-  MiniBoard,
-  PlayerLine,
-  ResultCell,
-  TimeControl,
-  useGameMeta,
-} from "@/components/databases/gameCard/GameParts";
-import { activeTabAtom, sessionsAtom, tabsAtom } from "@/state/atoms";
+import { activeTabAtom, currentReportModalOpenAtom, sessionsAtom, tabsAtom } from "@/state/atoms";
+import { accountEndings } from "@/utils/accounts/terminations";
 import { useAccountSync } from "@/utils/accounts/useAccountSync";
-import { FAVORITE_YELLOW, useFavorites } from "@/utils/accounts/favorites";
+import { useFavorites } from "@/utils/accounts/favorites";
 import { gameKey } from "@/utils/accounts/retention";
 import { getDatabases, query_games, type SuccessDatabaseInfo } from "@/utils/db";
-import { accountOwner } from "@/utils/gameDisplay";
+import { accountOwner, playedAt, ratingChanges, resultFor } from "@/utils/gameDisplay";
 import { ClassificationIcon } from "@/components/icons/classification/ClassificationIcon";
-import { nonZeroCounts, playerSide } from "@/utils/reports/counts";
-import { gameReportStats, useGameReportStats } from "@/utils/reports/latest";
+import { gameReportStats } from "@/utils/reports/latest";
 import { CLASSIFICATIONS, type Classification } from "@/utils/classification/types";
 import type { Speed } from "@/utils/gameDisplay";
 import {
@@ -67,6 +49,7 @@ import {
   VIEWER_SORTS,
 } from "@/utils/viewerFilters";
 import { createTab } from "@/utils/tabs";
+import { GameRow } from "./GameRow";
 import classes from "./DatabaseViewer.module.css";
 
 const viewerDatabaseAtom = atomWithStorage<string | null>("home-db-viewer-database", null);
@@ -112,7 +95,8 @@ function FiltersButton({
       <Popover.Target>
         <Indicator label={count} size={16} disabled={count === 0} offset={4}>
           <Button
-            size="xs"
+            size="sm"
+            radius="sm"
             variant={count ? "light" : "default"}
             leftSection={<IconFilter size="0.9rem" />}
             disabled={disabled}
@@ -225,113 +209,7 @@ const PAGE = 20;
 /** Databases up to this size are loaded whole, so "favorites first" can sort them. */
 const LOAD_ALL_MAX = 5000;
 
-/**
- * Accuracy of each player from the game's newest Stockfish report, one chip per
- * player line in a fixed-width column (empty without a report, so rows line up).
- */
-function AccuracyColumn({ game }: { game: NormalizedGame }) {
-  const stats = useGameReportStats(game);
-  return (
-    <div className={classes.accuracy}>
-      {(["white", "black"] as const).map((color) => (
-        <span
-          key={color}
-          className={`${classes.accuracyChip} ${stats ? (color === "white" ? classes.chipWhite : classes.chipBlack) : ""}`}
-        >
-          {stats ? stats[color].accuracy.toFixed(1) : null}
-        </span>
-      ))}
-    </div>
-  );
-}
-
-/**
- * Move categories of the account owner from the game's newest Stockfish report:
- * icon + count for each category with moves, in Game Review order. Nothing when
- * there is no report or the owner did not play this game.
- */
-function ClassificationStrip({ game, owner }: { game: NormalizedGame; owner: string | null }) {
-  const { t } = useTranslation();
-  const stats = useGameReportStats(game);
-  const side = playerSide(game, owner);
-  if (!stats || !side) return null;
-  const items = nonZeroCounts(stats[side].counts);
-  if (items.length === 0) return null;
-  return (
-    <div className={classes.classifications}>
-      {items.map(({ classification, count }) => (
-        <Tooltip
-          key={classification}
-          label={t(`Classification.${classification}`)}
-          withArrow
-          openDelay={200}
-        >
-          <span className={classes.classification}>
-            <ClassificationIcon classification={classification} size={16} title={false} />
-            {count}
-          </span>
-        </Tooltip>
-      ))}
-    </div>
-  );
-}
-
-function GameHistoryCard({
-  game,
-  owner,
-  favorite,
-  onToggleFavorite,
-  onOpen,
-}: {
-  game: NormalizedGame;
-  owner: string | null;
-  favorite: boolean;
-  onToggleFavorite: () => void;
-  onOpen: () => void;
-}) {
-  const { t } = useTranslation();
-  const { final, opening } = useGameMeta(game);
-  const chessCom = /chess.com/i.test(game.site);
-  return (
-    <UnstyledButton className={classes.card} onClick={onOpen}>
-      <MiniBoard fen={final?.fen ?? game.fen} />
-      <TimeControl tc={game.time_control} />
-      <div className={classes.players}>
-        <PlayerLine name={game.white} rating={game.white_elo} color="white" chessCom={chessCom} />
-        <PlayerLine name={game.black} rating={game.black_elo} color="black" chessCom={chessCom} />
-      </div>
-      <AccuracyColumn game={game} />
-      <ResultCell game={game} owner={owner} />
-      <GameDate date={game.date} />
-      <ActionIcon
-        variant="subtle"
-        color={favorite ? "yellow" : "gray"}
-        aria-label={t(favorite ? "Databases.Favorites.Remove" : "Databases.Favorites.Add")}
-        onClick={(e) => {
-          e.stopPropagation();
-          onToggleFavorite();
-        }}
-      >
-        {favorite ? (
-          <IconStarFilled size="1rem" color={FAVORITE_YELLOW} />
-        ) : (
-          <IconStar size="1rem" />
-        )}
-      </ActionIcon>
-      <div className={classes.meta}>
-        <GameFooter
-          opening={opening}
-          plies={game.ply_count}
-          ending={final?.ending}
-          className={classes.footer}
-        />
-        <ClassificationStrip game={game} owner={owner} />
-      </div>
-    </UnstyledButton>
-  );
-}
-
-/** Home: games of one database as chess.com "Game History" cards. */
+/** The games of one database, newest first and grouped by day. */
 export function DatabaseViewer() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -438,8 +316,23 @@ export function DatabaseViewer() {
   const shown = games.slice(0, visible);
   const hasMore = loadAll ? games.length > visible : (data?.length ?? 0) >= visible;
 
-  const open = (game: NormalizedGame) => {
-    void createTab({
+  const setReportModal = useSetAtom(currentReportModalOpenAtom);
+  const { data: endings } = useSWR(
+    owner && file ? ["home-db-viewer-endings", file, data?.length ?? 0] : null,
+    () => accountEndings(file!),
+    { revalidateOnFocus: false, keepPreviousData: true },
+  );
+  // Needs the whole history: each change compares neighboring games of one speed.
+  const changes = useMemo(
+    () =>
+      owner && loadAll
+        ? ratingChanges(data ?? [], owner, accountType === "lichess")
+        : new Map<number, number>(),
+    [data, owner, loadAll, accountType],
+  );
+
+  const open = async (game: NormalizedGame) => {
+    await createTab({
       tab: { name: `${game.white} - ${game.black}`, type: "analysis" },
       setTabs,
       setActiveTab,
@@ -450,38 +343,22 @@ export function DatabaseViewer() {
     void navigate({ to: "/" });
   };
 
+  const groups = groupByDay(games, effectiveSort === "recent" || effectiveSort === "oldest");
+  let left = visible;
+
   return (
-    <Card shadow="sm" p="md" radius="md" withBorder>
-      <Group justify="space-between" mb="sm" wrap="wrap" gap="sm">
-        <Group gap="xs">
-          <Text fw={600} size="lg">
-            {t("Home.DatabaseViewer.Title")}
-          </Text>
-          {narrowed && !waitingStats && (
-            <Badge variant="light" radius="sm">
-              {t("Home.DatabaseViewer.Matches", { n: games.length })}
-            </Badge>
-          )}
-        </Group>
-        <Group gap="sm" wrap="wrap">
-          {owner && (
-            <Tooltip label={t("Home.Accounts.SyncGames")} multiline w={260}>
-              <ActionIcon
-                variant="default"
-                radius="xl"
-                size="md"
-                loading={syncing}
-                disabled={syncing}
-                onClick={() => void sync()}
-                aria-label={t("Home.Accounts.SyncGames")}
-              >
-                <IconRefresh size="1rem" />
-              </ActionIcon>
-            </Tooltip>
-          )}
+    <div className={classes.page}>
+      <header className={classes.header}>
+        <h1>{t("SideBar.Games")}</h1>
+        {narrowed && !waitingStats && (
+          <Badge variant="light" radius="sm">
+            {t("Home.DatabaseViewer.Matches", { n: games.length })}
+          </Badge>
+        )}
+        <Group gap="sm" ml="auto">
           <Select
-            size="xs"
-            w={220}
+            size="sm"
+            w={190}
             allowDeselect={false}
             placeholder={t("Home.DatabaseViewer.PickDatabase")}
             data={usable.map((d) => ({ value: d.file, label: d.title || d.filename }))}
@@ -492,8 +369,8 @@ export function DatabaseViewer() {
             }}
           />
           <TextInput
-            size="xs"
-            w={200}
+            size="sm"
+            w={180}
             leftSection={<IconSearch size="0.9rem" />}
             placeholder={t("Home.DatabaseViewer.SearchPlayer")}
             aria-label={t("Home.DatabaseViewer.SearchPlayer")}
@@ -517,8 +394,8 @@ export function DatabaseViewer() {
             }
           />
           <Select
-            size="xs"
-            w={240}
+            size="sm"
+            w={190}
             allowDeselect={false}
             aria-label={t("Home.DatabaseViewer.SortBy")}
             value={effectiveSort}
@@ -541,8 +418,34 @@ export function DatabaseViewer() {
             hasOwner={!!owner}
             disabled={!loadAll}
           />
+          {owner && (
+            <Tooltip label={t("Home.Accounts.SyncGames")} multiline w={260}>
+              <ActionIcon
+                variant="default"
+                size="input-sm"
+                radius="sm"
+                loading={syncing}
+                disabled={syncing}
+                onClick={() => void sync()}
+                aria-label={t("Home.Accounts.SyncGames")}
+              >
+                <IconRefresh size="1rem" />
+              </ActionIcon>
+            </Tooltip>
+          )}
+          <Tooltip label={t("Games.ManageDatabases")}>
+            <ActionIcon
+              variant="default"
+              size="input-sm"
+              radius="sm"
+              onClick={() => void navigate({ to: "/databases" })}
+              aria-label={t("Games.ManageDatabases")}
+            >
+              <IconDatabase size="1rem" />
+            </ActionIcon>
+          </Tooltip>
         </Group>
-      </Group>
+      </header>
       {!file ? (
         <Center h={120}>
           <Text c="dimmed">{t("Home.DatabaseViewer.NoDatabases")}</Text>
@@ -567,24 +470,92 @@ export function DatabaseViewer() {
           </Text>
         </Center>
       ) : (
-        <Stack gap={6}>
-          {shown.map((g) => (
-            <GameHistoryCard
-              key={g.id}
-              game={g}
-              owner={owner}
-              favorite={isFavorite(g)}
-              onToggleFavorite={() => void toggle(g)}
-              onOpen={() => open(g)}
-            />
-          ))}
+        <>
+          {groups.map((group) => {
+            const rows = group.games.slice(0, Math.max(0, left));
+            left -= rows.length;
+            if (rows.length === 0) return null;
+            return (
+              <section key={group.key} className={classes.day}>
+                {group.at && <DayHeading at={group.at} games={group.games} owner={owner} />}
+                <div className={classes.list}>
+                  {rows.map((g) => (
+                    <GameRow
+                      key={g.id}
+                      game={g}
+                      owner={owner}
+                      dated={!group.at}
+                      change={changes.get(g.id) ?? null}
+                      ending={endings?.(g) ?? null}
+                      favorite={isFavorite(g)}
+                      onToggleFavorite={() => void toggle(g)}
+                      onOpen={() => void open(g)}
+                      onAnalyze={() => void open(g).then(() => setReportModal(true))}
+                    />
+                  ))}
+                </div>
+              </section>
+            );
+          })}
           {hasMore && (
-            <Button variant="default" radius="xl" onClick={() => setVisible((v) => v + PAGE)}>
+            <Button variant="default" onClick={() => setVisible((v) => v + PAGE)}>
               {t("Home.DatabaseViewer.ShowMore")}
             </Button>
           )}
-        </Stack>
+        </>
       )}
-    </Card>
+    </div>
+  );
+}
+
+/** Games in list order, split by the local day they were played. */
+function groupByDay(games: NormalizedGame[], byDay: boolean) {
+  if (!byDay) return [{ key: "all", at: null as Date | null, games }];
+  const out: { key: string; at: Date | null; games: NormalizedGame[] }[] = [];
+  for (const g of games) {
+    const at = playedAt(g);
+    const key = at?.toDateString() ?? "unknown";
+    const last = out.at(-1);
+    if (last?.key === key) last.games.push(g);
+    else out.push({ key, at, games: [g] });
+  }
+  return out;
+}
+
+function DayHeading({
+  at,
+  games,
+  owner,
+}: {
+  at: Date;
+  games: NormalizedGame[];
+  owner: string | null;
+}) {
+  const { t, i18n } = useTranslation();
+  const now = new Date();
+  const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000;
+  const ago = day(now) - day(at);
+  const name =
+    ago === 0 || ago === 1
+      ? new Intl.RelativeTimeFormat(i18n.language, { numeric: "auto" }).format(-ago, "day")
+      : at.toLocaleDateString(i18n.language, {
+          weekday: "long",
+          month: "long",
+          day: "numeric",
+          year: at.getFullYear() === now.getFullYear() ? undefined : "numeric",
+        });
+  const results = games.map((g) => resultFor(g, owner));
+  const of = (r: string) => results.filter((x) => x === r).length;
+  const parts = [
+    games.length === 1 ? t("Games.OneGame") : t("Games.GameCount", { n: games.length }),
+    of("win") > 0 && t("Stats.Won", { n: of("win") }),
+    of("draw") > 0 && t("Stats.Drawn", { n: of("draw") }),
+    of("loss") > 0 && t("Stats.Lost", { n: of("loss") }),
+  ].filter(Boolean);
+  return (
+    <div className={classes.dayHeading}>
+      <h2>{name.charAt(0).toUpperCase() + name.slice(1)}</h2>
+      <span>{parts.join(", ")}</span>
+    </div>
   );
 }

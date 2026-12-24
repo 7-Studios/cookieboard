@@ -211,33 +211,45 @@ const ROLE: Record<string, string> = {
 };
 
 /** Static board thumbnail with the current piece set (no chessground instance). */
-export function MiniBoard({ fen, size = 96 }: { fen: string; size?: number }) {
+export function MiniBoard({
+  fen,
+  size = 96,
+  flip = false,
+  lastMove,
+}: {
+  fen: string;
+  size?: number;
+  /** Black at the bottom. */
+  flip?: boolean;
+  lastMove?: [string, string] | null;
+}) {
   const squares = useMemo(() => {
-    const rows = fen.split(" ")[0].split("/");
     const out: { key: string; dark: boolean; piece: string | null }[] = [];
-    rows.forEach((row, r) => {
-      let f = 0;
-      for (const ch of row) {
-        if (/\d/.test(ch)) {
-          for (let i = 0; i < Number(ch); i++, f++)
-            out.push({ key: `${r}${f}`, dark: (r + f) % 2 === 1, piece: null });
-        } else {
+    fen
+      .split(" ")[0]
+      .split("/")
+      .forEach((row, r) => {
+        const cells = row.replace(/\d/g, (n) => " ".repeat(Number(n)));
+        for (let f = 0; f < 8; f++) {
+          const ch = cells[f] ?? " ";
           const color = ch === ch.toUpperCase() ? "white" : "black";
           out.push({
-            key: `${r}${f}`,
+            key: `${"abcdefgh"[f]}${8 - r}`,
             dark: (r + f) % 2 === 1,
-            piece: `${color} ${ROLE[ch.toLowerCase()]}`,
+            piece: ch === " " ? null : `${color} ${ROLE[ch.toLowerCase()]}`,
           });
-          f++;
         }
-      }
-    });
-    return out;
-  }, [fen]);
+      });
+    return flip ? out.reverse() : out;
+  }, [fen, flip]);
   return (
     <div className={classes.miniBoard} style={{ width: size, height: size }}>
       {squares.map((s) => (
-        <div key={s.key} className={s.dark ? classes.dark : classes.light}>
+        <div
+          key={s.key}
+          className={s.dark ? classes.dark : classes.light}
+          data-moved={lastMove?.includes(s.key) || undefined}
+        >
           {s.piece && <div className={`${classes.piece} ${s.piece}`} />}
         </div>
       ))}

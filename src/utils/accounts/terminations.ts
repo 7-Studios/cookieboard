@@ -1,4 +1,5 @@
 import { exists, readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
+import type { NormalizedGame } from "@/bindings";
 import type { GameHeaders } from "../treeReducer";
 import { gameKey, pgnGameKey, splitPgnGames } from "./retention";
 
@@ -40,4 +41,22 @@ export async function accountTermination(database: string, headers: GameHeaders)
     if (await exists(base + ".pgn")) {
         return indexTerminations(await readTextFile(base + ".pgn")).get(key);
     }
+}
+
+const REASONS: [RegExp, string][] = [
+    [/checkmate/i, "Checkmate"],
+    [/resignation/i, "Resignation"],
+    [/on time/i, "Time"],
+    [/abandon/i, "Abandoned"],
+];
+
+/** How each decided chess.com game of an account ended: a lookup by game. */
+export async function accountEndings(database: string) {
+    const index = /_chesscom\.duckdb$/i.test(database)
+        ? await readIndex(database.slice(0, -7))
+        : new Map<string, string>();
+    return (game: Pick<NormalizedGame, "result"> & Parameters<typeof gameKey>[0]) => {
+        const text = index.get(game.result + "|" + gameKey(game));
+        return (text && REASONS.find(([re]) => re.test(text))?.[1]) || null;
+    };
 }

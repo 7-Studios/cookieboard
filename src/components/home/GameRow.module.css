@@ -1,0 +1,186 @@
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 120px minmax(260px, 330px) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 22px;
+  padding: 14px 18px 14px 14px;
+}
+
+.row + .row {
+  border-top: 1px solid var(--cb-divider);
+}
+
+/* No background transition: WebKit (macOS) repaints the whole row on every
+   frame of it, and the hover felt laggy there. */
+.row:hover {
+  background-color: var(--cb-surface-high);
+}
+
+.info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.headline {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 2px;
+  color: var(--cb-text-secondary);
+  font-size: 0.875rem;
+}
+
+.open {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cb-text);
+  font: inherit;
+  font-size: 1.15rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* The button covers the row, so a click anywhere opens the game. */
+.open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.open:focus-visible {
+  outline: none;
+}
+
+.open:focus-visible::after {
+  outline: 2px solid var(--cb-caramel);
+  outline-offset: -2px;
+}
+
+.headline b {
+  position: relative;
+  margin-left: auto;
+  font-weight: 600;
+}
+
+.headline[data-result="win"] :is(.open, b) {
+  color: var(--cb-success);
+}
+
+.headline[data-result="loss"] :is(.open, b) {
+  color: var(--cb-error);
+}
+
+.player {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.player > :first-child {
+  flex: 1;
+}
+
+.player strong {
+  width: 1rem;
+  text-align: right;
+}
+
+.accuracy {
+  position: relative;
+  color: var(--cb-text-secondary);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.opening {
+  overflow: hidden;
+  color: var(--cb-text-secondary);
+  font-size: 0.8rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.analysis {
+  min-width: 0;
+}
+
+.chart {
+  position: relative;
+  height: 84px;
+}
+
+.counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.counts span {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.missing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  height: 76px;
+  border: 1px dashed var(--cb-divider);
+  border-radius: var(--cb-radius-xs);
+  color: var(--cb-text-secondary);
+  font-size: 0.875rem;
+}
+
+/* Above the row's own click area. */
+.missing button,
+.side button {
+  position: relative;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  min-width: 84px;
+  color: var(--cb-text-secondary);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+/* Small windows: the chart moves under the board and the players. */
+@container games (max-width: 860px) {
+  .row {
+    grid-template-columns: 120px minmax(0, 1fr) auto;
+    gap: 8px 16px;
+  }
+
+  .analysis {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  .chart,
+  .missing {
+    height: 56px;
+  }
+}
+
+/* The pace icon beside the time control, not over it. */
+.side > div {
+  flex-direction: row;
+  width: auto;
+  gap: 5px;
+  color: var(--cb-text);
+  font-size: 0.875rem;
+}

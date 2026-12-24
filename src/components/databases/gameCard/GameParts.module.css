@@ -138,7 +138,7 @@
   display: grid;
   grid-template-columns: repeat(8, 1fr);
   grid-template-rows: repeat(8, 1fr);
-  border-radius: 8px;
+  border-radius: 12px;
   overflow: hidden;
   box-shadow: var(--cb-shadow-sm);
   /* Own compositing layer: a hover on the row around it repaints the row's
@@ -152,6 +152,15 @@
 
 .dark {
   background-color: #b58863;
+}
+
+/* The last move, in the yellow of the real board. */
+.light[data-moved] {
+  background-color: color-mix(in srgb, #f0d9b5 35%, #f7ec59);
+}
+
+.dark[data-moved] {
+  background-color: color-mix(in srgb, #b58863 45%, #f7ec59);
 }
 
 .piece {
