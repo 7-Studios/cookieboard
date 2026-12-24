@@ -34,16 +34,20 @@
       "providerShortName": null,
       "signingIdentity": "-"
     },
+    "externalBin": [
+      "binaries/stockfish"
+    ],
     "resources": {
       "../sound/": "sound/",
       "../aixchess.duckdb_extension": "aixchess.duckdb_extension",
-      "resources/vision/": "vision/"
+      "resources/vision/": "vision/",
+      "binaries/stockfish-license/": "stockfish-license/"
     },
     "targets": "all"
   },
   "build": {
-    "beforeDevCommand": "pnpm prepare:aix-extension && pnpm start-vite",
-    "beforeBuildCommand": "pnpm prepare:aix-extension && pnpm build-vite",
+    "beforeDevCommand": "pnpm prepare:aix-extension && pnpm prepare:stockfish && pnpm start-vite",
+    "beforeBuildCommand": "pnpm prepare:aix-extension && pnpm prepare:stockfish && pnpm build-vite",
     "frontendDist": "../dist",
     "devUrl": "http://localhost:1420"
   },

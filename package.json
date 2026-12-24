@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "prepare:aix-extension": "node ./scripts/prepare-aix-extension.mjs",
+    "prepare:stockfish": "node ./scripts/prepare-stockfish.mjs",
     "start-vite": "vite",
     "build-vite": "tsc --noEmit && vite build",
     "build": "tauri build --no-bundle",

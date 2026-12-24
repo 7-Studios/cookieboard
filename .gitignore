@@ -29,5 +29,8 @@ tsconfig.tsbuildinfo
 
 src-tauri/gen/
 
+# Bundled Stockfish, downloaded by scripts/prepare-stockfish.mjs
+src-tauri/binaries/
+
 # Local changelog, copied into each GitHub release by scripts/release-notes.ts
 CHANGELOG.md

@@ -28,13 +28,19 @@ pnpm test           # vitest
 pnpm build          # tauri build --no-bundle
 ```
 
-`cargo check`/`cargo test` in `src-tauri` need `aixchess.duckdb_extension` (`pnpm prepare:aix-extension`) and a built `dist/` (`pnpm build-vite`) first; `tauri dev`/`build` do both. The first release build takes ~11 min on Windows (DuckDB C++). On Windows, `oxfmt --check` flags every file when `core.autocrlf=true` (CRLF); that is not a real format issue.
+`cargo check`/`cargo test` in `src-tauri` need `aixchess.duckdb_extension` (`pnpm prepare:aix-extension`), the bundled Stockfish (`pnpm prepare:stockfish`) and a built `dist/` (`pnpm build-vite`) first; `tauri dev`/`build` do both. The first release build takes ~11 min on Windows (DuckDB C++). On Windows, `oxfmt --check` flags every file when `core.autocrlf=true` (CRLF); that is not a real format issue.
 
 After changing `src-tauri/icons`, run `cargo clean -p cookieboard --release` (in `src-tauri`) before building: the build script does not notice new icons and the exe keeps the old one.
 
 To inspect the real app, launch the exe with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222` and connect with Playwright `chromium.connectOverCDP("http://127.0.0.1:9222")`.
 
 In the browser (`start-vite`) the app needs a mocked `window.__TAURI_INTERNALS__` to render; that is expected.
+
+## Bundled Stockfish
+
+The official universal Stockfish build ships next to the app's executable (`externalBin`, not on Linux). `src/data/stockfish.json` pins the version, tag, Elo and archive checksums; `scripts/prepare-stockfish.mjs` downloads it before each build and warns in the log when a newer Stockfish is out. To upgrade, edit that JSON (the GitHub API lists each asset's sha256 as `digest`); it adds ~80 MB to the installer and to every update.
+
+`src/utils/bundledEngine.ts` adds it to `engines.json` when the list is read: only if there is no Stockfish yet, and once (removing it is final). Entries with `bundled: true` get the current path and version on every start, because the app's folder can change (macOS translocation) and updates replace the file.
 
 ## Translations
 

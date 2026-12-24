@@ -50,6 +50,8 @@ const localEngineSchema = z.object({
     loaded: z.boolean().nullish(),
     go: goModeSchema.nullish(),
     enabled: z.boolean().nullish(),
+    /** The Stockfish that ships with the app (see bundledEngine.ts). */
+    bundled: z.boolean().nullish(),
     settings: engineSettingsSchema.nullish(),
 });
 

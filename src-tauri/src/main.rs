@@ -171,6 +171,7 @@ fn main() {
             read_games,
             lex_pgn,
             is_bmi2_compatible,
+            bundled_engine_path,
             delete_game,
             delete_duplicated_games,
             delete_empty_games,
@@ -364,6 +365,15 @@ fn is_bmi2_compatible() -> bool {
         return true;
     }
     false
+}
+
+/// The Stockfish that ships with the app, next to its executable (`externalBin`).
+#[tauri::command]
+#[specta::specta]
+fn bundled_engine_path() -> Option<String> {
+    let name = format!("stockfish{}", std::env::consts::EXE_SUFFIX);
+    let path = std::env::current_exe().ok()?.with_file_name(name);
+    path.is_file().then(|| path.to_string_lossy().into_owned())
 }
 
 #[tauri::command]

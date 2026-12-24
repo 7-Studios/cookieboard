@@ -1,7 +1,9 @@
 {
   "bundle": {
+    "externalBin": null,
     "resources": {
-      "../aixchess.duckdb_extension": null
+      "../aixchess.duckdb_extension": null,
+      "binaries/stockfish-license/": null
     },
     "linux": {
       "appimage": {

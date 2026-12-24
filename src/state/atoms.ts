@@ -25,6 +25,7 @@ import { DEFAULT_TIME_CONTROL, type OpponentSettings } from "@/components/boards
 import { type Position, positionSchema } from "@/components/files/opening";
 import type { LocalOptions } from "@/components/panels/database/DatabasePanel";
 import { positionFromFen } from "@/utils/chessops";
+import { withBundledEngineStorage } from "@/utils/bundledEngine";
 import type { SuccessDatabaseInfo } from "@/utils/db";
 import {
     type Engine,
@@ -197,7 +198,10 @@ export const enginesAtom = unwrap(
     atomWithStorage<Engine[]>(
         "engines/engines.json",
         [],
-        createAsyncZodStorage(enginesSchema, enginesFileStorage) as AsyncStorage<Engine[]>,
+        createAsyncZodStorage(
+            enginesSchema,
+            withBundledEngineStorage(enginesFileStorage, () => commands.bundledEnginePath()),
+        ) as AsyncStorage<Engine[]>,
     ),
     (prev) => prev,
 );

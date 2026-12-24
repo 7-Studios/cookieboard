@@ -262,6 +262,12 @@ async lexPgn(pgn: string) : Promise<Result<Token[], string>> {
 async isBmi2Compatible() : Promise<boolean> {
     return await TAURI_INVOKE("is_bmi2_compatible");
 },
+/**
+ * The Stockfish that ships with the app, next to its executable (`externalBin`).
+ */
+async bundledEnginePath() : Promise<string | null> {
+    return await TAURI_INVOKE("bundled_engine_path");
+},
 async deleteGame(file: string, n: number) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("delete_game", { file, n }) };

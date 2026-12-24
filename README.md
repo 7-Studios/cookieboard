@@ -33,6 +33,8 @@ If you find this software useful, please consider supporting the original projec
   account keeps a configurable number of recent games plus all favorites.
 - **Home.** A database viewer with game history cards, report accuracy and chess.com avatars.
 - **Training.** A Train section with drills for basic endgame mates against Stockfish.
+- **Stockfish included.** The official Stockfish build ships with the app, so analysis and playing
+  the computer work right after installing.
 - **Updates.** The app checks this repository's releases and offers new versions from the
   sidebar.
 
@@ -82,6 +84,11 @@ pnpm tauri build
 
 CookieBoard is distributed under the GNU General Public License v3.0, the same license as En
 Croissant. See [LICENSE](./LICENSE).
+
+The installers include the unmodified official build of
+[Stockfish](https://github.com/official-stockfish/Stockfish), also under the GPL v3.0. Its
+license, authors and a link to the source code of that version are installed with the app, in the
+`stockfish-license` folder.
 
 Original work copyright Francisco Salgueiro and the En Croissant contributors. CookieBoard is not
 affiliated with or endorsed by En Croissant, chess.com or Lichess.

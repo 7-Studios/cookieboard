@@ -92,3 +92,4 @@ jobs:
           [ "$(lipo -archs "$app/Contents/MacOS/cookieboard")" = arm64 ] || { echo "::error::The app is not arm64"; exit 1; }
           codesign --verify --deep --strict "$app"
           file "$app/Contents/Resources/aixchess.duckdb_extension"
+          "$app/Contents/MacOS/stockfish" bench 16 1 5 > /dev/null || { echo "::error::The bundled Stockfish does not run"; exit 1; }
