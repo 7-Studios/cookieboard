@@ -105,9 +105,7 @@ export function GameRow({
       <div className={classes.analysis}>
         {stats ? (
           <>
-            <div className={classes.chart}>
-              {curve && <GameCurve curve={curve} side={side ?? "white"} all={!side} />}
-            </div>
+            <div className={classes.chart}>{curve && <GameCurve curve={curve} side={side} />}</div>
             <div className={classes.counts}>
               {counts.map(({ classification, count }) => (
                 <Tooltip key={classification} label={t(`Classification.${classification}`)}>

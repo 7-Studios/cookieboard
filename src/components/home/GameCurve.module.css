@@ -1,6 +1,10 @@
 .curve {
   position: relative;
   height: 100%;
+  overflow: hidden;
+  border-radius: var(--cb-radius-sm);
+  /* A step above the hovered row. */
+  background-color: color-mix(in srgb, var(--cb-hover) 96%, var(--cb-text));
 }
 
 .curve svg {
@@ -9,22 +13,23 @@
   inset: 0;
 }
 
-.middle {
-  stroke: var(--cb-text-muted);
-  stroke-opacity: 0.45;
+.white {
+  fill: var(--cb-text);
+  fill-opacity: 0.94;
 }
 
-.line {
-  fill: none;
+.middle {
+  stroke: var(--cb-caramel);
+  stroke-dasharray: 2 5;
   stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 2.5;
+  stroke-opacity: 0.8;
+  stroke-width: 1.5;
 }
 
 .error {
   position: absolute;
   display: flex;
   border-radius: 50%;
-  box-shadow: 0 0 0 2px var(--cb-surface);
+  box-shadow: 0 0 0 2px var(--cb-bg);
   transform: translate(-50%, -50%);
 }
