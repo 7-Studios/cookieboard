@@ -7,6 +7,7 @@ import { type Ref, useEffect, useImperativeHandle, useLayoutEffect, useRef } fro
 import { boardImageAtom, is3dAtom, moveMethodAtom, pieceAnimationAtom } from "@/state/atoms";
 import { playSoundEvent } from "@/utils/sound";
 import type { NormalMove } from "chessops";
+import { finishDrawingAtPointer } from "./finishDrawing";
 import { useDrawings } from "./useDrawings";
 import { usePremoves } from "./usePremoves";
 import { syncBoardBounds } from "./syncBoardBounds";
@@ -237,7 +238,12 @@ export function Chessground({ ref, onPremove, ...props }: ChessgroundProps) {
   useEffect(() => {
     const api = apiRef.current;
     if (!api || !boardRef.current) return;
-    return syncBoardBounds(boardRef.current, api);
+    const stopSync = syncBoardBounds(boardRef.current, api);
+    const stopFinish = finishDrawingAtPointer(boardRef.current, api);
+    return () => {
+      stopSync();
+      stopFinish();
+    };
   }, []);
 
   // chess.com-style drag: open hand over pieces that can move; from the press on, a

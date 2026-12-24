@@ -50,7 +50,7 @@ test("a board that does not manage arrows keeps, toggles and clears the user's",
   const frame = () => act(async () => new Promise((resolve) => setTimeout(resolve, 40)));
   const arrows = () => host.querySelectorAll(".cg-custom-svgs polygon").length;
   /** Right-drags between the centers of two squares, given as [column, row] from the top left. */
-  async function draw(from: [number, number], to: [number, number]) {
+  async function draw(from: [number, number], to: [number, number], fast = false) {
     const at = ([x, y]: [number, number]) => ({
       bubbles: true,
       button: 2,
@@ -63,7 +63,7 @@ test("a board that does not manage arrows keeps, toggles and clears the user's",
       board.dispatchEvent(new MouseEvent("mousedown", at(from)));
       document.dispatchEvent(new MouseEvent("mousemove", at(to)));
     });
-    await frame();
+    if (!fast) await frame();
     act(() => {
       document.dispatchEvent(new MouseEvent("mouseup", at(to)));
     });
@@ -81,7 +81,9 @@ test("a board that does not manage arrows keeps, toggles and clears the user's",
     await frame();
     expect(arrows()).toBe(0);
 
-    await draw([0, 7], [0, 3]);
+    // Released before the next frame: still an arrow, not a marked starting square.
+    await draw([0, 7], [0, 3], true);
+    expect(arrows()).toBe(1);
     await render("6k1/8/8/8/8/8/8/R3K3");
     await frame();
     expect(arrows()).toBe(0);
