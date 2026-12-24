@@ -1639,7 +1639,7 @@ function OpeningTrain({ id }: { id: string }) {
       <Portal target="#bottomRight" style={{ height: "100%" }}>
         <Stack h="100%" gap="xs">
           <Stack flex={1} gap="xs" mih={0}>
-            <GameNotation />
+            <GameNotation analysisBoard />
             <MoveControls readOnly />
           </Stack>
         </Stack>

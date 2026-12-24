@@ -579,7 +579,7 @@ function MateTrain({ id }: { id: string }) {
             </Stack>
           </Paper>
           <Stack flex={1} gap="xs" mih={0}>
-            <GameNotation />
+            <GameNotation analysisBoard />
             <MoveControls readOnly />
           </Stack>
         </Stack>

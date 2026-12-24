@@ -126,7 +126,10 @@ function GameNotation({
                   </Box>
                 )}
                 {tableView ? (
-                  <TableNotation targetRef={targetRef} />
+                  // Without the header, the first row would touch the rounded top edge.
+                  <Box pt={topBar ? 0 : "xs"}>
+                    <TableNotation targetRef={targetRef} />
+                  </Box>
                 ) : (
                   <Box pt="md" px="sm">
                     <RenderVariationTree targetRef={targetRef} nodePath={[]} depth={0} first />
