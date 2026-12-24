@@ -12,6 +12,7 @@ vi.mock("@mantine/core", () => ({ Box: "div" }));
 const api = vi.hoisted(() => ({
   state: { highlight: {} },
   set: vi.fn<Api["set"]>(),
+  getFen: () => "",
   destroy: vi.fn<Api["destroy"]>(),
 }));
 vi.mock("@lichess-org/chessground", () => ({

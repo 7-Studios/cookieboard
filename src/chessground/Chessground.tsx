@@ -3,7 +3,14 @@ import type { Api } from "@lichess-org/chessground/api";
 import type { Config } from "@lichess-org/chessground/config";
 import { Box } from "@mantine/core";
 import { useAtomValue } from "jotai";
-import { type Ref, useEffect, useImperativeHandle, useLayoutEffect, useRef } from "react";
+import {
+  type Ref,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useReducer,
+  useRef,
+} from "react";
 import { boardImageAtom, is3dAtom, moveMethodAtom, pieceAnimationAtom } from "@/state/atoms";
 import { playSoundEvent } from "@/utils/sound";
 import type { NormalMove } from "chessops";
@@ -178,15 +185,46 @@ export function Chessground({ ref, onPremove, ...props }: ChessgroundProps) {
 
   const { drawable, clearDrawings } = useDrawings(props);
 
+  // Chessground moves the piece on the drop but reports the move from a timer. A render in
+  // between (a clock tick, engine lines, the click that clears arrows) still has the old
+  // position: it put the piece back, and the move then slid it to its square again. Such a
+  // render waits until the move has been reported.
+  const reporting = useRef(false);
+  const waiting = useRef(false);
+  const settledFen = useRef<string | undefined>(undefined);
+  const [, renderAgain] = useReducer((n: number) => n + 1, 0);
+
   useLayoutEffect(() => {
     const element = boardRef.current;
     if (!element) return;
+    if (reporting.current) {
+      waiting.current = true;
+      return;
+    }
     // Snap queued pieces into place, but keep the opponent's reply animated.
     const instantPreview = preview && props.turnColor !== props.movable?.color;
     const config: Config = {
       ...props,
-      ...(drawable && { drawable }),
+      // Chessground adds each drawn shape to the list it is given. The React Compiler reuses
+      // a literal `shapes: []` between renders, so without a copy old shapes stayed in it and
+      // drawing one again erased or repeated another.
+      ...(drawable && { drawable: { ...drawable, shapes: [...(drawable.shapes ?? [])] } }),
       premovable,
+      movable: {
+        ...props.movable,
+        events: {
+          ...props.movable?.events,
+          after: (orig, dest, metadata) => {
+            reporting.current = false;
+            settledFen.current = apiRef.current?.getFen();
+            props.movable?.events?.after?.(orig, dest, metadata);
+            if (waiting.current) {
+              waiting.current = false;
+              renderAgain();
+            }
+          },
+        },
+      },
       fen: preview?.fen ?? props.fen,
       highlight: { ...props.highlight, custom: preview?.custom ?? props.highlight?.custom },
       events: {
@@ -231,6 +269,7 @@ export function Chessground({ ref, onPremove, ...props }: ChessgroundProps) {
         addDimensionsCssVarsTo: frame?.hasAttribute("data-board-frame") ? frame : element,
       });
     }
+    settledFen.current = apiRef.current?.getFen();
   });
 
   useImperativeHandle(ref, () => ({ cancelPremove: cancel }));
@@ -243,6 +282,22 @@ export function Chessground({ ref, onPremove, ...props }: ChessgroundProps) {
     return () => {
       stopSync();
       stopFinish();
+    };
+  }, []);
+
+  // Chessground's own handlers have run when these reach the window, so pieces that no longer
+  // match the last position given to it mean a move was just made and is still to be reported.
+  // (Free boards report changes another way.)
+  useEffect(() => {
+    const check = () => {
+      const api = apiRef.current;
+      if (api && !api.state.movable.free && api.getFen() !== settledFen.current)
+        reporting.current = true;
+    };
+    const events = ["mousedown", "mouseup", "touchstart", "touchend"];
+    for (const event of events) window.addEventListener(event, check);
+    return () => {
+      for (const event of events) window.removeEventListener(event, check);
     };
   }, []);
 

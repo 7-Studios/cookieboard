@@ -49,6 +49,10 @@ test("a board that does not manage arrows keeps, toggles and clears the user's",
     );
   const frame = () => act(async () => new Promise((resolve) => setTimeout(resolve, 40)));
   const arrows = () => host.querySelectorAll(".cg-custom-svgs polygon").length;
+  /** Where each arrow starts, so a test sees which one is left and not only how many. */
+  const origins = () =>
+    [...host.querySelectorAll(".cg-custom-svgs > g > g")].map((g) => g.getAttribute("transform"));
+  const [a1, e1] = ["translate(-3.5,3.5)", "translate(0.5,3.5)"];
   /** Right-drags between the centers of two squares, given as [column, row] from the top left. */
   async function draw(from: [number, number], to: [number, number], fast = false) {
     const at = ([x, y]: [number, number]) => ({
@@ -74,12 +78,21 @@ test("a board that does not manage arrows keeps, toggles and clears the user's",
     await draw([0, 7], [0, 3]);
     await draw([4, 7], [4, 5]);
     expect(arrows()).toBe(2);
+    // Drawn again: that arrow goes, the other stays.
     await draw([0, 7], [0, 3]);
-    expect(arrows()).toBe(1);
+    expect(origins()).toEqual([e1]);
 
     await act(async () => host.querySelector<HTMLElement>("cg-board")!.click());
     await frame();
     expect(arrows()).toBe(0);
+
+    // The same arrow after a clear is drawn, and nothing cleared comes back.
+    await draw([0, 7], [0, 3]);
+    expect(origins()).toEqual([a1]);
+    await draw([4, 7], [4, 5]);
+    expect(origins()).toEqual([a1, e1]);
+    await act(async () => host.querySelector<HTMLElement>("cg-board")!.click());
+    await frame();
 
     // Released before the next frame: still an arrow, not a marked starting square.
     await draw([0, 7], [0, 3], true);
