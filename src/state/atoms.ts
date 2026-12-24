@@ -83,10 +83,13 @@ try {
     // storage unavailable
 }
 
+// Read at once: a page without the tab bar (Games) can add a tab before anything
+// subscribes, and would otherwise replace the stored tabs.
 export const tabsAtom = atomWithStorage<Tab[]>(
     "tabs",
     [firstTab],
     createZodStorage(z.array(tabSchema), sessionStorage),
+    { getOnInit: true },
 );
 
 export const activeTabAtom = atomWithStorage<string | null>(
@@ -211,7 +214,7 @@ export const fontSizeAtom = atomWithStorage(
 
 export const moveNotationTypeAtom = atomWithStorage<"letters" | "symbols" | "lan">(
     "letters",
-    "symbols",
+    "letters",
 );
 export const moveMethodAtom = atomWithStorage<"drag" | "select" | "both">("move-method", "both");
 export const pieceAnimationAtom = atomWithStorage<"none" | "fast" | "normal" | "slow">(
@@ -287,7 +290,7 @@ export const soundVolumeAtom = atomWithStorage<number>("sound-volume", 0.8, unde
 });
 
 export const pieceSetAtom = atomWithStorage<string>("piece-set", defaultPieceSet());
-export const boardImageAtom = atomWithStorage<string>("board-image", "gray.svg");
+export const boardImageAtom = atomWithStorage<string>("board-image", "brown.png");
 export const is3dAtom = atomWithStorage<boolean>("is-3d", false);
 export const primaryColorAtom = atomWithStorage<MantineColor>(
     "cookieboard-primary-color",
