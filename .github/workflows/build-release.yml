@@ -32,8 +32,11 @@ jobs:
           ref: ${{ inputs.ref }}
 
       - name: Rust setup
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@master
         with:
+          # Fixed: each Rust version has its own cache, so a new stable would make
+          # the next release compile everything (DuckDB included) from scratch.
+          toolchain: 1.100.1
           # Only install macos targets on macos runners
           targets: ${{ startsWith(inputs.runs-on, 'macos') && 'aarch64-apple-darwin' || '' }}
 
