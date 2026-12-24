@@ -34,6 +34,8 @@ export default defineConfig({
             "Databases.Ending.*",
             "Databases.Result.*",
             "Databases.Speed.*",
+            "Games.Ending.*",
+            "Games.Result.*",
             "Home.DatabaseViewer.Sort.*",
             "Train.Drill.*",
             "Train.Opening.*",

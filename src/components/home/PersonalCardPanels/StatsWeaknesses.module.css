@@ -8,7 +8,7 @@
   padding: 24px;
   border-radius: 20px;
   border: 1px solid var(--cb-divider);
-  background: var(--cb-bg-elevated);
+  background: var(--cb-surface);
 }
 .header {
   display: flex;
@@ -38,15 +38,9 @@
   color: var(--cb-text-secondary);
 }
 .emblem {
+  display: inline-flex;
   flex-shrink: 0;
-  width: 40px;
-  height: 40px;
-  border-radius: 14px;
-  display: grid;
-  place-items: center;
   color: var(--cb-caramel);
-  background: color-mix(in srgb, var(--cb-caramel) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--cb-caramel) 28%, transparent);
 }
 .grid {
   display: grid;
@@ -74,7 +68,7 @@
   padding: 20px 20px 20px 26px;
   border-radius: 20px;
   border: 1px solid var(--cb-divider);
-  background: var(--cb-surface);
+  background: var(--cb-surface-high);
 }
 .card[data-severity="high"] {
   --tone: var(--high);
@@ -165,7 +159,7 @@
   padding: 0 10px 0 4px;
   border-radius: 999px;
   border: 1px solid var(--cb-divider);
-  background: var(--cb-surface-high);
+  background: var(--cb-hover);
   color: var(--cb-text);
   font-size: 0.8rem;
   white-space: nowrap;
@@ -217,7 +211,7 @@
   align-items: center;
   padding: 22px 24px;
   border-radius: 20px;
-  background: var(--cb-surface-high);
+  background: var(--cb-hover);
   border: 1px solid color-mix(in srgb, var(--tilt) 30%, transparent);
 }
 @container (max-width: 980px) {
@@ -267,11 +261,11 @@
   padding: 18px;
   border-radius: 20px;
   border: 1px solid var(--cb-divider);
-  background: var(--cb-surface);
+  background: var(--cb-surface-high);
 }
 .phase[data-tag="weakest"] {
   --tone: var(--medium);
-  background: color-mix(in srgb, var(--medium) 6%, var(--cb-surface));
+  background: color-mix(in srgb, var(--medium) 6%, var(--cb-surface-high));
   border-color: color-mix(in srgb, var(--medium) 30%, transparent);
 }
 .phase[data-tag="best"] {
@@ -303,7 +297,7 @@
   gap: 8px;
   padding: 16px;
   border-radius: 14px;
-  background: var(--cb-surface);
+  background: var(--cb-surface-high);
   border: 1px solid var(--cb-divider);
 }
 .kpi[data-status="fix"] {
@@ -345,7 +339,7 @@
   color: var(--cb-text-secondary);
 }
 .glance {
-  background: var(--cb-surface-high);
+  background: var(--cb-hover);
   justify-content: center;
 }
 
@@ -356,7 +350,7 @@
   padding: 20px 22px;
   border-radius: 20px;
   border: 1px solid var(--cb-divider);
-  background: var(--cb-surface);
+  background: var(--cb-surface-high);
 }
 .themeRows {
   display: grid;
@@ -377,7 +371,7 @@
 .themeBar {
   height: 10px;
   border-radius: 999px;
-  background: var(--cb-surface-high);
+  background: var(--cb-hover);
   overflow: hidden;
 }
 .themeBar > div {
@@ -416,7 +410,7 @@
   padding: 18px 20px;
   border-radius: 20px;
   border: 1px dashed var(--cb-divider);
-  background: var(--cb-surface);
+  background: var(--cb-surface-high);
 }
 
 /* One compact status chip for severities, phase tags and KPI statuses. */

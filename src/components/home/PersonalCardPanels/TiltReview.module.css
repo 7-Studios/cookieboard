@@ -8,7 +8,7 @@
   padding: 24px;
   border-radius: 20px;
   border: 1px solid var(--cb-divider);
-  background: var(--cb-bg-elevated);
+  background: var(--cb-surface);
   container-type: inline-size;
 }
 .header {
@@ -63,7 +63,7 @@
   padding: 1px 6px;
   border-radius: 999px;
   font-size: 0.7rem;
-  background: var(--cb-surface-high);
+  background: var(--cb-hover);
 }
 .segment button[aria-pressed="true"] span {
   background: var(--cb-bg);
@@ -109,7 +109,7 @@
   flex-wrap: wrap;
   padding: 14px 16px;
   border-radius: 14px;
-  background: var(--cb-surface-high);
+  background: var(--cb-hover);
 }
 .sessionTitle {
   display: flex;
@@ -343,7 +343,7 @@
 .pill[data-kind="normal"],
 .pill[data-kind="cleared"] {
   color: var(--cb-text-secondary);
-  background: var(--cb-surface-high);
+  background: var(--cb-hover);
   border-color: var(--cb-divider);
 }
 .pill[data-kind="normal"] i {

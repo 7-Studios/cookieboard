@@ -2,30 +2,18 @@ import type { Key } from "@lichess-org/chessground/types";
 import { Box, Button, HoverCard, Paper, Text, Tooltip, UnstyledButton } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import {
-  IconAlertTriangle,
   IconArrowDownRight,
   IconArrowRight,
-  IconArrowsExchange,
-  IconArrowsSplit2,
   IconArrowUpRight,
-  IconBook,
   IconChartLine,
-  IconChess,
-  IconChessKnight,
   IconCircleCheck,
-  IconCirclePlus,
-  IconClock,
-  IconCrown,
   IconFlame,
   IconInfoCircle,
-  IconLinkOff,
-  IconPin,
   IconPlayerPlayFilled,
   IconPuzzle,
   IconTarget,
   IconTargetOff,
   IconTrophy,
-  type Icon,
 } from "@tabler/icons-react";
 import { makeSquare, parseUci } from "chessops";
 import { useMemo, useState } from "react";
@@ -43,13 +31,13 @@ import {
   trend,
   weaknesses,
   type Example,
-  type Finding,
   type Profile,
   type TiltReason,
   type TrendKey,
 } from "@/utils/accounts/weaknesses";
 import { CLASSIFICATIONS, type Classification } from "@/utils/classification/types";
 import type { Theme } from "@/utils/reports/themes";
+import { findingIcon, THEME_ICONS, useFindingText } from "./findings";
 import { StatsPractice } from "./StatsPractice";
 import { Heading } from "./StatsHeading";
 import css from "../AccountStats.module.css";
@@ -57,17 +45,6 @@ import styles from "./StatsWeaknesses.module.css";
 
 const fixed = (n: number) => n.toFixed(1);
 
-const THEME_ICONS: Record<Theme, Icon> = {
-  allowedMate: IconCrown,
-  missedMate: IconCrown,
-  hanging: IconLinkOff,
-  allowedFork: IconArrowsSplit2,
-  missedFork: IconArrowsSplit2,
-  missedPin: IconPin,
-  missedMaterial: IconCirclePlus,
-  badTrade: IconArrowsExchange,
-  other: IconChess,
-};
 /** Themes where the opponent got the chance; the others are chances the player let go. */
 const ALLOWED = new Set<Theme>(["allowedMate", "allowedFork", "hanging", "badTrade"]);
 const themeTone = (theme: Theme) =>
@@ -76,29 +53,6 @@ const themeTone = (theme: Theme) =>
     : ALLOWED.has(theme)
       ? "var(--cb-error)"
       : "var(--cb-caramel)";
-
-function findingIcon(f: Finding): Icon {
-  switch (f.kind) {
-    case "phase":
-      return IconChartLine;
-    case "blunders":
-      return IconAlertTriangle;
-    case "misses":
-      return IconTarget;
-    case "theme":
-      return THEME_ICONS[f.theme];
-    case "tilt":
-      return IconFlame;
-    case "conversion":
-      return IconTrophy;
-    case "clock":
-      return IconClock;
-    case "color":
-      return IconChessKnight;
-    case "opening":
-      return IconBook;
-  }
-}
 
 type Status = "fix" | "watch" | "good";
 
@@ -299,94 +253,7 @@ export function StatsWeaknesses({
     });
   };
   const { findings, analyzed, profile, detailed } = report;
-  const phase = (p: string) => t("Weak.Phase." + p);
-  const color = (c: string) =>
-    c === "white" ? t("Home.Personal.AsWhite") : t("Home.Personal.AsBlack");
-  const text = (f: Finding) => {
-    switch (f.kind) {
-      case "phase":
-        return t("Weak.PhaseText", {
-          phase: phase(f.phase),
-          accuracy: fixed(f.accuracy),
-          best: phase(f.best),
-          bestAccuracy: fixed(f.bestAccuracy),
-        });
-      case "blunders":
-        return t("Weak.BlundersText", { share: percent(f.share), perGame: fixed(f.perGame) });
-      case "misses":
-        return t("Weak.MissesText", { total: f.total, perGame: fixed(f.perGame) });
-      case "theme":
-        return t("Weak.ThemeText." + f.theme, { n: f.count, share: percent(f.share) });
-      case "tilt":
-        return t("Weak.TiltText", {
-          errors: f.count,
-          share: percent(f.share),
-          afterBlunder: f.afterBlunder,
-          context: f.context,
-        });
-      case "conversion":
-        return t("Weak.ConversionText", { lost: f.lost, total: f.total });
-      case "clock":
-        return t("Weak.ClockText", { low: percent(f.low), normal: percent(f.normal) });
-      case "color":
-        return t("Weak.ColorText", {
-          weak: color(f.weak),
-          score: percent(f.score),
-          other: percent(f.other),
-        });
-      case "opening":
-        return t("Weak.OpeningText", {
-          name: f.name,
-          color: color(f.color).toLowerCase(),
-          score: percent(f.score),
-          games: f.games,
-          average: percent(f.average),
-        });
-    }
-  };
-  /** Card title, big number and the line under it. */
-  const headline = (f: Finding): [string, string, string] => {
-    switch (f.kind) {
-      case "phase":
-        return [
-          t("Weak.Name.phase", { phase: phase(f.phase) }),
-          fixed(f.accuracy) + "%",
-          t("Weak.Label.phase", { best: phase(f.best), accuracy: fixed(f.bestAccuracy) }),
-        ];
-      case "blunders":
-        return [t("Weak.Name.blunders"), fixed(f.perGame), t("Weak.Label.blunders")];
-      case "misses":
-        return [t("Weak.Name.misses"), fixed(f.perGame), t("Weak.Label.misses")];
-      case "theme":
-        return [
-          t("Weak.Theme." + f.theme),
-          String(f.count),
-          t("Weak.Label.theme", { share: percent(f.share) }),
-        ];
-      case "tilt":
-        return [t("Weak.Name.tilt"), percent(f.share), t("Weak.Label.tilt", { n: f.count })];
-      case "conversion":
-        return [t("Weak.Name.conversion"), f.lost + "/" + f.total, t("Weak.Label.conversion")];
-      case "clock":
-        return [
-          t("Weak.Name.clock"),
-          percent(f.low),
-          t("Weak.Label.clock", { normal: percent(f.normal) }),
-        ];
-      case "color":
-        return [
-          t("Weak.Name.color", { color: color(f.weak).toLowerCase() }),
-          percent(f.score),
-          t("Weak.Label.color", { other: percent(f.other) }),
-        ];
-      case "opening":
-        return [
-          f.name,
-          percent(f.score),
-          t("Weak.Label.opening", { n: f.games, average: percent(f.average) }),
-        ];
-    }
-  };
+  const { phase, text, headline } = useFindingText();
   const practiceButton = (pool: Example[], label = t("Weak.PracticeThese", { n: pool.length })) =>
     pool.length > 0 && (
       <Button

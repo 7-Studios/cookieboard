@@ -17,15 +17,15 @@ function ResultsChart({
   return (
     <Progress.Root size={size}>
       <MTTooltip label={t("Home.Personal.WinCount", { count: won })}>
-        <Progress.Section value={(won / total) * 100} color="teal.5" />
+        <Progress.Section value={(won / total) * 100} color="var(--cb-success)" />
       </MTTooltip>
 
       <MTTooltip label={t("Home.Personal.DrawCount", { count: draw })}>
-        <Progress.Section value={(draw / total) * 100} color="gray.6" />
+        <Progress.Section value={(draw / total) * 100} color="var(--cb-text-muted)" />
       </MTTooltip>
 
       <MTTooltip label={t("Home.Personal.LossCount", { count: lost })}>
-        <Progress.Section value={(lost / total) * 100} color="red.4" />
+        <Progress.Section value={(lost / total) * 100} color="var(--cb-error)" />
       </MTTooltip>
     </Progress.Root>
   );

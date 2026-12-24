@@ -1,7 +1,11 @@
 import {
+  ActionIcon,
+  Button,
   Group,
+  Indicator,
   NumberInput,
   Paper,
+  Popover,
   SegmentedControl,
   Select,
   Stack,
@@ -9,7 +13,13 @@ import {
   TextInput,
   Tooltip,
 } from "@mantine/core";
-import { IconChessKing, IconInfoCircle } from "@tabler/icons-react";
+import {
+  IconAdjustmentsHorizontal,
+  IconChessKing,
+  IconInfoCircle,
+  IconRefresh,
+  IconUsers,
+} from "@tabler/icons-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -32,9 +42,11 @@ import { StatsAccuracy } from "./PersonalCardPanels/StatsAccuracy";
 import { Activity } from "./PersonalCardPanels/StatsActivity";
 import { Ratings, Performance } from "./PersonalCardPanels/StatsRatings";
 import { Results, Ranking, TimeControls } from "./PersonalCardPanels/StatsResults";
+import { StatsOverview } from "./PersonalCardPanels/StatsOverview";
 import { StatsWeaknesses } from "./PersonalCardPanels/StatsWeaknesses";
 import { StatsTime } from "./PersonalCardPanels/StatsTime";
 import OpeningsPanel from "./PersonalCardPanels/OpeningsPanel";
+import { AnalysisCoverage } from "./AnalysisCoverage";
 import css from "./AccountStats.module.css";
 
 /** Stats views, grouped so the top bar stays short. The view id is kept in the URL. */
@@ -51,11 +63,19 @@ export default function AccountStats({
   name,
   players,
   setName,
+  onRefresh,
+  refreshing,
+  onAccounts,
 }: {
   sources: AccountSource[];
   name: string;
   players: string[];
   setName: (name: string) => void;
+  /** Downloads the player's new games. */
+  onRefresh: () => void;
+  refreshing: boolean;
+  /** Opens the accounts and the background analysis settings. */
+  onAccounts: () => void;
 }) {
   const { t } = useTranslation();
   const [account, setAccount] = useState("all");
@@ -103,8 +123,8 @@ export default function AccountStats({
   const cutoff = since.getTime();
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
-  const from = tab === "ratings" && start ? Date.parse(start + "T00:00:00") : null;
-  const to = tab === "ratings" && end ? Date.parse(end + "T23:59:59") : null;
+  const from = start ? Date.parse(start + "T00:00:00") : null;
+  const to = end ? Date.parse(end + "T23:59:59") : null;
   const periodGames = useMemo(
     () =>
       available.filter(
@@ -167,6 +187,8 @@ export default function AccountStats({
   }, [periodGames, side, limit, windowGames, exclude, context]);
   const pools = useMemo(() => groups(games, (g) => JSON.stringify([g.file, g.speed])), [games]);
   const selected = pools.find((p) => p.name === pool) ?? pools[0];
+  const filtered =
+    period !== "all" || !!start || !!end || side !== "all" || exclude || quantity === "custom";
   const speedLabel = (s: string) =>
     ({
       blitz: t("TimeControl.Blitz"),
@@ -178,6 +200,19 @@ export default function AccountStats({
       daily: t("Home.Personal.Daily"),
     })[s] ?? t("Common.Unknown");
   const poolLabel = (g: Game) => [g.site, g.player, speedLabel(g.speed)].join(" · ");
+  // The rating card shows every speed, whatever the game limit above.
+  const accounts = new Set(available.map((g) => g.file)).size;
+  const ratingPools = groups(
+    available.filter((g) => g.speed !== "unknown" && (control === "all" || g.speed === control)),
+    (g) => JSON.stringify([g.file, g.speed]),
+  ).map(({ name, games }) => ({
+    name,
+    games,
+    label:
+      accounts > 1
+        ? `${speedLabel(games[0].speed)} · ${games[0].site}`
+        : speedLabel(games[0].speed),
+  }));
   const ratingPanel = selected && (
     <Paper withBorder className={css.card}>
       <Group justify="space-between">
@@ -207,25 +242,169 @@ export default function AccountStats({
   return (
     <div className={css.dashboard}>
       <header>
-        <Group justify="space-between" gap="xs">
-          {players.length > 1 ? (
+        <div className={css.top}>
+          <h1>{t("Stats.Title")}</h1>
+          <div className={css.filters}>
+            {(players.length > 1 || sources.length === 1) && (
+              <Select
+                aria-label={t("Home.Accounts.PlayerName")}
+                data={players}
+                value={name}
+                onChange={(v) => v && setName(v)}
+                allowDeselect={false}
+              />
+            )}
+            {sources.length > 1 && (
+              <Select
+                aria-label={t("Home.Personal.Account")}
+                allowDeselect={false}
+                value={file}
+                onChange={(v) => {
+                  setAccount(v ?? "all");
+                  setSpeed("all");
+                }}
+                data={[
+                  { value: "all", label: t("Home.Personal.AllAccounts") },
+                  ...sources.map((s) => ({ value: s.file, label: s.site + " · " + s.player })),
+                ]}
+              />
+            )}
             <Select
-              aria-label={t("Home.Accounts.PlayerName")}
-              data={players}
-              value={name}
-              onChange={(v) => v && setName(v)}
+              aria-label={t("Board.Database.TimeControl")}
               allowDeselect={false}
+              value={control}
+              onChange={(v) => setSpeed(v ?? "all")}
+              data={[
+                { value: "all", label: t("Stats.AllSpeeds") },
+                ...speeds.map((s) => ({ value: s.name, label: speedLabel(s.name) })),
+              ]}
             />
-          ) : (
-            <h2>{name}</h2>
-          )}
+            <Select
+              aria-label={t("Stats.GameLimit")}
+              value={quantity}
+              allowDeselect={false}
+              onChange={(v) => setQuantity(v ?? "all")}
+              data={[
+                { value: "all", label: t("Stats.AllGames") },
+                ...[50, 100, 200, 300, 500, 1000].map((n) => ({
+                  value: String(n),
+                  label: t("Stats.LastGames", { n }),
+                })),
+                { value: "custom", label: t("Stats.CustomLimit") },
+              ]}
+            />
+            <Popover width={320} position="bottom-end" shadow="md">
+              <Popover.Target>
+                <Indicator disabled={!filtered} size={9} offset={5}>
+                  <ActionIcon
+                    variant="default"
+                    size="input-sm"
+                    radius="sm"
+                    aria-label={t("Stats.MoreFilters")}
+                    title={t("Stats.MoreFilters")}
+                  >
+                    <IconAdjustmentsHorizontal size={18} />
+                  </ActionIcon>
+                </Indicator>
+              </Popover.Target>
+              <Popover.Dropdown>
+                <Stack gap="sm">
+                  {quantity === "custom" && (
+                    <NumberInput
+                      label={t("Stats.GameLimit")}
+                      min={1}
+                      max={Number.MAX_SAFE_INTEGER}
+                      allowDecimal={false}
+                      allowNegative={false}
+                      allowLeadingZeros={false}
+                      value={custom}
+                      onChange={setCustom}
+                      onBlur={() => {
+                        if (!Number(custom)) setCustom(100);
+                      }}
+                    />
+                  )}
+                  <Select
+                    label={t("Common.Date")}
+                    value={period}
+                    allowDeselect={false}
+                    comboboxProps={{ withinPortal: false }}
+                    onChange={(v) => setPeriod(v ?? "all")}
+                    data={[
+                      { value: "all", label: t("Home.Personal.AllTime") },
+                      ...[7, 30, 90].map((count) => ({
+                        value: String(count),
+                        label: t("Home.Personal.Days", { count }),
+                      })),
+                      { value: "365", label: t("Home.Personal.OneYear") },
+                    ]}
+                  />
+                  <Group grow>
+                    <TextInput
+                      type="date"
+                      label={t("Common.StartDate")}
+                      value={start}
+                      max={end || undefined}
+                      onChange={(e) => setStart(e.currentTarget.value)}
+                    />
+                    <TextInput
+                      type="date"
+                      label={t("Common.EndDate")}
+                      value={end}
+                      min={start || undefined}
+                      onChange={(e) => setEnd(e.currentTarget.value)}
+                    />
+                  </Group>
+                  <SegmentedControl
+                    fullWidth
+                    value={side}
+                    onChange={setSide}
+                    data={[
+                      { value: "all", label: t("Stats.Both") },
+                      { value: "white", label: t("Home.Personal.AsWhite") },
+                      { value: "black", label: t("Home.Personal.AsBlack") },
+                    ]}
+                  />
+                  <Switch
+                    label={t("Tilt.Exclude")}
+                    checked={exclude}
+                    onChange={(e) => setExclude(e.currentTarget.checked)}
+                  />
+                  <button type="button" className={css.tiltLink} onClick={() => setTab("tilt")}>
+                    {t("Tilt.Details", { n: flaggedCount })} →
+                  </button>
+                </Stack>
+              </Popover.Dropdown>
+            </Popover>
+            <ActionIcon
+              variant="default"
+              size="input-sm"
+              radius="sm"
+              loading={refreshing}
+              aria-label={t("Stats.Refresh")}
+              title={t("Stats.Refresh")}
+              onClick={onRefresh}
+            >
+              <IconRefresh size={18} />
+            </ActionIcon>
+            <Button
+              variant="default"
+              radius="sm"
+              leftSection={<IconUsers size={17} />}
+              onClick={onAccounts}
+            >
+              {t("Stats.Accounts")}
+            </Button>
+          </div>
+        </div>
+        <div className={css.top}>
           <SegmentedControl
-            size="sm"
             value={section.id}
             onChange={(id) => setTab(SECTIONS.find((g) => g.id === id)!.views[0])}
             data={SECTIONS.map((g) => ({ value: g.id, label: sectionLabels[g.id] }))}
           />
-        </Group>
+          <AnalysisCoverage />
+        </div>
         {section.views.length > 1 && (
           <nav className={css.subnav} aria-label={sectionLabels[section.id]}>
             {section.views.map((view) => (
@@ -240,126 +419,7 @@ export default function AccountStats({
             ))}
           </nav>
         )}
-        <div className={css.filters}>
-          {sources.length > 1 && (
-            <Select
-              size="xs"
-              aria-label={t("Home.Personal.Account")}
-              allowDeselect={false}
-              value={file}
-              onChange={(v) => {
-                setAccount(v ?? "all");
-                setSpeed("all");
-              }}
-              data={[
-                { value: "all", label: t("Home.Personal.AllAccounts") },
-                ...sources.map((s) => ({ value: s.file, label: s.site + " · " + s.player })),
-              ]}
-            />
-          )}
-          <Select
-            size="xs"
-            aria-label={t("Board.Database.TimeControl")}
-            allowDeselect={false}
-            value={control}
-            onChange={(v) => setSpeed(v ?? "all")}
-            data={[
-              { value: "all", label: t("Stats.AllSpeeds") },
-              ...speeds.map((s) => ({
-                value: s.name,
-                label: speedLabel(s.name) + " · " + s.total,
-              })),
-            ]}
-          />
-          <Select
-            size="xs"
-            aria-label={t("Common.Date")}
-            value={period}
-            allowDeselect={false}
-            onChange={(v) => setPeriod(v ?? "all")}
-            data={[
-              { value: "all", label: t("Home.Personal.AllTime") },
-              ...[7, 30, 90].map((count) => ({
-                value: String(count),
-                label: t("Home.Personal.Days", { count }),
-              })),
-              { value: "365", label: t("Home.Personal.OneYear") },
-            ]}
-          />
-          <Select
-            size="xs"
-            aria-label={t("Stats.GameLimit")}
-            value={quantity}
-            allowDeselect={false}
-            onChange={(v) => setQuantity(v ?? "all")}
-            data={[
-              { value: "all", label: t("Stats.AllGames") },
-              ...[50, 100, 200, 300, 500, 1000].map((n) => ({
-                value: String(n),
-                label: t("Stats.LastGames", { n }),
-              })),
-              { value: "custom", label: t("Stats.CustomLimit") },
-            ]}
-          />
-          {quantity === "custom" && (
-            <NumberInput
-              size="xs"
-              aria-label={t("Stats.GameLimit")}
-              min={1}
-              max={Number.MAX_SAFE_INTEGER}
-              allowDecimal={false}
-              allowNegative={false}
-              allowLeadingZeros={false}
-              value={custom}
-              onChange={setCustom}
-              onBlur={() => {
-                if (!Number(custom)) setCustom(100);
-              }}
-            />
-          )}
-          <SegmentedControl
-            size="xs"
-            value={side}
-            onChange={setSide}
-            data={[
-              { value: "all", label: t("Stats.Both") },
-              { value: "white", label: t("Home.Personal.AsWhite") },
-              { value: "black", label: t("Home.Personal.AsBlack") },
-            ]}
-          />
-        </div>
-        {tab !== "tilt" && (
-          <Group justify="space-between" gap="xs">
-            <Switch
-              size="xs"
-              label={t("Tilt.Exclude")}
-              checked={exclude}
-              onChange={(e) => setExclude(e.currentTarget.checked)}
-            />
-            <button type="button" className={css.tiltLink} onClick={() => setTab("tilt")}>
-              {t("Tilt.Details", { n: flaggedCount })} →
-            </button>
-          </Group>
-        )}
         {error && <small>{t("Home.Databases.ErrorLoading", { error: String(error) })}</small>}
-        {tab === "ratings" && (
-          <Group grow>
-            <TextInput
-              type="date"
-              label={t("Common.StartDate")}
-              value={start}
-              max={end || undefined}
-              onChange={(e) => setStart(e.currentTarget.value)}
-            />
-            <TextInput
-              type="date"
-              label={t("Common.EndDate")}
-              value={end}
-              min={start || undefined}
-              onChange={(e) => setEnd(e.currentTarget.value)}
-            />
-          </Group>
-        )}
       </header>
       {tab === "tilt" && rows.length ? (
         !scores && !error ? (
@@ -374,22 +434,19 @@ export default function AccountStats({
       ) : (
         <Stack gap="md" key={tab}>
           {tab === "overview" && (
-            <>
-              <div className={css.pair}>
-                <Results games={games} />
-                <Ratings games={selected.games} source={poolLabel(selected.games[0])} />
-              </div>
-              <StatsAccuracy data={scores} games={games} side={side} />
-              {ratingPanel}
-              <Ranking games={games} detail={false} onMore={() => setTab("openings")} />
-              <Activity games={games} />
-            </>
+            <StatsOverview
+              games={games}
+              pools={ratingPools}
+              scores={scores}
+              context={context}
+              onWeaknesses={() => setTab("weak")}
+            />
           )}
           {tab === "ratings" && (
             <>
-              <StatsAccuracy data={scores} games={games} side={side} />
-              {ratingPanel}
               <Ratings games={selected.games} source={poolLabel(selected.games[0])} />
+              {ratingPanel}
+              <StatsAccuracy data={scores} games={games} side={side} />
               <div className={css.pair}>
                 {pools.map((p) => (
                   <Stack key={p.name} gap={4}>

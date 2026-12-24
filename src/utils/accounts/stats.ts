@@ -151,3 +151,29 @@ export function ratingForecast(history: ReadonlyArray<{ rating: number }>) {
         };
     });
 }
+
+/**
+ * The rating at the end of each of the last `days` local days, for one pool.
+ * Days without games keep the rating before them; days before the first game are null.
+ */
+export function ratingDays(games: Game[], now: number, days = 14) {
+    const { history, last } = ratingHistory(games);
+    const start = new Date(now);
+    start.setHours(0, 0, 0, 0);
+    start.setDate(start.getDate() - days + 1);
+    let i = history.findIndex((h) => h.at >= start.getTime());
+    if (i < 0) i = history.length;
+    let rating = history[i - 1]?.rating ?? null;
+    const before = rating ?? history[i]?.rating ?? null;
+    const played = history.length - i;
+    const peak = Math.max(before ?? 0, ...history.slice(i).map((h) => h.rating));
+    const points = Array.from({ length: days }, () => {
+        const at = start.getTime();
+        start.setDate(start.getDate() + 1);
+        const from = i;
+        while (i < history.length && history[i].at < start.getTime()) rating = history[i++].rating;
+        return { at, rating, games: i - from };
+    });
+    const change = last === undefined || before === null ? null : last - before;
+    return { points, last, peak, change, played };
+}

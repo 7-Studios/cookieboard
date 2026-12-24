@@ -1,28 +1,38 @@
 .page {
-  display: grid;
-  grid-template-rows: minmax(0, 1fr);
-  grid-template-columns: clamp(320px, 26%, 420px) minmax(0, 1fr);
-  gap: 22px;
   height: 100%;
-  padding: 14px 22px 20px;
+  padding: 18px 12px 0 28px;
   overflow: hidden;
 }
 .dashboard {
   --accent: var(--mantine-primary-color-4);
-  --win: var(--mantine-color-teal-5);
-  --draw: var(--mantine-color-gray-6);
-  --loss: var(--mantine-color-red-4);
+  --win: var(--cb-success);
+  --draw: var(--cb-text-muted);
+  --loss: var(--cb-error);
   container-type: inline-size;
   height: 100%;
   overflow: auto;
   scrollbar-gutter: stable;
-  padding: 0 10px 20px 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--cb-divider) transparent;
+  padding: 0 14px 24px 0;
   font-variant-numeric: tabular-nums;
 }
 .dashboard header {
   display: grid;
   gap: 14px;
   margin-bottom: 16px;
+}
+.dashboard h1 {
+  margin: 0;
+  font-size: 1.9rem;
+  font-weight: 700;
+}
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 16px;
 }
 .dashboard h2,
 .heading {
@@ -41,20 +51,14 @@
   font-weight: 700;
   flex-wrap: wrap;
 }
-/* Same icon tile as the Weak points, Time use and Tilt panels. */
 .headingIcon {
-  display: grid;
-  place-items: center;
+  display: inline-flex;
   flex: none;
-  width: 34px;
-  height: 34px;
-  border-radius: 11px;
   color: var(--cb-caramel);
-  background: color-mix(in srgb, var(--cb-caramel) 14%, transparent);
 }
 .headingIcon svg {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
 }
 .dashboard small,
 .meta {
@@ -69,18 +73,14 @@
   flex-wrap: wrap;
   align-items: center;
 }
-.filters > div {
-  flex: 1 1 145px;
-  min-width: 0;
-}
-.filters > div:last-child {
-  flex: 1.4 0 auto;
+.filters :global(.mantine-Select-root) {
+  width: 10.5rem;
 }
 .card,
 .tile {
   border-radius: 18px;
   min-width: 0;
-  background: var(--cb-surface);
+  background: var(--cb-surface-high);
 }
 .card {
   display: flex;
@@ -89,7 +89,7 @@
   padding: 22px;
   border-radius: 20px;
   border-color: var(--cb-divider);
-  background: var(--cb-bg-elevated);
+  background: var(--cb-surface);
   justify-content: space-between;
 }
 .pair,
@@ -301,22 +301,6 @@
   }
   .legend > div {
     gap: 4px;
-  }
-}
-@media (max-width: 950px) {
-  .page {
-    display: block;
-    overflow: auto;
-    padding: 10px;
-  }
-  .page > div:first-child {
-    height: auto !important;
-    margin-bottom: 20px;
-  }
-  .dashboard {
-    height: auto;
-    overflow: visible;
-    padding-right: 0;
   }
 }
 .forecast {

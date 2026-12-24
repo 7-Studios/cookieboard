@@ -1,4 +1,5 @@
 import {
+  Button,
   Center,
   Loader,
   Paper,
@@ -14,6 +15,8 @@ import { useAtomValue } from "jotai";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import useSWR from "swr";
+import { notifications } from "@mantine/notifications";
+import { useAccountSync } from "@/utils/accounts/useAccountSync";
 import type { PlayerGameInfo } from "@/bindings";
 import { commands, events } from "@/bindings";
 import { sessionsAtom } from "@/state/atoms";
@@ -31,14 +34,42 @@ function getSessionUsername(session: Session): string {
   return username;
 }
 
-function Databases() {
+function Databases({ onAccounts }: { onAccounts: () => void }) {
   const { t } = useTranslation();
   const sessions = useAtomValue(sessionsAtom);
   const owner = (session: Session) => session.player || getSessionUsername(session);
   const players = Array.from(new Set(sessions.map(owner)));
   const [selection, setName] = useState("");
   const name = players.includes(selection) ? selection : players[0];
-  const { data: databases, error: dbError } = useSWR("databases", getDatabases);
+  const { data: databases, error: dbError, mutate } = useSWR("databases", getDatabases);
+  const syncAccount = useAccountSync();
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = async () => {
+    setRefreshing(true);
+    try {
+      for (const session of sessions.filter((s) => owner(s) === name)) {
+        const title = getSessionUsername(session);
+        const type = session.chessCom ? "chesscom" : "lichess";
+        const filename = `${title}_${type}.duckdb`.toLowerCase();
+        await syncAccount({
+          type,
+          title,
+          database: databases?.find((d) => d.filename.toLowerCase() === filename) ?? null,
+          total: session.lichess?.account.count?.all,
+          token: session.lichess?.accessToken,
+        });
+      }
+      await mutate();
+    } catch (cause) {
+      notifications.show({
+        title: t("Common.Error"),
+        message: cause instanceof Error ? cause.message : String(cause),
+        color: "red",
+      });
+    } finally {
+      setRefreshing(false);
+    }
+  };
   const sources = sessions
     .filter((s) => owner(s) === name)
     .flatMap((session) => {
@@ -93,8 +124,8 @@ function Databases() {
         >
           <Center h="100%">
             <Stack w="100%" maw={400} align="center" gap="md">
-              <ThemeIcon size={80} radius="100%" variant="light" color="blue">
-                <Loader color="blue" type="bars" />
+              <ThemeIcon size={80} radius="100%" variant="light" color="caramel">
+                <Loader color="caramel" type="bars" />
               </ThemeIcon>
               <Title order={3}>{t("Home.Databases.ProcessingGames")}</Title>
               <Progress w="100%" value={progress} animated striped size="md" radius="xl" />
@@ -125,7 +156,7 @@ function Databases() {
           >
             <Center h="100%">
               <Stack align="center" gap="md">
-                <ThemeIcon size={80} radius="100%" variant="light" color="blue">
+                <ThemeIcon size={80} radius="100%" variant="light" color="caramel">
                   <IconDatabaseOff size={40} />
                 </ThemeIcon>
                 <Title order={3}>{t("Home.Databases.Empty.Title")}</Title>
@@ -148,6 +179,9 @@ function Databases() {
                   }}
                   mt="md"
                 />
+                <Button variant="default" onClick={onAccounts}>
+                  {t("Stats.Accounts")}
+                </Button>
               </Stack>
             </Center>
           </Paper>
@@ -157,6 +191,9 @@ function Databases() {
             name={name}
             players={players}
             setName={setName}
+            onRefresh={() => void refresh()}
+            refreshing={refreshing}
+            onAccounts={onAccounts}
             sources={personalInfo}
           />
         ))}
