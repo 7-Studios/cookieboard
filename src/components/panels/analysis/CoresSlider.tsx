@@ -1,9 +1,10 @@
-import { SegmentedControl, useMantineTheme } from "@mantine/core";
+import { type MantineSize, SegmentedControl, useMantineTheme } from "@mantine/core";
 
 export default function CoresSlider(props: {
   value: number;
   setValue: (v: number) => void;
   color?: string;
+  size?: MantineSize;
 }) {
   const theme = useMantineTheme();
   const values = Array.from(
@@ -18,7 +19,7 @@ export default function CoresSlider(props: {
 
   return (
     <SegmentedControl
-      size="xs"
+      size={props.size ?? "xs"}
       color={props.color || theme.primaryColor}
       value={props.value.toString()}
       onChange={(v) => props.setValue(Number.parseInt(v))}

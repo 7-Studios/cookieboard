@@ -1,16 +1,16 @@
 import {
   ActionIcon,
   Button,
+  Card,
   Center,
   Checkbox,
+  Collapse,
   Divider,
   FileInput,
   Group,
-  Input,
   JsonInput,
   Modal,
   NumberInput,
-  Paper,
   ScrollArea,
   Select,
   SimpleGrid,
@@ -21,601 +21,566 @@ import {
   ThemeIcon,
   Title,
   Tooltip,
+  UnstyledButton,
 } from "@mantine/core";
 import { useToggle } from "@mantine/hooks";
 import {
+  IconChevronDown,
   IconCloud,
   IconCopy,
   IconCpu,
   IconFolder,
   IconPhotoPlus,
   IconPlus,
-  IconSearch,
 } from "@tabler/icons-react";
 import { useNavigate } from "@tanstack/react-router";
 import { platform } from "@tauri-apps/plugin-os";
 import { open } from "@tauri-apps/plugin-dialog";
 import { useAtom } from "jotai";
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import useSWRImmutable from "swr/immutable";
 import { match, P } from "ts-pattern";
 import { commands } from "@/bindings";
 import { Route } from "@/routes/engines";
 import { enginesAtom } from "@/state/atoms";
+import { bundledEngineSettings } from "@/utils/bundledEngine";
 import {
   type Engine,
+  type EngineSettings,
   engineSchema,
-  type LocalEngine,
   requiredEngineSettings,
 } from "@/utils/engines";
+import { formatBytes } from "@/utils/format";
 import { unwrap } from "@/utils/unwrap";
 import ConfirmModal from "../common/ConfirmModal";
-import GenericCard from "../common/GenericCard";
 import GoModeInput from "../common/GoModeInput";
 import LocalImage from "../common/LocalImage";
 import OpenFolderButton from "../common/OpenFolderButton";
+import CoresSlider from "../panels/analysis/CoresSlider";
 import LinesSlider from "../panels/analysis/LinesSlider";
 import AddEngine from "./AddEngine";
+import classes from "./EnginesPage.module.css";
+
+type SettingValue = EngineSettings[number]["value"];
 
 export default function EnginesPage() {
   const { t } = useTranslation();
 
   const [engines, setEngines] = useAtom(enginesAtom);
-  const enginesList = useMemo(() => engines ?? [], [engines]);
+  const enginesList = engines ?? [];
   const [opened, setOpened] = useState(false);
-  const [search, setSearch] = useState("");
-  const { selected } = Route.useSearch();
+  const { selected: requested } = Route.useSearch();
   const navigate = useNavigate();
   const setSelected = (v: number | null) => {
     navigate({ to: "/engines", search: { selected: v ?? undefined } });
   };
-
-  const selectedEngine = selected !== undefined ? enginesList[selected] : null;
-  const filteredEngines = useMemo(() => {
-    const normalizedSearch = search.trim().toLowerCase();
-    const indexedEngines = enginesList.map((item, index) => ({ item, index }));
-
-    if (!normalizedSearch) {
-      return indexedEngines;
-    }
-
-    return indexedEngines.filter(({ item }) => {
-      const values = [
-        item.name,
-        item.id,
-        item.type,
-        item.type === "local" ? item.path : "",
-        item.type === "local" ? (item.version ?? "") : "",
-        item.type === "local" && item.elo ? item.elo.toString() : "",
-      ];
-
-      return values.some((value) => value.toLowerCase().includes(normalizedSearch));
-    });
-  }, [enginesList, search]);
-  const hasSearch = search.trim().length > 0;
-  const hasEngines = enginesList.length > 0;
+  const selected = requested !== undefined && enginesList[requested] ? requested : 0;
+  const engine: Engine | undefined = enginesList[selected];
 
   return (
-    <Stack h="100%">
+    <Stack h="100%" gap="md" p="lg">
       <AddEngine opened={opened} setOpened={setOpened} />
-      <Group align="baseline" py="sm" pl="lg">
-        <Title>{t("Engines.Title")}</Title>
-        <OpenFolderButton base="Engines" folder="engines" />
+      <Group justify="space-between">
+        <Group gap="xs">
+          <Title>{t("Engines.Title")}</Title>
+          <OpenFolderButton base="Engines" folder="engines" />
+        </Group>
+        <Button leftSection={<IconPlus size="1rem" />} onClick={() => setOpened(true)}>
+          {t("Engines.Add.Title")}
+        </Button>
       </Group>
-      <Group grow flex={1} style={{ overflow: "hidden" }} align="start" px="md" pb="md">
-        <Paper withBorder style={{ borderWidth: 2 }} h="100%">
-          <Stack gap={0} h="100%" style={{ overflow: "hidden" }}>
-            <Group p="xs" gap="xs">
-              <Input
-                size="sm"
-                style={{ flexGrow: 1 }}
-                leftSection={<IconSearch size="1rem" />}
-                placeholder={t("Common.Search")}
-                value={search}
-                onChange={(e) => setSearch(e.currentTarget.value)}
-              />
-              <Tooltip label={t("Common.AddNew")}>
-                <ActionIcon variant="default" size="lg" onClick={() => setOpened(true)}>
-                  <IconPlus size="1rem" />
-                </ActionIcon>
-              </Tooltip>
-            </Group>
-            <Divider />
-            <ScrollArea flex={1}>
-              <SimpleGrid cols={{ base: 1, md: 2 }} spacing={{ base: "md", md: "sm" }} p="xs">
-                {filteredEngines.map(({ item, index }) => {
-                  const stats =
-                    item.type === "local"
-                      ? [
-                          {
-                            label: "ELO",
-                            value: item.elo ? item.elo.toString() : "??",
-                          },
-                        ]
-                      : [{ label: "Type", value: "Cloud" }];
-                  if (item.type === "local" && item.version) {
-                    stats.push({
-                      label: t("Common.Version"),
-                      value: item.version,
-                    });
-                  }
-                  return (
-                    <GenericCard
-                      id={index}
-                      key={item.id}
-                      isSelected={selected === index}
-                      setSelected={setSelected}
-                      error={undefined}
-                      Header={<EngineName engine={item} />}
-                      stats={stats}
-                    />
-                  );
-                })}
-              </SimpleGrid>
-            </ScrollArea>
-            {filteredEngines.length === 0 && (
-              <Center h="100%">
-                <Stack align="center" gap="sm">
-                  <ThemeIcon size={64} radius="100%" variant="light" color="gray">
-                    <IconCpu size={32} />
-                  </ThemeIcon>
-                  <Text c="dimmed" fw={500} ta="center">
-                    {hasSearch ? t("Common.NoResults") : t("Engines.Empty.NoInstalled")}
-                  </Text>
-                  {!hasSearch && !hasEngines && (
-                    <Text c="dimmed" size="sm" ta="center">
-                      {t("Engines.Empty.AddHint")}
-                    </Text>
-                  )}
-                </Stack>
-              </Center>
-            )}
+      {engine ? (
+        <div className={classes.layout}>
+          <ScrollArea>
+            <Stack gap="xs">
+              {enginesList.map((item, index) => (
+                <UnstyledButton
+                  key={item.id}
+                  className={classes.engine}
+                  aria-current={index === selected}
+                  onClick={() => setSelected(index)}
+                >
+                  <EngineName engine={item} />
+                </UnstyledButton>
+              ))}
+            </Stack>
+          </ScrollArea>
+          <Card withBorder p={0} className={classes.details}>
+            <EngineDetails
+              key={engine.id}
+              engine={engine}
+              setEngine={(update) =>
+                setEngines(async (prev) =>
+                  (await prev).map((e) => (e.id === engine.id ? update(e) : e)),
+                )
+              }
+              onDuplicate={() => {
+                setEngines(async (prev) => {
+                  const copy = [...(await prev)];
+                  copy.splice(selected + 1, 0, {
+                    ...engine,
+                    id: crypto.randomUUID(),
+                    name: `${engine.name} (Copy)`,
+                  });
+                  return copy;
+                });
+                setSelected(selected + 1);
+              }}
+              onRemove={() => {
+                setEngines(async (prev) => (await prev).filter((e) => e.id !== engine.id));
+                setSelected(null);
+              }}
+            />
+          </Card>
+        </div>
+      ) : (
+        <Center flex={1}>
+          <Stack align="center" gap="sm">
+            <ThemeIcon size={64} radius="100%" variant="light" color="gray">
+              <IconCpu size={32} />
+            </ThemeIcon>
+            <Text fw={500}>{t("Engines.Empty.NoInstalled")}</Text>
+            <Text c="dimmed" size="sm">
+              {t("Engines.Empty.AddHint")}
+            </Text>
           </Stack>
-        </Paper>
-        {!selectedEngine || selected === undefined ? (
-          <Paper withBorder style={{ borderWidth: 2 }} p="md" h="100%">
-            <Center h="100%">
-              <Stack align="center" gap="sm">
-                <ThemeIcon size={80} radius="100%" variant="light" color="gray">
-                  <IconCpu size={40} />
-                </ThemeIcon>
-                <Text c="dimmed" fw={500} size="lg">
-                  {t("Engines.Settings.NoEngine")}
-                </Text>
-              </Stack>
-            </Center>
-          </Paper>
-        ) : (
-          <Paper withBorder style={{ borderWidth: 2 }} p="md" h="100%">
-            {selectedEngine.type === "local" ? (
-              <EngineSettings selected={selected} setSelected={setSelected} />
-            ) : (
-              <Stack>
-                <Divider variant="dashed" label={t("Common.GeneralSettings")} />
-
-                <TextInput
-                  w="50%"
-                  label={t("Common.Name")}
-                  value={selectedEngine.name}
-                  onChange={(e) => {
-                    setEngines(async (prev) => {
-                      const copy = [...(await prev)];
-                      copy[selected].name = e.currentTarget.value;
-                      return copy;
-                    });
-                  }}
-                />
-
-                <Divider variant="dashed" label={t("Engines.Settings.AdvancedSettings")} />
-                <Stack w="50%">
-                  <Text fw="bold">{t("Engines.Settings.NumOfLines")}</Text>
-                  <LinesSlider
-                    value={
-                      Number(
-                        selectedEngine.settings?.find((setting) => setting.name === "MultiPV")
-                          ?.value,
-                      ) || 1
-                    }
-                    setValue={(v) => {
-                      setEngines(async (prev) => {
-                        const copy = [...(await prev)];
-                        const setting = copy[selected].settings?.find(
-                          (setting) => setting.name === "MultiPV",
-                        );
-                        if (setting) {
-                          setting.value = v;
-                        } else {
-                          copy[selected].settings?.push({
-                            name: "MultiPV",
-                            value: v,
-                          });
-                        }
-                        return copy;
-                      });
-                    }}
-                  />
-                </Stack>
-
-                <Group justify="right">
-                  <Button
-                    color="red"
-                    onClick={() => {
-                      setEngines(async (prev) => {
-                        const copy = [...(await prev)];
-                        copy.splice(selected, 1);
-                        return copy;
-                      });
-                      setSelected(null);
-                    }}
-                  >
-                    {t("Common.Remove")}
-                  </Button>
-                </Group>
-              </Stack>
-            )}
-          </Paper>
-        )}
-      </Group>
+        </Center>
+      )}
     </Stack>
   );
 }
 
-function EngineSettings({
-  selected,
-  setSelected,
+function SettingRow({
+  title,
+  description,
+  children,
 }: {
-  selected: number;
-  setSelected: (v: number | null) => void;
+  title: string;
+  description?: string;
+  children: ReactNode;
+}) {
+  return (
+    <Group justify="space-between" gap="md">
+      <div className={classes.settingText}>
+        <Text>{title}</Text>
+        {description && (
+          <Text size="xs" c="dimmed">
+            {description}
+          </Text>
+        )}
+      </div>
+      {children}
+    </Group>
+  );
+}
+
+function EngineDetails({
+  engine,
+  setEngine,
+  onDuplicate,
+  onRemove,
+}: {
+  engine: Engine;
+  setEngine: (update: (engine: Engine) => Engine) => void;
+  onDuplicate: () => void;
+  onRemove: () => void;
 }) {
   const { t } = useTranslation();
+  const local = engine.type === "local";
+  const [advanced, setAdvanced] = useState(false);
+  const [deleteModal, toggleDeleteModal] = useToggle();
+  const [jsonModal, toggleJSONModal] = useToggle();
 
-  const [engines, setEngines] = useAtom(enginesAtom);
-  const engine = engines![selected] as LocalEngine;
-  const { data: options } = useSWRImmutable(["engine-config", engine.path], async ([, path]) => {
-    return unwrap(await commands.getEngineConfig(path));
-  });
+  const { data: options } = useSWRImmutable(
+    local ? ["engine-config", engine.path] : null,
+    async ([, path]) => unwrap(await commands.getEngineConfig(path)).options,
+  );
 
-  function setEngine(newEngine: LocalEngine) {
-    setEngines(async (prev) => {
-      const copy = [...(await prev)];
-      copy[selected] = newEngine;
-      return copy;
-    });
-  }
-
+  // Engines added without their basic settings get the engine's own defaults.
   useEffect(() => {
-    if (options) {
-      const settings = [...(engine.settings || [])];
-      const missing = requiredEngineSettings.filter(
-        (field) => !settings.find((setting) => setting.name === field),
-      );
-      for (const field of requiredEngineSettings) {
-        if (!settings.find((setting) => setting.name === field)) {
-          const option = options.options.find((option) => option.value.name === field);
-          if (option && option.type !== "button") {
-            settings.push({
-              name: field,
-              value: option.value.default as string | number | boolean | null,
-            });
-          }
-        }
-      }
-      if (missing.length > 0) {
-        setEngine({ ...engine, settings });
-      }
+    const current = engine.settings ?? [];
+    const missing = engineDefaults(options).filter(
+      (option) => !current.some((setting) => setting.name === option.name),
+    );
+    if (missing.length > 0) {
+      setEngine((e) => ({ ...e, settings: [...(e.settings ?? []), ...missing] }));
     }
   }, [options]);
 
-  const completeOptions =
-    options?.options
-      .filter((option) => option.type !== "button")
-      .map((option) => {
-        const setting = engine.settings?.find((setting) => setting.name === option.value.name);
-        return {
-          ...option,
-          value: {
-            ...option.value,
-            value: setting?.value !== undefined ? setting.value : option.value.default,
-          },
-        };
-      }) || [];
+  // Some engines (Leela) manage their own memory and have no such option.
+  const hasMemory = [...(engine.settings ?? []), ...engineDefaults(options)].some(
+    (setting) => setting.name === "Hash",
+  );
+  const valueOf = (name: string) => engine.settings?.find((s) => s.name === name)?.value;
 
-  function changeImage() {
-    open({
-      title: "Select image",
-    }).then((res) => {
-      if (typeof res === "string") {
-        setEngine({ ...engine, image: res });
-      }
+  function setSetting(name: string, value: SettingValue, def?: SettingValue) {
+    setEngine((e) => {
+      const rest = (e.settings ?? []).filter((setting) => setting.name !== name);
+      const keep = value !== def || requiredEngineSettings.includes(name);
+      return { ...e, settings: keep ? [...rest, { name, value }] : rest };
     });
   }
 
-  function setSetting(
-    name: string,
-    value: string | number | boolean | null,
-    def: string | number | boolean | null,
-  ) {
-    const newSettings = engine.settings || [];
-    const setting = newSettings.find((setting) => setting.name === name);
-    if (setting) {
-      setting.value = value;
-    } else {
-      newSettings.push({ name, value });
-    }
-    if (value !== def || requiredEngineSettings.includes(name)) {
-      setEngine({
-        ...engine,
-        settings: newSettings,
-      });
-    } else {
-      setEngine({
-        ...engine,
-        settings: newSettings.filter((setting) => setting.name !== name),
-      });
-    }
-  }
-
-  const [deleteModal, toggleDeleteModal] = useToggle();
-  const [jsonModal, toggleJSONModal] = useToggle();
-  const syzygyPathSeparator = platform() === "windows" ? ";" : ":";
-
   return (
-    <ScrollArea h="100%" offsetScrollbars>
-      <Stack>
-        <Divider variant="dashed" label={t("Common.GeneralSettings")} />
-        <Group grow align="start" wrap="nowrap">
-          <Stack>
-            <Group wrap="nowrap" w="100%">
-              <TextInput
-                flex={1}
-                label={t("Common.Name")}
-                value={engine.name}
-                onChange={(e) => setEngine({ ...engine, name: e.currentTarget.value })}
+    <Stack p="lg" gap="lg">
+      <EngineName engine={engine} detailed />
+      <Divider />
+
+      {local && (
+        <>
+          {hasMemory && (
+            <SettingRow
+              title={t("Engines.Settings.Memory")}
+              description={t("Engines.Settings.Memory.Desc")}
+            >
+              <MemorySelect
+                value={Number(valueOf("Hash") || 16)}
+                setValue={(v) => setSetting("Hash", v)}
               />
-              <TextInput
-                label={t("Common.Version")}
-                w="5rem"
-                value={engine.version}
-                placeholder="?"
-                onChange={(e) => setEngine({ ...engine, version: e.currentTarget.value })}
-              />
-            </Group>
-            <Group grow>
-              <NumberInput
-                label="ELO"
-                value={engine.elo || undefined}
-                min={0}
-                placeholder={t("Common.Unknown")}
-                onChange={(v) =>
-                  setEngine({
-                    ...engine,
-                    elo: typeof v === "number" ? v : undefined,
-                  })
-                }
-              />
-            </Group>
-          </Stack>
-          <Center>
-            {engine.image ? (
-              <Paper withBorder style={{ cursor: "pointer" }} onClick={changeImage}>
-                <LocalImage
-                  src={engine.image}
-                  alt={engine.name}
-                  mah="10rem"
-                  maw="100%"
-                  fit="contain"
+            </SettingRow>
+          )}
+          <SettingRow
+            title={t("Engines.Settings.NumOfThreads")}
+            description={t("Engines.Settings.Threads.Desc")}
+          >
+            <CoresSlider
+              size="md"
+              value={Number(valueOf("Threads") || 1)}
+              setValue={(v) => setSetting("Threads", v)}
+            />
+          </SettingRow>
+        </>
+      )}
+      <SettingRow
+        title={t("Engines.Settings.NumOfLines")}
+        description={t("Engines.Settings.Lines.Desc")}
+      >
+        <LinesSlider
+          size="md"
+          value={Number(valueOf("MultiPV") || 1)}
+          setValue={(v) => setSetting("MultiPV", v)}
+        />
+      </SettingRow>
+
+      <Divider />
+
+      <Group justify="space-between">
+        <Button
+          variant="subtle"
+          color="gray"
+          size="compact-md"
+          aria-expanded={advanced}
+          onClick={() => setAdvanced((open) => !open)}
+          rightSection={
+            <IconChevronDown
+              size={16}
+              style={{ transform: advanced ? "rotate(180deg)" : undefined }}
+            />
+          }
+        >
+          {t("Engines.Settings.AdvancedSettings")}
+        </Button>
+        <Button
+          variant="subtle"
+          c="red"
+          size="compact-md"
+          onClick={() => (local ? toggleDeleteModal() : onRemove())}
+        >
+          {t("Common.Remove")}
+        </Button>
+      </Group>
+
+      <Collapse expanded={advanced}>
+        <Stack gap="lg">
+          <Group align="end">
+            <TextInput
+              flex={1}
+              miw="10rem"
+              label={t("Common.Name")}
+              value={engine.name}
+              onChange={(e) => {
+                const name = e.currentTarget.value;
+                setEngine((prev) => ({ ...prev, name }));
+              }}
+            />
+            {local && (
+              <>
+                <TextInput
+                  label={t("Common.Version")}
+                  w="6rem"
+                  value={engine.version}
+                  placeholder="?"
+                  onChange={(e) => {
+                    const version = e.currentTarget.value;
+                    setEngine((prev) => ({ ...prev, version }));
+                  }}
                 />
-              </Paper>
-            ) : (
-              <ActionIcon
-                size="10rem"
-                variant="subtle"
-                styles={{
-                  root: {
-                    border: "1px dashed",
-                  },
-                }}
-                onClick={changeImage}
-              >
-                <IconPhotoPlus size="2.5rem" />
-              </ActionIcon>
+                <NumberInput
+                  label="Elo"
+                  w="7rem"
+                  value={engine.elo || undefined}
+                  min={0}
+                  placeholder={t("Common.Unknown")}
+                  onChange={(v) =>
+                    setEngine((prev) => ({ ...prev, elo: typeof v === "number" ? v : undefined }))
+                  }
+                />
+                <Tooltip label={t("Engines.Add.ImageFile")}>
+                  <ActionIcon
+                    variant="default"
+                    size="input-sm"
+                    aria-label={t("Engines.Add.ImageFile")}
+                    onClick={async () => {
+                      const image = await open({ title: t("Engines.Add.ImageFile") });
+                      if (typeof image === "string") setEngine((prev) => ({ ...prev, image }));
+                    }}
+                  >
+                    <IconPhotoPlus size="1.1rem" />
+                  </ActionIcon>
+                </Tooltip>
+              </>
             )}
-          </Center>
-        </Group>
-        <Divider variant="dashed" label={t("Engines.Settings.SearchSettings")} />
-        <GoModeInput
-          goMode={engine.go || null}
-          setGoMode={(v) => setEngine({ ...engine, go: v })}
-        />
+          </Group>
 
-        <Divider variant="dashed" label={t("Engines.Settings.AdvancedSettings")} />
-        <SimpleGrid cols={2}>
-          {completeOptions
-            .filter((option: { type: string }) => option.type !== "check")
-            .map((option: any) => {
-              return match(option)
-                .with({ type: "spin", value: P.select() }, (v: any) => {
-                  return (
-                    <NumberInput
-                      key={v.name}
-                      label={v.name}
-                      min={Number(v.min)}
-                      max={Number(v.max)}
-                      value={Number(v.value)}
-                      onChange={(e) => setSetting(v.name, e, Number(v.default))}
-                    />
-                  );
-                })
-                .with({ type: "combo", value: P.select() }, (v: any) => {
-                  return (
-                    <Select
-                      key={v.name}
-                      label={v.name}
-                      data={v.var}
-                      value={v.value}
-                      onChange={(e) => setSetting(v.name, e, v.default)}
-                    />
-                  );
-                })
-                .with({ type: "string", value: P.select() }, (v: any) => {
-                  if (v.name.toLowerCase() === "syzygypath") {
-                    return (
-                      <Group key={v.name} align="end" wrap="nowrap">
-                        <TextInput
-                          flex={1}
-                          label={v.name}
-                          placeholder={`/path/to/tb${syzygyPathSeparator}/path/to/tb2`}
-                          value={v.value || ""}
-                          onChange={(e) => setSetting(v.name, e.currentTarget.value, v.default)}
-                        />
-                        <Button
-                          variant="default"
-                          leftSection={<IconFolder size="1rem" />}
-                          onClick={async () => {
-                            const selected = await open({
-                              multiple: true,
-                              directory: true,
-                            });
-                            if (!selected) return;
-
-                            const directories = Array.isArray(selected) ? selected : [selected];
-                            setSetting(v.name, directories.join(syzygyPathSeparator), v.default);
-                          }}
-                        >
-                          {t("Common.Open")}
-                        </Button>
-                      </Group>
-                    );
-                  }
-                  if (v.name.toLowerCase().includes("file")) {
-                    const file = v.value ? new File([v.value], v.value) : null;
-                    return (
-                      <FileInput
-                        key={v.name}
-                        clearable
-                        label={v.name}
-                        value={file}
-                        onClick={async () => {
-                          const selected = await open({
-                            multiple: false,
-                          });
-                          if (!selected) return;
-                          setSetting(v.name, selected as string, v.default);
-                        }}
-                        onChange={(e) => {
-                          if (e === null) {
-                            setSetting(v.name, null, v.default);
-                          }
-                        }}
-                      />
-                    );
-                  }
-                  return (
-                    <TextInput
-                      key={v.name}
-                      label={v.name}
-                      value={v.value || ""}
-                      onChange={(e) => setSetting(v.name, e.currentTarget.value, v.default)}
-                    />
-                  );
-                })
-                .otherwise(() => null);
-            })}
-        </SimpleGrid>
-        <SimpleGrid cols={2}>
-          {completeOptions
-            .filter((option) => option.type === "check")
-            .map((o) => {
-              return (
-                <Checkbox
-                  key={o.value.name}
-                  label={o.value.name}
-                  checked={!!o.value.value}
-                  disabled={o.value.name === "UCI_Chess960"}
-                  onChange={(e) =>
-                    setSetting(o.value.name, e.currentTarget.checked, o.value.default as boolean)
-                  }
+          {local && (
+            <>
+              <SettingRow title={t("Engines.Settings.SearchSettings")}>
+                <GoModeInput
+                  goMode={engine.go || null}
+                  setGoMode={(go) => setEngine((prev) => ({ ...prev, go }))}
                 />
-              );
-            })}
-        </SimpleGrid>
+              </SettingRow>
+              <EngineOptions options={options} settings={engine.settings} setSetting={setSetting} />
+              <Text size="xs" c="dimmed" className={classes.path}>
+                {engine.path}
+              </Text>
+              <Group>
+                <Button variant="default" onClick={() => toggleJSONModal(true)}>
+                  {t("Engines.Settings.EditJSON")}
+                </Button>
+                <Button
+                  variant="default"
+                  onClick={() => {
+                    const settings = engine.bundled
+                      ? bundledEngineSettings()
+                      : engineDefaults(options);
+                    if (settings.length > 0) setEngine((prev) => ({ ...prev, settings }));
+                  }}
+                >
+                  {t("Engines.Settings.Reset")}
+                </Button>
+                <Button
+                  leftSection={<IconCopy size="1rem" />}
+                  variant="default"
+                  onClick={onDuplicate}
+                >
+                  {t("Common.Duplicate")}
+                </Button>
+              </Group>
+            </>
+          )}
+        </Stack>
+      </Collapse>
 
-        <Group justify="end">
-          <Button variant="default" onClick={() => toggleJSONModal(true)}>
-            {t("Engines.Settings.EditJSON")}
-          </Button>
-          <Button
-            variant="default"
-            onClick={() =>
-              setEngine({
-                ...engine,
-                settings: options?.options
-                  .filter((option) => requiredEngineSettings.includes(option.value.name))
-                  .filter((option) => option.type !== "button")
-                  .map((option) => ({
-                    name: option.value.name,
-                    value: option.value.default as string | number | boolean | null,
-                  })),
-              })
-            }
-          >
-            {t("Engines.Settings.Reset")}
-          </Button>
-          <Button
-            leftSection={<IconCopy size="1rem" />}
-            variant="default"
-            onClick={() => {
-              const duplicatedEngine: LocalEngine = {
-                ...engine,
-                id: crypto.randomUUID(),
-                name: `${engine.name} (Copy)`,
-                settings: engine.settings?.map((setting) => ({ ...setting })),
-              };
-              setEngines(async (prev) => {
-                const copy = [...(await prev)];
-                copy.splice(selected + 1, 0, duplicatedEngine);
-                return copy;
-              });
-              setSelected(selected + 1);
-            }}
-          >
-            {t("Common.Duplicate")}
-          </Button>
-          <Button color="red" onClick={() => toggleDeleteModal()}>
-            {t("Common.Remove")}
-          </Button>
-        </Group>
-        <ConfirmModal
-          title={t("Engines.Remove.Title")}
-          description={t("Engines.Remove.Message")}
-          opened={deleteModal}
-          onClose={toggleDeleteModal}
-          onConfirm={() => {
-            setEngines(async (prev) => (await prev).filter((e) => e.id !== engine.id));
-            setSelected(null);
-            toggleDeleteModal();
-          }}
-          confirmLabel={t("Common.Remove")}
-        />
-      </Stack>
+      <ConfirmModal
+        title={t("Engines.Remove.Title")}
+        description={t("Engines.Remove.Message")}
+        opened={deleteModal}
+        onClose={toggleDeleteModal}
+        onConfirm={() => {
+          toggleDeleteModal();
+          onRemove();
+        }}
+        confirmLabel={t("Common.Remove")}
+      />
       <JSONModal
-        key={engine.id}
         opened={jsonModal}
         toggleOpened={toggleJSONModal}
         engine={engine}
-        setEngine={(v) =>
-          setEngines(async (prev) => {
-            const copy = [...(await prev)];
-            const hasDuplicateId = copy.some(
-              (engine, index) => index !== selected && engine.id === v.id,
-            );
-            copy[selected] = hasDuplicateId ? { ...v, id: crypto.randomUUID() } : v;
-            return copy;
-          })
-        }
+        // The id picks the engine in the list, so it is not editable.
+        setEngine={(v) => setEngine((prev) => ({ ...v, id: prev.id }))}
       />
-    </ScrollArea>
+    </Stack>
+  );
+}
+
+type UciOptions = Extract<
+  Awaited<ReturnType<typeof commands.getEngineConfig>>,
+  { status: "ok" }
+>["data"]["options"];
+
+/** The engine's own defaults for the settings every engine needs. */
+function engineDefaults(options: UciOptions | undefined): EngineSettings {
+  return (options ?? [])
+    .filter((option) => requiredEngineSettings.includes(option.value.name))
+    .filter((option) => option.type !== "button")
+    .map((option) => ({ name: option.value.name, value: option.value.default as SettingValue }));
+}
+
+function MemorySelect({ value, setValue }: { value: number; setValue: (v: number) => void }) {
+  const { t } = useTranslation();
+  const { data: memory } = useSWRImmutable("memory-size", () => commands.memorySize());
+  // Up to half of the computer's memory, in steps that engines like.
+  const sizes = Array.from({ length: 16 }, (_, i) => 2 ** (i + 4)).filter(
+    (size) => size <= Math.max((memory ?? 0) / 2, 512),
+  );
+  if (!sizes.includes(value)) sizes.push(value);
+
+  return (
+    <Select
+      w="8rem"
+      allowDeselect={false}
+      aria-label={t("Engines.Settings.Memory")}
+      data={sizes
+        .sort((a, b) => a - b)
+        .map((size) => ({ value: String(size), label: formatBytes(size * 1024 * 1024) }))}
+      value={String(value)}
+      onChange={(v) => v && setValue(Number(v))}
+    />
+  );
+}
+
+/** Every other option the engine offers, under its own (UCI) name. */
+function EngineOptions({
+  options,
+  settings,
+  setSetting,
+}: {
+  options: UciOptions | undefined;
+  settings: Engine["settings"];
+  setSetting: (name: string, value: SettingValue, def: SettingValue) => void;
+}) {
+  const { t } = useTranslation();
+  const syzygyPathSeparator = platform() === "windows" ? ";" : ":";
+
+  const completeOptions = (options ?? [])
+    .filter((option) => option.type !== "button")
+    .filter((option) => !requiredEngineSettings.includes(option.value.name))
+    .map((option) => {
+      const setting = settings?.find((setting) => setting.name === option.value.name);
+      return {
+        ...option,
+        value: {
+          ...option.value,
+          value: setting?.value !== undefined ? setting.value : option.value.default,
+        },
+      };
+    });
+
+  return (
+    <>
+      <SimpleGrid cols={2}>
+        {completeOptions
+          .filter((option: { type: string }) => option.type !== "check")
+          .map((option: any) => {
+            return match(option)
+              .with({ type: "spin", value: P.select() }, (v: any) => {
+                return (
+                  <NumberInput
+                    key={v.name}
+                    label={v.name}
+                    min={Number(v.min)}
+                    max={Number(v.max)}
+                    value={Number(v.value)}
+                    onChange={(e) => setSetting(v.name, e, Number(v.default))}
+                  />
+                );
+              })
+              .with({ type: "combo", value: P.select() }, (v: any) => {
+                return (
+                  <Select
+                    key={v.name}
+                    label={v.name}
+                    data={v.var}
+                    value={v.value}
+                    onChange={(e) => setSetting(v.name, e, v.default)}
+                  />
+                );
+              })
+              .with({ type: "string", value: P.select() }, (v: any) => {
+                if (v.name.toLowerCase() === "syzygypath") {
+                  return (
+                    <Group key={v.name} align="end" wrap="nowrap">
+                      <TextInput
+                        flex={1}
+                        label={v.name}
+                        placeholder={`/path/to/tb${syzygyPathSeparator}/path/to/tb2`}
+                        value={v.value || ""}
+                        onChange={(e) => setSetting(v.name, e.currentTarget.value, v.default)}
+                      />
+                      <Button
+                        variant="default"
+                        leftSection={<IconFolder size="1rem" />}
+                        onClick={async () => {
+                          const selected = await open({
+                            multiple: true,
+                            directory: true,
+                          });
+                          if (!selected) return;
+
+                          const directories = Array.isArray(selected) ? selected : [selected];
+                          setSetting(v.name, directories.join(syzygyPathSeparator), v.default);
+                        }}
+                      >
+                        {t("Common.Open")}
+                      </Button>
+                    </Group>
+                  );
+                }
+                if (v.name.toLowerCase().includes("file")) {
+                  const file = v.value ? new File([v.value], v.value) : null;
+                  return (
+                    <FileInput
+                      key={v.name}
+                      clearable
+                      label={v.name}
+                      value={file}
+                      onClick={async () => {
+                        const selected = await open({
+                          multiple: false,
+                        });
+                        if (!selected) return;
+                        setSetting(v.name, selected as string, v.default);
+                      }}
+                      onChange={(e) => {
+                        if (e === null) {
+                          setSetting(v.name, null, v.default);
+                        }
+                      }}
+                    />
+                  );
+                }
+                return (
+                  <TextInput
+                    key={v.name}
+                    label={v.name}
+                    value={v.value || ""}
+                    onChange={(e) => setSetting(v.name, e.currentTarget.value, v.default)}
+                  />
+                );
+              })
+              .otherwise(() => null);
+          })}
+      </SimpleGrid>
+      <SimpleGrid cols={2}>
+        {completeOptions
+          .filter((option) => option.type === "check")
+          .map((o) => {
+            return (
+              <Checkbox
+                key={o.value.name}
+                label={o.value.name}
+                checked={!!o.value.value}
+                disabled={o.value.name === "UCI_Chess960"}
+                onChange={(e) =>
+                  setSetting(o.value.name, e.currentTarget.checked, o.value.default as boolean)
+                }
+              />
+            );
+          })}
+      </SimpleGrid>
+    </>
   );
 }
 
@@ -672,36 +637,54 @@ function JSONModal({
   );
 }
 
-function EngineName({ engine }: { engine: Engine }) {
-  const { data: fileExists, isLoading } = useSWRImmutable(
-    ["file-exists", engine.type === "local" ? engine.path : null],
+function EngineName({ engine, detailed }: { engine: Engine; detailed?: boolean }) {
+  const { t } = useTranslation();
+  const { data: fileExists } = useSWRImmutable(
+    engine.type === "local" ? ["file-exists", engine.path] : null,
     async ([, path]) => {
-      if (path === null) return false;
-      if (engine.type !== "local") return true;
       const res = await commands.fileExists(path);
-      return res.status === "ok";
+      return res.status === "ok" && res.data;
     },
   );
+  const missing = fileExists === false;
+  const [brokenImage, setBrokenImage] = useState<string | null>(null);
 
-  const hasError = engine.type === "local" && !isLoading && !fileExists;
+  const facts = (
+    engine.type !== "local"
+      ? [detailed ? engine.url : t("Engines.Add.Cloud")]
+      : [
+          engine.version && `${t("Common.Version")} ${engine.version}`,
+          detailed && engine.elo && `${engine.elo} Elo`,
+          (detailed || !engine.version) &&
+            t(engine.bundled ? "Engines.Included" : "Engines.InstalledByYou"),
+        ]
+  ).filter(Boolean);
 
   return (
-    <Group wrap="nowrap">
-      {engine.image ? (
-        <LocalImage src={engine.image} alt={engine.name} h="2.5rem" fit="contain" flex={0} />
-      ) : engine.type !== "local" ? (
-        <IconCloud size="2.5rem" />
+    <Group wrap="nowrap" gap="sm">
+      {engine.image && engine.image !== brokenImage ? (
+        <LocalImage
+          src={engine.image}
+          alt=""
+          h="2.5rem"
+          w="2.5rem"
+          fit="contain"
+          flex="none"
+          onError={() => setBrokenImage(engine.image ?? null)}
+        />
       ) : (
-        <IconCpu size="2.5rem" />
+        <ThemeIcon size="2.5rem" variant="light" flex="none">
+          {engine.type === "local" ? <IconCpu size="1.4rem" /> : <IconCloud size="1.4rem" />}
+        </ThemeIcon>
       )}
-      <Stack gap={0}>
-        <Text fw="bold" lineClamp={1} c={hasError ? "red" : undefined}>
-          {engine.name} {hasError ? "(file missing)" : ""}
+      <div className={classes.name}>
+        <Text fw={600} size={detailed ? "lg" : undefined} truncate>
+          {engine.name}
         </Text>
-        <Text size="xs" c="dimmed" style={{ wordWrap: "break-word" }} lineClamp={1}>
-          {engine.type === "local" ? engine.path.split(/\/|\\/).slice(-1)[0] : engine.url}
+        <Text size="xs" c={missing ? "red" : "dimmed"} truncate={!detailed}>
+          {missing ? t("Engines.FileMissing") : facts.join(" · ")}
         </Text>
-      </Stack>
+      </div>
     </Group>
   );
 }

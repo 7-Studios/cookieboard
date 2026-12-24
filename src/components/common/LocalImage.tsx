@@ -2,7 +2,7 @@ import { Image, type ImageProps } from "@mantine/core";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import useSWRImmutable from "swr/immutable";
 
-function LocalImage(props: ImageProps & { alt?: string }) {
+function LocalImage(props: ImageProps & { alt?: string; onError?: () => void }) {
   const { data: imageSrc } = useSWRImmutable(["image", props.src], async ([, image]) => {
     if (image?.startsWith("http")) {
       return image;
