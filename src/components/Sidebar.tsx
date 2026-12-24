@@ -5,24 +5,24 @@ import {
   IconChevronLeft,
   IconChevronRight,
   IconBarbell,
+  IconChartBar,
   IconChess,
   IconCpu,
-  IconDatabase,
   IconDownload,
   IconFiles,
   IconLayoutSidebarLeftCollapse,
   IconLayoutSidebarLeftExpand,
+  IconPlayerPlay,
   IconSettings,
-  IconTrophy,
-  IconUser,
+  IconZoomCheck,
 } from "@tabler/icons-react";
 import { Link, useCanGoBack, useMatchRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import cx from "clsx";
-import { useAtom, useSetAtom } from "jotai";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { activeTabAtom, sidebarCollapsedAtom, tabsAtom } from "@/state/atoms";
-import { createTab } from "@/utils/tabs";
+import { activeTabAtom, currentTabAtom, sidebarCollapsedAtom, tabsAtom } from "@/state/atoms";
+import { createTab, type Tab } from "@/utils/tabs";
 import { useAppUpdate } from "@/utils/useAppUpdate";
 import { CookieBoardLogo } from "./CookieBoardLogo";
 import classes from "./Sidebar.module.css";
@@ -48,29 +48,21 @@ function NavLink({
   icon: Icon,
   label,
   collapsed,
-  nested = false,
-  activeUrls,
+  active,
 }: {
   url: string;
   icon: Icon;
   label: string;
   collapsed: boolean;
-  nested?: boolean;
-  activeUrls?: string[];
+  /** Defaults to whether the page at `url` is open. */
+  active?: boolean;
 }) {
   const match = useMatchRoute();
-  const active = (activeUrls ?? [url]).some((u) => match({ to: u, fuzzy: u !== "/" }) !== false);
+  const current = active ?? match({ to: url, fuzzy: true }) !== false;
   return (
     <NavTooltip label={label} collapsed={collapsed}>
-      <Link
-        to={url}
-        aria-label={label}
-        className={cx(classes.link, {
-          [classes.active]: active,
-          [classes.nested]: nested && !collapsed,
-        })}
-      >
-        <Icon className={classes.icon} size={nested && !collapsed ? 18 : 22} stroke={1.8} />
+      <Link to={url} aria-label={label} className={cx(classes.link, { [classes.active]: current })}>
+        <Icon className={classes.icon} size={22} stroke={1.8} />
         {!collapsed && <span className={classes.label}>{label}</span>}
       </Link>
     </NavTooltip>
@@ -81,16 +73,22 @@ function NavAction({
   icon: Icon,
   label,
   collapsed,
+  active = false,
   onClick,
 }: {
   icon: Icon;
   label: string;
   collapsed: boolean;
+  active?: boolean;
   onClick: () => void;
 }) {
   return (
     <NavTooltip label={label} collapsed={collapsed}>
-      <UnstyledButton aria-label={label} className={classes.link} onClick={onClick}>
+      <UnstyledButton
+        aria-label={label}
+        className={cx(classes.link, { [classes.active]: active })}
+        onClick={onClick}
+      >
         <Icon className={classes.icon} size={22} stroke={1.8} />
         {!collapsed && <span className={classes.label}>{label}</span>}
       </UnstyledButton>
@@ -199,31 +197,44 @@ function UpdateButton({ collapsed }: { collapsed: boolean }) {
   );
 }
 
+/** The area the open page or tab belongs to. */
+function useActiveArea(): "play" | "analyze" | "games" | "train" | null {
+  const match = useMatchRoute();
+  const tab = useAtomValue(currentTabAtom);
+  if (match({ to: "/games" }) || match({ to: "/databases", fuzzy: true })) return "games";
+  if (!match({ to: "/" })) return null;
+  switch (tab?.type) {
+    case "play":
+      return "play";
+    case "train":
+      return "train";
+    case "analysis":
+      // A game opened from the list stays under Games.
+      return tab.gameOrigin.kind === "database" ? "games" : "analyze";
+    default:
+      return null;
+  }
+}
+
 export function SideBar() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const match = useMatchRoute();
   const [collapsed, setCollapsed] = useAtom(sidebarCollapsedAtom);
-  const [tabs, setTabs] = useAtom(tabsAtom);
-  const setActiveTab = useSetAtom(activeTabAtom);
+  const tabs = useAtomValue(tabsAtom);
+  const setTabs = useSetAtom(tabsAtom);
+  const [activeTab, setActiveTab] = useAtom(activeTabAtom);
+  const area = useActiveArea();
 
-  const gamesActive =
-    match({ to: "/files", fuzzy: true }) !== false ||
-    match({ to: "/databases", fuzzy: true }) !== false;
-
-  const openTrain = () => {
-    navigate({ to: "/" });
-    // One Train tab: clicking Train again goes back to it.
-    const open = tabs.find((tab) => tab.type === "train");
-    if (open) {
-      setActiveTab(open.value);
-      return;
-    }
-    createTab({
-      tab: { name: t("Train.TabName"), type: "train" },
-      setTabs,
-      setActiveTab,
-    });
+  /** Goes to an open tab of this kind (the active one, else the last one) or opens a new one. */
+  const openTab = (type: "play" | "analysis" | "train", name: string) => {
+    void navigate({ to: "/" });
+    const fits = (tab: Tab) =>
+      tab.type === type && (type !== "analysis" || tab.gameOrigin.kind !== "database");
+    const open =
+      tabs.find((tab) => tab.value === activeTab && fits(tab)) ??
+      tabs.filter((tab) => fits(tab)).at(-1);
+    if (open) setActiveTab(open.value);
+    else void createTab({ tab: { name, type }, setTabs, setActiveTab });
   };
 
   return (
@@ -237,54 +248,46 @@ export function SideBar() {
 
       <AppShellSection grow className={classes.nav}>
         <HistoryButtons collapsed={collapsed} />
-        <NavLink url="/" icon={IconChess} label={t("SideBar.Analyze")} collapsed={collapsed} />
-
-        {collapsed ? (
-          <>
-            <NavLink url="/files" icon={IconFiles} label={t("SideBar.Files")} collapsed />
-            <NavLink
-              url="/databases"
-              icon={IconDatabase}
-              label={t("SideBar.Databases")}
-              collapsed
-            />
-          </>
-        ) : (
-          <>
-            <Link to="/files" className={cx(classes.link, { [classes.activeGroup]: gamesActive })}>
-              <IconTrophy className={classes.icon} size={22} stroke={1.8} />
-              <span className={classes.label}>{t("SideBar.Games")}</span>
-            </Link>
-            <NavLink
-              url="/files"
-              icon={IconFiles}
-              label={t("SideBar.Files")}
-              collapsed={false}
-              nested
-            />
-            <NavLink
-              url="/databases"
-              icon={IconDatabase}
-              label={t("SideBar.Databases")}
-              collapsed={false}
-              nested
-            />
-          </>
-        )}
-
-        <NavLink url="/engines" icon={IconCpu} label={t("SideBar.Engines")} collapsed={collapsed} />
+        <NavAction
+          icon={IconPlayerPlay}
+          label={t("SideBar.Play")}
+          collapsed={collapsed}
+          active={area === "play"}
+          onClick={() => openTab("play", t("Home.NewGame"))}
+        />
+        <NavAction
+          icon={IconZoomCheck}
+          label={t("SideBar.Analyze")}
+          collapsed={collapsed}
+          active={area === "analyze"}
+          onClick={() => openTab("analysis", t("Home.Card.AnalysisBoard.Title"))}
+        />
+        <NavLink
+          url="/games"
+          icon={IconChess}
+          label={t("SideBar.Games")}
+          collapsed={collapsed}
+          active={area === "games"}
+        />
         <NavAction
           icon={IconBarbell}
           label={t("SideBar.Train")}
           collapsed={collapsed}
-          onClick={openTrain}
+          active={area === "train"}
+          onClick={() => openTab("train", t("Train.TabName"))}
         />
         <NavLink
           url="/accounts"
-          icon={IconUser}
-          label={t("SideBar.Accounts")}
+          icon={IconChartBar}
+          label={t("SideBar.Stats")}
           collapsed={collapsed}
         />
+      </AppShellSection>
+
+      <AppShellSection className={classes.library}>
+        {!collapsed && <span className={classes.heading}>{t("SideBar.Library")}</span>}
+        <NavLink url="/files" icon={IconFiles} label={t("SideBar.Files")} collapsed={collapsed} />
+        <NavLink url="/engines" icon={IconCpu} label={t("SideBar.Engines")} collapsed={collapsed} />
       </AppShellSection>
 
       <AppShellSection className={classes.footer}>

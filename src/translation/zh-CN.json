@@ -477,6 +477,7 @@
     "Files.Reload": "重新加载文件",
     "Files.Title": "文件",
     "GameInfo.OpeningFor": "针对性开局：",
+    "Games.ManageDatabases": "",
     "GoMode.Depth": "深度",
     "GoMode.Infinite": "无限",
     "GoMode.Nodes": "节点数",
