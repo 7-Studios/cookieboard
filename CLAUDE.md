@@ -49,11 +49,15 @@ English (`src/translation/en-US.json`) is the source; other locales fall back to
 - `src/routes/__root.tsx` — app shell (AppShell, left nav width, custom title bar on Windows/Linux, menus)
 - `src/components/Sidebar.tsx` — chess.com-style left navigation (collapsible, `sidebarCollapsedAtom`)
 - `src/components/TopBar.tsx` — custom title bar (Windows/Linux only; macOS uses the native one)
-- `src/components/tabs/` — game tabs (pills) and the new-tab home
+- `src/components/tabs/` — game tabs (pills), the new-tab home and `BoardsPage.tsx` (two panes: `#left` board, `#topRight` panel)
+- `src/components/boards/BoardPanel.tsx` — the single card beside every board (`PanelContent`, `PanelScroll`, `PanelMoves`); labelled actions sit under the board (`BoardControls.tsx`)
+- `src/components/boards/BoardAnalysis.tsx` — analysis tabs: Review, Engines, Explore and the ⋯ menu. Review is `panels/analysis/report/GameReview.tsx` (summary, own mistakes, every move, full report)
+- `src/components/boards/PlaySetup.tsx` — "Play the computer"; the strength of each level is in `src/utils/botLevels.ts`, tuned by matches between neighboring levels (`mistake_chance` is handled in `src-tauri/src/game.rs`)
+- `src/components/home/GamesPage.tsx` — Games (`/games`): `DatabaseViewer.tsx` (filters, days), `GameRow.tsx` and its chart `GameCurve.tsx`; `src/components/home/AccountStats.tsx` — Stats (`/accounts`), overview in `PersonalCardPanels/StatsOverview.tsx`; accounts and the analysis queue open in a drawer
 - `src/styles/theme.ts` — Mantine theme (`createCookieTheme`, `cookieCssVariablesResolver`)
 - `src/styles/global.css` — `--cb-*` tokens, Outfit `@font-face`
 - `src/assets/fonts/Outfit-Variable.ttf` — bundled font (OFL 1.1), no CDN
-- `src/components/train/` — Train tab: mates (`Train.tsx`) and openings (`OpeningTrain.tsx`). Openings are listed in `src/utils/trainOpenings.ts`; the opponent's move choice per level and session rules are in `src/utils/openingTrainer.ts`. `src/data/openingBook/<id>.json` is a precomputed Stockfish book (lazy-loaded, used before the live engine): after adding or changing an opening, rebuild it with `node scripts/build-opening-book.ts <stockfish path> [id]` (~2 min per opening at depth 18, 4 plies past the line).
+- `src/components/train/` — Train tab: mates (`Train.tsx`) and openings (`OpeningTrain.tsx`, chosen in `OpeningPicker.tsx`). Openings are listed in `src/utils/trainOpenings.ts`; the opponent's move choice per level and session rules are in `src/utils/openingTrainer.ts`. `src/data/openingBook/<id>.json` is a precomputed Stockfish book (lazy-loaded, used before the live engine): after adding or changing an opening, rebuild it with `node scripts/build-opening-book.ts <stockfish path> [id]` (~2 min per opening at depth 18, 4 plies past the line).
 
 ## Design system (Cookie, CookieRunner base)
 
