@@ -12,7 +12,7 @@ import {
   IconRefresh,
   IconX,
 } from "@tabler/icons-react";
-import { makeSquare, parseSquare, parseUci } from "chessops";
+import { type Color, makeSquare, parseSquare, parseUci } from "chessops";
 import { chessgroundDests, chessgroundMove } from "chessops/compat";
 import { useAtom, useAtomValue } from "jotai";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
@@ -22,9 +22,15 @@ import { Chessground } from "@/chessground/Chessground";
 import { BoardPanel, PanelContent, PanelScroll } from "@/components/boards/BoardPanel";
 import { BoardBadge } from "@/components/boards/BoardBadge";
 import { formatClock } from "@/components/boards/Clock";
+import EvalBar from "@/components/boards/EvalBar";
 import PieceComponent from "@/components/common/Piece";
 import { ClassificationIcon } from "@/components/icons/classification/ClassificationIcon";
-import { moveHighlightAtom, showCoordinatesAtom, showDestsAtom } from "@/state/atoms";
+import {
+  currentEvalOpenAtom,
+  moveHighlightAtom,
+  showCoordinatesAtom,
+  showDestsAtom,
+} from "@/state/atoms";
 import boardClasses from "@/styles/Chessboard.module.css";
 import {
   daysLeft,
@@ -56,6 +62,8 @@ import { playMoveSound } from "@/utils/sound";
 import { PracticeTrack } from "./PracticeTrack";
 import styles from "./StatsPractice.module.css";
 import { useReviewText, useWhyText } from "./practiceText";
+import { type FreeLine, useMoveGrade } from "./useMoveGrade";
+import { usePositionScore, usePuzzleEngine } from "./usePositionScore";
 
 /** The player's clock at the error, in seconds: clocks[k] is read after their move k + 1. */
 export function clockAt({ game, ply }: Pick<Example, "game" | "ply">) {
@@ -126,6 +134,7 @@ export function PracticeRun({
 }) {
   const { t } = useTranslation();
   const reviewText = useReviewText();
+  const engine = usePuzzleEngine();
   const [reviews, setReviews] = useAtom(reviewsAtom);
   const [run, setRun] = useState(() => startRun(pool, reviews));
   const [marks, setMarks] = useState<Record<string, Mark>>({});
@@ -234,6 +243,7 @@ export function PracticeRun({
           onOpen={() => onOpen(item)}
           list={list}
           page={page}
+          engine={engine}
         />
       ) : (
         <div className={styles.summary}>
@@ -327,6 +337,7 @@ function Position({
   onOpen,
   list,
   page,
+  engine,
 }: {
   item: Example;
   mark: Mark | undefined;
@@ -337,12 +348,14 @@ function Position({
   onOpen: () => void;
   list: ReactNode;
   page: boolean;
+  engine: ReturnType<typeof usePuzzleEngine>;
 }) {
   const { t } = useTranslation();
   const reviewText = useReviewText();
   const showCoordinates = useAtomValue(showCoordinatesAtom);
   const showDests = useAtomValue(showDestsAtom);
   const moveHighlight = useAtomValue(moveHighlightAtom);
+  const [evalOpen, setEvalOpen] = useAtom(currentEvalOpenAtom);
   /** The result on screen; trying again clears it and keeps the position's mark. */
   const [view, setView] = useState(mark);
   const boardRef = useRef<HTMLDivElement>(null);
@@ -356,6 +369,8 @@ function Position({
   const [landed, setLanded] = useState<{ step: Step; at: number; given: boolean } | null>(null);
   /** The move of the explanation on the board. */
   const [shown, setShown] = useState<{ index: number; playing: boolean } | null>(null);
+  /** Moves tried freely, for both sides, once the best one is known. */
+  const [free, setFree] = useState<FreeLine | null>(null);
   // Without the saved report the position can still be solved, only not explained.
   const { data: report } = useSWRImmutable(["error-report", errorKey(item), item.best], () =>
     errorReport(item),
@@ -388,19 +403,35 @@ function Position({
     return () => clearTimeout(timer);
   }, [shown, why]);
 
+  // What to solve now: the error itself or, once found, the next move of its line.
+  const ask = chain?.replied ? chain.plan[chain.at] : null;
+  const explained = shown ? why?.steps[shown.index] : undefined;
+  // Once found, the best move stays on the board with its badge.
+  const right = view === "solved" && !ask ? (landed?.step ?? afterBest(item.fen, item.best)) : null;
+  const played =
+    free?.steps[free.at] ??
+    explained ??
+    (wrong?.onBoard ? wrong.move : (right ?? ask?.reply ?? null));
+  const boardFen = played?.fen ?? item.fen;
+  const saved = report && (report.analysis[item.ply - 1]?.best[0]?.score ?? null);
+  const grade = useMoveGrade(engine, free, report);
+  const score = usePositionScore(
+    engine,
+    boardFen,
+    free ? (grade.score ?? null) : boardFen === item.fen ? saved : null,
+  );
+
   const pos = useMemo(() => positionFromFen(item.fen)[0], [item]);
   if (!pos) return null;
   const color = pos.turn;
   const due = review && daysLeft(review) === 0;
-
-  // What to solve now: the error itself or, once found, the next move of its line.
-  const ask = chain?.replied ? chain.plan[chain.at] : null;
-  const fen = ask ? ask.reply.fen : item.fen;
   const best = ask ? ask.best : item.best;
-  const asking = ask || !view;
+  const asking = !free && (ask || !view);
+  // Both sides move freely once the answer is known, also from a move of the explanation.
+  const exploring = !!free || (!!view && !chain);
   const square = best ? parseUci(best) : undefined;
   const arrow =
-    view === "shown" && !shown && square && "from" in square
+    view === "shown" && !shown && !free && square && "from" in square
       ? [
           {
             orig: makeSquare(square.from) as Key,
@@ -409,14 +440,15 @@ function Position({
           },
         ]
       : [];
-  const explained = shown ? why?.steps[shown.index] : undefined;
-  // Once found, the best move stays on the board with its badge.
-  const right = view === "solved" && !ask ? (landed?.step ?? afterBest(item.fen, item.best)) : null;
-  const played = explained ?? (wrong?.onBoard ? wrong.move : (right ?? ask?.reply ?? null));
-  const tone =
-    explained || !played ? null : played === right ? "best" : wrong?.onBoard && "blunder";
+  const tone = free
+    ? grade.classification
+    : explained || !played
+      ? null
+      : played === right
+        ? "best"
+        : wrong?.onBoard && "blunder";
   const squares = played ? chessgroundMove({ from: played.from, to: played.to }) : undefined;
-  const board = positionFromFen(fen)[0] ?? pos;
+  const board = positionFromFen(boardFen)[0] ?? pos;
   const clock = clockAt(item);
   const kind = CLASSIFICATIONS.includes(item.kind as Classification)
     ? (item.kind as Classification)
@@ -431,6 +463,7 @@ function Position({
     setChain(null);
     setLanded(null);
     setShown(null);
+    setFree(null);
     setView(undefined);
   };
   const play = (orig: Key, dest: Key) => {
@@ -441,17 +474,33 @@ function Position({
     // The board can't ask for a piece here: the engine's choice counts, or else a queen.
     const promotion = !promotes
       ? undefined
-      : square && "from" in square && square.from === from && square.to === to
+      : asking && square && "from" in square && square.from === from && square.to === to
         ? square.promotion
         : "queen";
     const move = { from, to, promotion };
-    const step = afterMove(fen, move);
+    const step = afterMove(boardFen, move);
     if (!step) return;
     playMoveSound(step.san, { live: true });
+    if (exploring) {
+      const before = free
+        ? free.steps.slice(0, free.at + 1)
+        : shown && why
+          ? why.steps.slice(0, shown.index + 1)
+          : [];
+      setShown(null);
+      setFree({
+        from: free?.from ?? (shown ? item.fen : boardFen),
+        steps: [...before, step],
+        at: before.length,
+      });
+      return;
+    }
     // Any checkmate is as good as the engine's.
-    if (!isBest(fen, move, best) && !step.san.endsWith("#")) {
+    if (!isBest(boardFen, move, best) && !step.san.endsWith("#")) {
+      // The error itself is already solved here: another move of the line can be tried out.
+      if (ask) return setFree({ from: boardFen, steps: [step], at: 0 });
       setWrong({ move: step, onBoard: true });
-      if (!ask) onMiss();
+      onMiss();
       return;
     }
     setWrong(null);
@@ -463,6 +512,7 @@ function Position({
   };
   const showAnswer = () => {
     setWrong(null);
+    setFree(null);
     if (ask && chain) {
       playMoveSound(ask.own.san, { live: true });
       setLanded({ step: ask.own, at: chain.at + 1, given: true });
@@ -471,11 +521,10 @@ function Position({
   };
 
   const status = (): [string, string] => {
-    if (wrong && asking)
-      return [
-        t(ask ? "Weak.Practice.NotLine" : "Weak.Practice.NotBest", { move: wrong.move.san }),
-        t("Weak.Practice.TryAgain"),
-      ];
+    if (wrong && !view)
+      return [t("Weak.Practice.NotBest", { move: wrong.move.san }), t("Weak.Practice.TryAgain")];
+    if (chain && free)
+      return [t("Weak.Practice.NotLine", { move: free.steps[0].san }), t("Weak.Practice.TryAgain")];
     if (chain)
       return [
         t("Weak.Practice.KeepGoing"),
@@ -500,7 +549,7 @@ function Position({
     ];
   };
   const [title, detail] = status();
-  const failed = wrong && asking;
+  const failed = (wrong && !view) || (chain && free);
   // Playing the game's own error again shows its punishment, which doesn't give the answer away.
   const repeated =
     !view &&
@@ -520,7 +569,7 @@ function Position({
           {t("Weak.Practice.Next")}
         </Button>
       )}
-      {failed && !ask && (
+      {failed && !chain && (
         <Button
           variant="light"
           size="md"
@@ -568,11 +617,14 @@ function Position({
   return (
     <div className={styles.layout}>
       <div className={styles.stage}>
+        <div className={styles.eval} onClick={() => !evalOpen && setEvalOpen(true)}>
+          {evalOpen && <EvalBar score={score} orientation={color} />}
+        </div>
         <div className={styles.board}>
           <div ref={boardRef} className={boardClasses.chessboard}>
             <div className={styles.clip}>
               <Chessground
-                fen={played?.fen ?? item.fen}
+                fen={boardFen}
                 orientation={color}
                 turnColor={played?.turn ?? color}
                 coordinates={showCoordinates !== "no"}
@@ -586,8 +638,11 @@ function Position({
                 drawable={{ enabled: true, visible: true, autoShapes: arrow }}
                 movable={{
                   free: false,
-                  color:
-                    asking && !chainWaiting(chain) && !wrong?.onBoard && !shown ? color : undefined,
+                  color: exploring
+                    ? board.turn
+                    : asking && !chainWaiting(chain) && !wrong?.onBoard && !shown
+                      ? color
+                      : undefined,
                   dests: chessgroundDests(board),
                   showDests,
                   events: { after: play },
@@ -595,7 +650,8 @@ function Position({
               />
             </div>
             <BoardBadge
-              classification={tone === "best" ? "best" : null}
+              classification={free ? grade.classification : tone === "best" ? "best" : null}
+              analysing={grade.pending}
               square={played?.to}
               orientation={color}
               containerRef={boardRef}
@@ -624,6 +680,34 @@ function Position({
             <span>{detail}</span>
           </div>
         </div>
+        {/* The window has less room: the card waits for a first move and takes the explanation's place. */}
+        {(free || (page && exploring && !board.isEnd())) && (
+          <div className={styles.why}>
+            <b>{t("Weak.Free.Title")}</b>
+            <p>{t("Weak.Free.Hint")}</p>
+            {free && (
+              <>
+                <Line
+                  steps={free.steps}
+                  color={color}
+                  current={free.at}
+                  onPick={(at) => {
+                    playMoveSound(free.steps[at].san, { live: true });
+                    setFree({ ...free, at });
+                  }}
+                />
+                <Button
+                  variant="light"
+                  radius="xl"
+                  leftSection={<IconArrowBackUp size={17} />}
+                  onClick={() => setFree(null)}
+                >
+                  {t("Weak.Free.Back")}
+                </Button>
+              </>
+            )}
+          </div>
+        )}
         <div className={styles.game}>
           <div className={styles.played}>
             {kind && <ClassificationIcon classification={kind} size={30} title={false} />}
@@ -646,13 +730,14 @@ function Position({
               : t("Weak.Practice.Clock", { time: formatClock(clock) })}
           </span>
         </div>
-        {why && !chain && (view || repeated) && (
+        {why && !chain && (view || repeated) && (page || !free) && (
           <Why
             item={item}
             why={why}
             report={report!}
             shown={shown?.index ?? null}
             onShow={(index, playing) => {
+              setFree(null);
               if (index === null) return setShown(null);
               setWrong(wrong && { ...wrong, onBoard: false });
               playMoveSound(why.steps[index].san, { live: true });
@@ -684,6 +769,36 @@ function Position({
 const chainWaiting = (chain: { replied: boolean } | null) => !!chain && !chain.replied;
 
 /** Why the game's move was an error: a sentence and the line behind it, to follow on the board. */
+/** Moves to click through, the opponent's in another color. */
+function Line({
+  steps,
+  color,
+  current,
+  onPick,
+}: {
+  steps: Step[];
+  /** The player's side. */
+  color: Color;
+  current: number | null;
+  onPick: (index: number) => void;
+}) {
+  return (
+    <div className={styles.line}>
+      {steps.map((step, i) => (
+        <button
+          key={i}
+          type="button"
+          data-reply={step.turn === color || undefined}
+          aria-current={i === current || undefined}
+          onClick={() => onPick(i)}
+        >
+          {step.san}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function Why({
   item,
   why,
@@ -704,19 +819,12 @@ function Why({
     <div className={styles.why}>
       <b>{t("Weak.Why.Title", { move: item.san })}</b>
       <p>{whyText(why.reason, move) ?? explainMove(report, report.classified[item.ply - 1], t)}</p>
-      <div className={styles.line}>
-        {why.steps.map((step, i) => (
-          <button
-            key={i}
-            type="button"
-            data-reply={i % 2 === 1 || undefined}
-            aria-current={i === shown || undefined}
-            onClick={() => onShow(i, false)}
-          >
-            {step.san}
-          </button>
-        ))}
-      </div>
+      <Line
+        steps={why.steps}
+        color={item.fen.split(" ")[1] === "b" ? "black" : "white"}
+        current={shown}
+        onPick={(index) => onShow(index, false)}
+      />
       <Button
         variant="light"
         radius="xl"

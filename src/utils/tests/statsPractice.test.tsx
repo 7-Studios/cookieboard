@@ -166,3 +166,23 @@ test("a forced line goes on with the opponent's reply, and the error is explaine
   click("Weak.Why.Back");
   expect(board.fen).toContain("4R1k1");
 });
+
+test("once found, both sides move freely and the puzzle comes back as it was", async () => {
+  await show([error("a", 1)]);
+  expect(document.body.textContent).not.toContain("Weak.Free.Title");
+  drop("f3", "e5");
+  const solved = board.fen;
+  drop("d7", "d6");
+  expect(document.body.textContent).toContain("Weak.Free.Title");
+  drop("e5", "f7");
+  drop("e8", "f7");
+  expect(playMoveSound).toHaveBeenLastCalledWith("Kxf7", { live: true });
+  // From an earlier move of the line, another one replaces the rest.
+  click("d6");
+  drop("e5", "f3");
+  expect(buttons("Nxf7")).toHaveLength(0);
+  expect(buttons("Nf3")).toHaveLength(1);
+  click("Weak.Free.Back");
+  expect(board.fen).toBe(solved);
+  expect(Object.keys(store.get(reviewsAtom))).toHaveLength(1);
+});

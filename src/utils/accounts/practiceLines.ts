@@ -3,6 +3,7 @@ import { normalizeMove } from "chessops/chess";
 import { makeFen } from "chessops/fen";
 import { makeSan } from "chessops/san";
 import type { BestMoves } from "@/bindings";
+import { uciNormalize } from "@/utils/chess";
 import { positionFromFen } from "@/utils/chessops";
 import { readReport, reportFiles } from "@/utils/reports/files";
 import type { GameReport } from "@/utils/reports/format";
@@ -30,8 +31,17 @@ export function afterMove(fen: string, move: NormalMove) {
     const rank = played.to & ~7;
     const to = san.startsWith("O-O-O") ? rank + 2 : san.startsWith("O-O") ? rank + 6 : played.to;
     const from = played.from;
+    const uci = uciNormalize(pos, played);
     pos.play(played);
-    return { fen: makeFen(pos.toSetup()), turn: pos.turn, check: pos.isCheck(), san, from, to };
+    return {
+        uci,
+        fen: makeFen(pos.toSetup()),
+        turn: pos.turn,
+        check: pos.isCheck(),
+        san,
+        from,
+        to,
+    };
 }
 export type Step = NonNullable<ReturnType<typeof afterMove>>;
 

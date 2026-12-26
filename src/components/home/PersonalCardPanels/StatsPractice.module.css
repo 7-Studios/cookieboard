@@ -3,9 +3,19 @@
   gap: 24px;
   align-items: stretch;
 }
+.stage {
+  display: flex;
+  gap: 12px;
+  align-self: flex-start;
+}
+.eval {
+  flex-shrink: 0;
+  width: 25px;
+}
 .board {
   flex-shrink: 0;
-  width: min(640px, calc(100vh - 190px), calc(100vw - 550px));
+  align-self: flex-start;
+  width: min(640px, calc(100vh - 190px), calc(100vw - 590px));
   min-width: 320px;
 }
 /* Rounds the board only: the move's badge may stick out over its edge. */
@@ -282,7 +292,7 @@
     flex-direction: column;
   }
   .board {
-    width: min(560px, calc(100vw - 80px));
+    width: min(523px, calc(100vw - 117px));
   }
   .side {
     width: min(560px, calc(100vw - 80px));
@@ -309,13 +319,17 @@
   min-height: 0;
 }
 .page .stage {
-  display: flex;
+  align-self: stretch;
   justify-content: center;
   container-type: size;
 }
 .page .board {
-  width: min(100cqw, 100cqh);
+  /* Beside the evaluation bar and its gap. */
+  width: min(100cqw - 37px, 100cqh);
   min-width: 0;
+}
+.page .eval {
+  height: min(100cqw - 37px, 100cqh);
 }
 .page .clip {
   border-radius: 0;
