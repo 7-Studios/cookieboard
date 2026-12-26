@@ -1,7 +1,7 @@
 .filters {
   display: grid;
   gap: var(--cb-space-2);
-  grid-template-columns: minmax(0, 1fr) minmax(0, 0.78fr) minmax(9rem, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(9.5rem, 1.1fr) minmax(9rem, 1fr);
 }
 .filters > * {
   min-width: 0;
@@ -66,7 +66,7 @@
 .card th:first-child {
   text-align: left;
 }
-@container board-panel (max-width: 460px) {
+@container board-panel (max-width: 500px) {
   .filters,
   .metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));

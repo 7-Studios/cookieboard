@@ -40,3 +40,26 @@ test("absent analysis and clocks stay unknown", () => {
     expect(sample.seconds).toEqual([]);
     expect(sample.pressure).toEqual([]);
 });
+
+test("the full calendar year includes January 1 and more than 500 games", () => {
+    const first = { ...game(1), date: "2026.01.01" };
+    const last = { ...game(1), date: "2026.12.31" };
+    const games = [
+        { ...first, date: "2025.12.31" },
+        first,
+        ...Array.from({ length: 501 }, () => game(2)),
+        last,
+        { ...last, date: "2027.01.01" },
+    ];
+    expect(selectProfileGames(games, "all", "", "year", 2026)).toHaveLength(503);
+    expect(selectProfileGames(games, "all", "2026-01-01", "year", 2026)).toEqual([first]);
+});
+
+test("sync duplicates count once but repeated openings on different dates are kept", () => {
+    const first = { ...game(1), report_hash: "same", utc_time: "14:20:00" };
+    const second = { ...first, ...game(2) };
+    expect(selectProfileGames([first, { ...first }, second], "blitz", "", "year", 2026)).toEqual([
+        first,
+        second,
+    ]);
+});

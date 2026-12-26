@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import useSWR from "swr";
 import { commands } from "@/bindings";
-import { profileSample, selectProfileGames } from "./profile";
+import { profileSample, selectProfileGames, type ProfileLimit } from "./profile";
 import { checked } from "@/utils/reports/archive";
 import { reportAccuracies, type Accuracy } from "./accuracy";
 import { accountGames, groups } from "./stats";
@@ -10,7 +10,7 @@ import { useAccountGames } from "./useAccountGames";
 export function usePlayerProfile(enabled: boolean) {
     const [file, setFile] = useState("");
     const [speed, setSpeed] = useState("all");
-    const [limit, setLimit] = useState(200);
+    const [limit, setLimit] = useState<ProfileLimit>("year");
     const [until, setUntil] = useState("");
     const sources = useAccountGames(undefined, enabled);
     const source = sources.data?.find((s) => s.file === file) ?? sources.data?.[0];
@@ -19,9 +19,10 @@ export function usePlayerProfile(enabled: boolean) {
         [source],
     );
     const speeds = useMemo(() => [...new Set(games.map((g) => g.speed))], [games]);
+    const year = new Date().getFullYear();
     const selected = useMemo(
-        () => selectProfileGames(games, speed, until, limit),
-        [games, speed, limit, until],
+        () => selectProfileGames(games, speed, until, limit, year),
+        [games, speed, limit, until, year],
     );
 
     // Load move text only on the profile screen. Reuse the same lines across filters.
@@ -87,7 +88,11 @@ export function usePlayerProfile(enabled: boolean) {
         speeds,
         setSpeed,
         limit,
-        setLimit,
+        setLimit: (value: ProfileLimit) => {
+            if (value === "year" && until < year + "-01-01") setUntil("");
+            setLimit(value);
+        },
+        year,
         until,
         setUntil,
         setFile: (value: string) => {

@@ -267,12 +267,19 @@ export function PlayerProfilePanel({
               label={t("Profile.Sample")}
               value={String(setup.limit)}
               allowDeselect={false}
-              onChange={(v) => v && setup.setLimit(Number(v))}
-              data={["50", "100", "200", "500"]}
+              onChange={(v) => v && setup.setLimit(v === "year" ? v : Number(v))}
+              data={[
+                { value: "year", label: t("Profile.Year", { year: setup.year }) },
+                ...["50", "100", "200", "500"].map((value) => ({
+                  value,
+                  label: t("Profile.Last", { n: value }),
+                })),
+              ]}
             />
             <TextInput
               label={t("Profile.Until")}
               type="date"
+              min={setup.limit === "year" ? setup.year + "-01-01" : undefined}
               value={setup.until}
               onChange={(e) => setup.setUntil(e.currentTarget.value)}
             />

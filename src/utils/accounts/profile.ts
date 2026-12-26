@@ -5,14 +5,30 @@ import { moveTimes } from "./moveTime";
 import type { Game } from "./stats";
 import { lowClock } from "./weaknesses";
 
-export function selectProfileGames(games: Game[], speed: string, until: string, limit: number) {
-    return games
-        .filter(
-            (g) =>
-                (speed === "all" || g.speed === speed) &&
-                (!until || (g.at > 0 && g.date.replaceAll(".", "-") <= until)),
-        )
-        .slice(-limit);
+export type ProfileLimit = number | "year";
+
+export function selectProfileGames(
+    games: Game[],
+    speed: string,
+    until: string,
+    limit: ProfileLimit,
+    year = new Date().getFullYear(),
+) {
+    const seen = new Set<string>();
+    const matching = games.filter((game) => {
+        if (speed !== "all" && game.speed !== speed) return false;
+        const date = game.date.replaceAll(".", "-");
+        if (until && (!game.at || date > until)) return false;
+        if (limit === "year" && (!game.at || !date.startsWith(year + "-"))) return false;
+        // A repeated line in a different game is useful evidence. Only skip exact timed duplicates.
+        if (game.report_hash && game.utc_time && game.at) {
+            const key = [game.at, game.is_player_white, game.report_hash].join("/");
+            if (seen.has(key)) return false;
+            seen.add(key);
+        }
+        return true;
+    });
+    return limit === "year" ? matching : matching.slice(-limit);
 }
 
 export function profileSample(game: Game, line: string, report?: Accuracy): ProfileSample {
