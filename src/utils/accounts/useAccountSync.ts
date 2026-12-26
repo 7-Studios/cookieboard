@@ -2,7 +2,7 @@ import { mutate } from "swr";
 import { notifications } from "@mantine/notifications";
 import { basename, resolve } from "@tauri-apps/api/path";
 import { info } from "@tauri-apps/plugin-log";
-import { useAtom, useAtomValue, useSetAtom } from "jotai";
+import { atom, useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useTranslation } from "react-i18next";
 import { commands, type DatabaseInfo, events } from "@/bindings";
 import { databaseConversionStateAtom, sessionsAtom, storedDatabasesDirAtom } from "@/state/atoms";
@@ -31,6 +31,25 @@ export interface AccountSyncParams {
 
 const activeAccountSyncs = new Map<string, Promise<void>>();
 
+/** Accounts (by `accountSyncKey`) downloading games right now, whoever started it. */
+export const syncingAccountsAtom = atom<string[]>([]);
+
+/**
+ * Shows the games just stored on whatever screen is open. The sync can outlive the
+ * screen that started it, so this can't depend on that screen: Games kept its list from
+ * before the first download, without the new database, until the app was restarted.
+ */
+export function refreshGameViews() {
+    return Promise.all([
+        mutate("databases"),
+        // Retention can replace games without changing the total count.
+        mutate(
+            (key) =>
+                Array.isArray(key) && (key[0] === "accountStats" || key[0] === "home-db-viewer"),
+        ),
+    ]);
+}
+
 async function lastGameDate(file: string | null): Promise<number | null> {
     if (!file) return null;
     const games = await query_games(file, {
@@ -56,6 +75,7 @@ export function useAccountSync() {
     const setConversionState = useSetAtom(databaseConversionStateAtom);
     const [settings, setSettings] = useAtom(accountSyncSettingsAtom);
     const setSessions = useSetAtom(sessionsAtom);
+    const setSyncing = useSetAtom(syncingAccountsAtom);
 
     async function runSync({
         type,
@@ -124,8 +144,7 @@ export function useAccountSync() {
             const result = await applyAccountRetention(dbPath, keep);
             setSettings((prev) => ({ ...prev, [settingKey]: { keep, fetched: keep } }));
             events.progressEvent.emit({ id: `${type}_${title}`, progress: 100, finished: true });
-            // Retention can replace games without changing the total count.
-            void mutate((key) => Array.isArray(key) && key[0] === "accountStats");
+            await refreshGameViews();
             // Ratings and record on the Accounts card follow the games.
             refreshAccountStats(type, title, token)
                 .then((update) => update && setSessions(update))
@@ -170,8 +189,12 @@ export function useAccountSync() {
         const active = activeAccountSyncs.get(key);
         if (active) return active;
 
-        const pending = runSync(params).finally(() => activeAccountSyncs.delete(key));
+        const pending = runSync(params).finally(() => {
+            activeAccountSyncs.delete(key);
+            setSyncing((prev) => prev.filter((k) => k !== key));
+        });
         activeAccountSyncs.set(key, pending);
+        setSyncing((prev) => [...prev, key]);
         return pending;
     };
 }

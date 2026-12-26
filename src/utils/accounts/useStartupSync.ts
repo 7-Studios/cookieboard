@@ -1,6 +1,7 @@
 import { atom, useAtomValue, useSetAtom } from "jotai";
 import { useEffect } from "react";
 import { info, warn } from "@tauri-apps/plugin-log";
+import type { DatabaseInfo } from "@/bindings";
 import { sessionsAtom, storedDatabasesDirAtom } from "@/state/atoms";
 import { getDatabases } from "@/utils/db";
 import type { Session } from "@/utils/session";
@@ -36,6 +37,19 @@ export function startupAccounts(sessions: Session[]): StartupAccount[] {
         if (s.chessCom?.username) return [{ type: "chesscom", title: s.chessCom.username }];
         return [];
     });
+}
+
+/** Linked accounts whose games were never downloaded, so they have no database yet. */
+export function accountsWithoutGames(
+    sessions: Session[],
+    databases: DatabaseInfo[],
+): StartupAccount[] {
+    const stored = new Set(
+        databases.filter((d) => d.type === "success").map((d) => d.filename.toLowerCase()),
+    );
+    return startupAccounts(sessions).filter(
+        ({ title, type }) => !stored.has(`${title}_${type}.duckdb`.toLowerCase()),
+    );
 }
 
 // Once per app launch, also across remounts of the root layout.

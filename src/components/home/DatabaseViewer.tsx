@@ -8,6 +8,7 @@ import {
   Indicator,
   Loader,
   MultiSelect,
+  Paper,
   Popover,
   SegmentedControl,
   Select,
@@ -17,18 +18,27 @@ import {
   TextInput,
   Tooltip,
 } from "@mantine/core";
-import { IconDatabase, IconFilter, IconRefresh, IconSearch, IconX } from "@tabler/icons-react";
+import {
+  IconCloudDownload,
+  IconDatabase,
+  IconFilter,
+  IconRefresh,
+  IconSearch,
+  IconX,
+} from "@tabler/icons-react";
 import { notifications } from "@mantine/notifications";
 import { useNavigate } from "@tanstack/react-router";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { atomWithStorage } from "jotai/utils";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import useSWR, { useSWRConfig } from "swr";
+import useSWR from "swr";
 import type { NormalizedGame } from "@/bindings";
 import { activeTabAtom, currentReportModalOpenAtom, sessionsAtom, tabsAtom } from "@/state/atoms";
 import { accountEndings } from "@/utils/accounts/terminations";
-import { useAccountSync } from "@/utils/accounts/useAccountSync";
+import { accountSyncKey } from "@/utils/accounts/syncSettings";
+import { syncingAccountsAtom, useAccountSync } from "@/utils/accounts/useAccountSync";
+import { accountsWithoutGames, type StartupAccount } from "@/utils/accounts/useStartupSync";
 import { useFavorites } from "@/utils/accounts/favorites";
 import { gameKey } from "@/utils/accounts/retention";
 import { getDatabases, query_games, type SuccessDatabaseInfo } from "@/utils/db";
@@ -210,6 +220,63 @@ const PAGE = 20;
 /** Databases up to this size are loaded whole, so "favorites first" can sort them. */
 const LOAD_ALL_MAX = 5000;
 
+/** A linked account with no games on this computer yet: offers the first download. */
+function MissingGames({
+  account,
+  onDownloaded,
+}: {
+  account: StartupAccount;
+  onDownloaded: (file: string) => void;
+}) {
+  const { t } = useTranslation();
+  const syncAccount = useAccountSync();
+  const downloading = useAtomValue(syncingAccountsAtom).includes(
+    accountSyncKey(account.type, account.title),
+  );
+  const download = async () => {
+    try {
+      await syncAccount({ ...account, database: null });
+      const filename = `${account.title}_${account.type}.duckdb`.toLowerCase();
+      const stored = (await getDatabases()).find(
+        (d) => d.type === "success" && d.filename.toLowerCase() === filename,
+      );
+      if (stored) onDownloaded(stored.file);
+    } catch (e) {
+      notifications.show({
+        color: "red",
+        title: t("Home.DatabaseViewer.SyncFailed"),
+        message: String(e),
+      });
+    }
+  };
+  const site = account.type === "chesscom" ? "Chess.com" : "Lichess";
+  return (
+    <Paper withBorder radius="md" p="lg">
+      <Group justify="space-between" gap="md">
+        <Stack gap={4} flex={1} miw={240}>
+          <Text fw={600}>
+            {account.title} · {site}
+          </Text>
+          <Text size="sm" c="dimmed">
+            {t(
+              downloading
+                ? "Home.DatabaseViewer.DownloadingGames"
+                : "Home.DatabaseViewer.NotDownloaded",
+            )}
+          </Text>
+        </Stack>
+        <Button
+          leftSection={<IconCloudDownload size="1rem" />}
+          loading={downloading}
+          onClick={() => void download()}
+        >
+          {t("Home.DatabaseViewer.DownloadGames")}
+        </Button>
+      </Group>
+    </Paper>
+  );
+}
+
 /** The games of one database, newest first and grouped by day. */
 export function DatabaseViewer() {
   const { t } = useTranslation();
@@ -235,8 +302,8 @@ export function DatabaseViewer() {
   const { favorites, isFavorite, toggle } = useFavorites(file);
 
   // Sync for account databases (<user>_chesscom / <user>_lichess), like Accounts.
-  const { mutate } = useSWRConfig();
   const sessions = useAtomValue(sessionsAtom);
+  const missing = databases ? accountsWithoutGames(sessions, databases) : [];
   const syncAccount = useAccountSync();
   const [syncing, setSyncing] = useState(false);
   const accountType = file ? (/_lichess.(duckdb|db3)$/i.test(file) ? "lichess" : "chesscom") : null;
@@ -247,9 +314,6 @@ export function DatabaseViewer() {
       const token = sessions.find((s) => s.lichess?.username?.toLowerCase() === owner.toLowerCase())
         ?.lichess?.accessToken;
       await syncAccount({ type: accountType, title: owner, database, token });
-      // Refresh the database list and this viewer (and the cards' report stats).
-      await mutate("databases");
-      await mutate((key) => Array.isArray(key) && key[0] === "home-db-viewer");
     } catch (e) {
       notifications.show({
         color: "red",
@@ -447,7 +511,21 @@ export function DatabaseViewer() {
           </Tooltip>
         </Group>
       </header>
-      {!file ? (
+      {missing.map((account) => (
+        <MissingGames
+          key={`${account.type}:${account.title}`}
+          account={account}
+          onDownloaded={(downloaded) => {
+            setStored(downloaded);
+            setVisible(PAGE);
+          }}
+        />
+      ))}
+      {!databases ? (
+        <Center h={120}>
+          <Loader size="sm" />
+        </Center>
+      ) : !file && missing.length > 0 ? null : !file ? (
         <EmptyAccounts
           onAddAccount={() => void navigate({ to: "/accounts", search: { view: "add" } })}
         />

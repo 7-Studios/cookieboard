@@ -42,7 +42,7 @@ import {
   accountSyncSettingsAtom,
   DEFAULT_SYNC_SETTING,
 } from "@/utils/accounts/syncSettings";
-import { useAccountSync } from "@/utils/accounts/useAccountSync";
+import { syncingAccountsAtom, useAccountSync } from "@/utils/accounts/useAccountSync";
 import { startupSyncingAtom } from "@/utils/accounts/useStartupSync";
 import LichessLogo from "./LichessLogo";
 
@@ -140,7 +140,9 @@ export function AccountCard({
   const coverage = useAtomValue(analysisProgressAtom).coverage[syncKey];
   const syncSetting = syncSettings[syncKey] ?? DEFAULT_SYNC_SETTING;
   const startupSyncing = useAtomValue(startupSyncingAtom);
-  const busy = loading || startupSyncing.includes(syncKey);
+  // Also a download started before this screen was opened again, or on another one.
+  const syncing = useAtomValue(syncingAccountsAtom).includes(syncKey);
+  const busy = loading || syncing || startupSyncing.includes(syncKey);
   const keepValue = (keep: KeepLimit) => (keep === null ? "all" : String(keep));
   const keepOptions = KEEP_CHOICES.map((keep) => {
     const games = keep === null ? effectiveTotal : Math.min(keep, effectiveTotal || keep);
