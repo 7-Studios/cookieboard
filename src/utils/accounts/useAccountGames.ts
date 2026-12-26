@@ -17,7 +17,7 @@ export function getSessionUsername(session: Session): string {
 export const sessionOwner = (session: Session) => session.player || getSessionUsername(session);
 
 /** The downloaded games of every account, or of `owner`'s accounts only. */
-export function useAccountGames(owner?: string, enabled = true) {
+export function useAccountGames(owner?: string, enabled = true, localProfiles = false) {
     const sessions = useAtomValue(sessionsAtom);
     const {
         data: databases,
@@ -35,6 +35,27 @@ export function useAccountGames(owner?: string, enabled = true) {
                 ? [{ file: db.file, player, site, count: db.game_count }]
                 : [];
         });
+    // The dev webview has separate session storage but shares the local game files.
+    if (
+        import.meta.env.DEV &&
+        localProfiles &&
+        enabled &&
+        owner === undefined &&
+        !sessions.length
+    ) {
+        for (const db of databases ?? []) {
+            if (db.type !== "success") continue;
+            const match = /^(.+)_(chesscom|lichess)\.duckdb$/i.exec(db.filename);
+            if (!match) continue;
+            sources.push({
+                file: db.file,
+                player: match[1],
+                site: match[2].toLowerCase() === "chesscom" ? "Chess.com" : "Lichess",
+                count: db.game_count,
+            });
+        }
+        sources.sort((a, b) => b.count - a.count);
+    }
     const {
         data,
         isLoading,

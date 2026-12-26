@@ -12,7 +12,7 @@ export function usePlayerProfile(enabled: boolean) {
     const [speed, setSpeed] = useState("all");
     const [limit, setLimit] = useState<ProfileLimit>("year");
     const [until, setUntil] = useState("");
-    const sources = useAccountGames(undefined, enabled);
+    const sources = useAccountGames(undefined, enabled, true);
     const source = sources.data?.find((s) => s.file === file) ?? sources.data?.[0];
     const games = useMemo(
         () => (source ? accountGames([source]).filter((g) => g.report_hash) : []),
@@ -28,18 +28,18 @@ export function usePlayerProfile(enabled: boolean) {
     // Load move text only on the profile screen. Reuse the same lines across filters.
     const lines = useSWR(
         enabled && source && games.length
-            ? [
+            ? ([
                   "profileLines",
                   source.file,
                   source.player,
                   games.length,
                   games.at(-1)?.at,
                   games.at(-1)?.report_hash,
-              ]
+              ] as const)
             : null,
-        async () =>
+        async ([, accountFile, player]) =>
             new Map(
-                checked(await commands.analysisGames(source!.file, source!.player)).map((g) => [
+                checked(await commands.analysisGames(accountFile, player)).map((g) => [
                     g.hash,
                     g.line,
                 ]),
