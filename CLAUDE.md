@@ -54,7 +54,7 @@ Bump the version in `package.json`, `src-tauri/Cargo.toml` and `Cargo.lock`, pus
 
 ## Release notes ("What's new")
 
-`CHANGELOG.md` is a local, gitignored draft with one `## [x.y.z]` section per version (Added / Changed / Removed, written for players). After the release workflow creates the release, run `node scripts/release-notes.ts x.y.z` to copy that section into the GitHub release body between `<!-- whats-new -->` markers. After an update, the app shows those notes once (`src/components/WhatsNew.tsx`, also Help → What's new), read from the update itself or from the GitHub release.
+`CHANGELOG.md` is a local, gitignored draft with one `## [x.y.z]` section per version (Added / Changed / Removed, written for players), in English and then, after a `<!-- pt-BR -->` line, in Portuguese (`### Adicionado` / `### Alterado` / `### Corrigido` / `### Removido`); the app shows the part in its language and the script below refuses notes without the Portuguese one. After the release workflow creates the release, run `node scripts/release-notes.ts x.y.z` to copy that section into the GitHub release body between `<!-- whats-new -->` markers. After an update, the app shows those notes once (`src/components/WhatsNew.tsx`, also Help → What's new), read from the update itself or from the GitHub release.
 
 ## Layout map
 

@@ -1,6 +1,12 @@
 import { expect, test, vi } from "vitest";
 vi.mock("@tauri-apps/plugin-http", () => ({ fetch: vi.fn<() => void>() }));
-import { changelogSection, extractNotes, notesSections, withNotes } from "@/utils/releaseNotes";
+import {
+    changelogSection,
+    extractNotes,
+    notesFor,
+    notesSections,
+    withNotes,
+} from "@/utils/releaseNotes";
 import { notesOnLaunch, PENDING_KEY, SEEN_KEY } from "@/utils/whatsNew";
 
 const storage = (entries: Record<string, string> = {}) => {
@@ -22,6 +28,13 @@ test("notes go between markers at the top and can be replaced", () => {
     expect(twice.match(/<!-- whats-new -->/g)).toHaveLength(1);
     expect(twice.trim().endsWith(body)).toBe(true);
     expect(extractNotes(body)).toBeNull();
+});
+
+test("notes are shown in Portuguese when they have that part", () => {
+    const notes = extractNotes(withNotes("", "- New thing\n\n<!-- pt-BR -->\n\n- Coisa nova"))!;
+    expect(notesFor(notes, "pt-BR")).toBe("- Coisa nova");
+    expect(notesFor(notes, "en-US")).toBe("- New thing");
+    expect(notesFor("- Only English", "pt-BR")).toBe("- Only English");
 });
 
 test("reads one version's section from the changelog", () => {

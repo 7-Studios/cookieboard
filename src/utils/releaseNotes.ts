@@ -37,6 +37,15 @@ export function changelogSection(changelog: string, version: string) {
     return text || null;
 }
 
+/** What comes after this line, inside a version's notes, is their Portuguese text. */
+export const PORTUGUESE_NOTES = "<!-- pt-BR -->";
+
+/** The notes in the app's language, or in English when they have no translation. */
+export function notesFor(notes: string, language: string) {
+    const [english, portuguese] = notes.split(PORTUGUESE_NOTES).map((part) => part.trim());
+    return (language.startsWith("pt") && portuguese) || english;
+}
+
 export type NotesSection = { title: string; items: string[] };
 
 /**

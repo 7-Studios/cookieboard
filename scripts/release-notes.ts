@@ -12,7 +12,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { changelogSection, withNotes } from "../src/utils/releaseNotes.ts";
+import { changelogSection, PORTUGUESE_NOTES, withNotes } from "../src/utils/releaseNotes.ts";
 
 const [version, flag] = process.argv.slice(2);
 if (!version) {
@@ -22,6 +22,10 @@ if (!version) {
 const notes = changelogSection(readFileSync("CHANGELOG.md", "utf8"), version.replace(/^v/, ""));
 if (!notes) {
     console.error(`CHANGELOG.md has no "## [${version}]" section.`);
+    process.exit(1);
+}
+if (!notes.split(PORTUGUESE_NOTES)[1]?.trim()) {
+    console.error(`The notes of ${version} have no Portuguese part after "${PORTUGUESE_NOTES}".`);
     process.exit(1);
 }
 if (flag === "--print") {

@@ -14,7 +14,7 @@ import { useCallback, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { notesSections } from "@/utils/releaseNotes";
+import { notesFor, notesSections } from "@/utils/releaseNotes";
 import { fetchNotes, notesOnLaunch, SEEN_KEY } from "@/utils/whatsNew";
 import css from "./WhatsNew.module.css";
 
@@ -25,6 +25,14 @@ const TONES: Record<string, { color: string; icon: Icon }> = {
   fixed: { color: "var(--cb-warning)", icon: IconTool },
   removed: { color: "var(--cb-error)", icon: IconTrash },
   other: { color: "var(--cb-text-secondary)", icon: IconInfoCircle },
+};
+
+/** The same groups in the Portuguese part of the notes. */
+const PORTUGUESE_GROUPS: Record<string, string> = {
+  adicionado: "added",
+  alterado: "changed",
+  corrigido: "fixed",
+  removido: "removed",
 };
 
 /** Open state: null closed, notes null while loading or when there are none. */
@@ -46,7 +54,7 @@ export function useShowWhatsNew() {
 }
 
 export function WhatsNew() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [state, set] = useAtom(whatsNewAtom);
 
   useEffect(() => {
@@ -66,7 +74,13 @@ export function WhatsNew() {
     localStorage.setItem(SEEN_KEY, state.version);
     set(null);
   };
-  const sections = state.notes ? notesSections(state.notes) : [];
+  const sections = state.notes ? notesSections(notesFor(state.notes, i18n.language)) : [];
+  const groupNames: Record<string, string> = {
+    added: t("WhatsNew.Group.Added"),
+    changed: t("WhatsNew.Group.Changed"),
+    fixed: t("WhatsNew.Group.Fixed"),
+    removed: t("WhatsNew.Group.Removed"),
+  };
   return (
     <Modal
       opened
@@ -97,7 +111,9 @@ export function WhatsNew() {
             <Loader size="sm" mx="auto" />
           ) : sections.length ? (
             sections.map((section, i) => {
-              const tone = TONES[section.title.toLowerCase()] ?? TONES.other;
+              const title = section.title.toLowerCase();
+              const group = PORTUGUESE_GROUPS[title] ?? title;
+              const tone = TONES[group] ?? TONES.other;
               const Glyph = tone.icon;
               return (
                 <section
@@ -110,7 +126,7 @@ export function WhatsNew() {
                       <span className={css.sectionIcon}>
                         <Glyph size={16} />
                       </span>
-                      <b>{section.title}</b>
+                      <b>{groupNames[group] ?? section.title}</b>
                       <span className={css.count}>{section.items.length}</span>
                     </div>
                   )}
