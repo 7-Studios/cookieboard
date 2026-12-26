@@ -50,61 +50,15 @@ jobs:
       tag: ${{ inputs.tag }}
       ref: ${{ inputs.ref || github.sha }}
 
-  # GitHub often has no free Apple Silicon Mac and cancels the job above after 15
-  # minutes in the queue, so try again before giving up. That also makes cancelled()
-  # true for the run, so the jobs below use always() and check the results themselves.
-  macos-retry-1:
-    needs: macos
-    if: ${{ always() && (needs.macos.result == 'failure' || needs.macos.result == 'cancelled') }}
-    permissions:
-      contents: write
-    uses: ./.github/workflows/build-release.yml
-    secrets: inherit
-    with:
-      runs-on: macos-15
-      args: "--target aarch64-apple-darwin --bundles app,dmg"
-      aix-target: osx_arm64
-      tag: ${{ inputs.tag }}
-      ref: ${{ inputs.ref || github.sha }}
-
-  macos-retry-2:
-    needs: macos-retry-1
-    if: ${{ always() && (needs.macos-retry-1.result == 'failure' || needs.macos-retry-1.result == 'cancelled') }}
-    permissions:
-      contents: write
-    uses: ./.github/workflows/build-release.yml
-    secrets: inherit
-    with:
-      runs-on: macos-latest
-      args: "--target aarch64-apple-darwin --bundles app,dmg"
-      aix-target: osx_arm64
-      tag: ${{ inputs.tag }}
-      ref: ${{ inputs.ref || github.sha }}
-
-  macos-retry-3:
-    needs: macos-retry-2
-    if: ${{ always() && (needs.macos-retry-2.result == 'failure' || needs.macos-retry-2.result == 'cancelled') }}
-    permissions:
-      contents: write
-    uses: ./.github/workflows/build-release.yml
-    secrets: inherit
-    with:
-      runs-on: macos-15
-      args: "--target aarch64-apple-darwin --bundles app,dmg"
-      aix-target: osx_arm64
-      tag: ${{ inputs.tag }}
-      ref: ${{ inputs.ref || github.sha }}
-
   publish:
-    needs: [windows, macos, macos-retry-1, macos-retry-2, macos-retry-3]
+    needs: [windows, macos]
+    # When GitHub has no free Mac, release-retry.yml re-runs macos and then this job.
     # A build that was not asked for is skipped; the steps below check that both
     # installers are in the release.
     if: >-
       always() && inputs.publish &&
       (needs.windows.result == 'success' || needs.windows.result == 'skipped') &&
-      (needs.macos.result == 'success' || needs.macos-retry-1.result == 'success' ||
-      needs.macos-retry-2.result == 'success' || needs.macos-retry-3.result == 'success' ||
-      inputs.platforms == 'windows')
+      (needs.macos.result == 'success' || inputs.platforms == 'windows')
     runs-on: ubuntu-latest
     permissions:
       contents: write

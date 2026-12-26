@@ -1,0 +1,57 @@
+# GitHub often has no free Apple Silicon Mac: it drops the job after 15 minutes in
+# the queue and skips every job that depends on it, even with always(). So the retry
+# lives outside the run: it re-runs what is missing, as "Re-run failed jobs" does.
+# Finished builds are kept, and the release is published once the Mac build is done.
+name: Release retry
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Release run to retry (the number at the end of its address)"
+        required: true
+
+# A re-run also ends in a "completed" event: that one waits here, then finds nothing to do.
+concurrency:
+  group: release-retry-${{ inputs.run_id || github.event.workflow_run.id }}
+
+jobs:
+  retry:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      RUN: repos/${{ github.repository }}/actions/runs/${{ inputs.run_id || github.event.workflow_run.id }}
+      MAX_ATTEMPTS: 8
+      POLL_SECONDS: 30
+    steps:
+      - name: Re-run the jobs that got no runner
+        run: |
+          while true; do
+            read -r attempt status conclusion < <(gh api "$RUN" --jq '"\(.run_attempt) \(.status) \(.conclusion)"') || true
+            if [ "${status:-}" != completed ]; then sleep "$POLL_SECONDS"; continue; fi
+            if [ "$conclusion" != failure ]; then echo "Attempt $attempt ended as $conclusion, nothing to retry"; exit 0; fi
+
+            # Only a job that never reached a machine is worth repeating: a build that
+            # ran and failed would fail again.
+            jobs=$(gh api "$RUN/attempts/$attempt/jobs?per_page=100")
+            broken=$(jq -r '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped")
+              | select(.conclusion != "cancelled" or (.runner_name // "") != "") | .name' <<< "$jobs")
+            waiting=$(jq -r '.jobs[] | select(.conclusion == "cancelled" and (.runner_name // "") == "") | .name' <<< "$jobs")
+            if [ -n "$broken" ]; then echo "::error::Not a lack of runners, look at: $broken"; exit 1; fi
+            if [ -z "$waiting" ]; then echo "::error::The run failed, but no job was left without a runner"; exit 1; fi
+            if [ "$attempt" -ge "$MAX_ATTEMPTS" ]; then echo "::error::No runner for $waiting after $attempt attempts"; exit 1; fi
+
+            echo "Attempt $attempt: no runner for $waiting, trying again"
+            gh api -X POST "$RUN/rerun-failed-jobs" > /dev/null
+            # Until the new attempt shows up, the run still looks like the old one.
+            for _ in $(seq 20); do
+              [ "$(gh api "$RUN" --jq .run_attempt || true)" != "$attempt" ] && break
+              sleep "$POLL_SECONDS"
+            done
+          done
