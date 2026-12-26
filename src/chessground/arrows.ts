@@ -19,7 +19,7 @@ export const ARROW_COLORS = {
     sky: ENGINE_ARROW.color,
 } as const;
 
-/** Right-click brushes → colors (no modifier = orange, shift/ctrl = red, alt = blue, both = green). */
+/** Automatic hints and variations use their own palette. */
 const BRUSH_COLORS: Record<string, string> = {
     green: ARROW_COLORS.orange,
     red: ARROW_COLORS.red,
@@ -32,20 +32,32 @@ const BRUSH_COLORS: Record<string, string> = {
     variation: ARROW_COLORS.purple,
 };
 
-export type ArrowWeight = "primary" | "secondary";
+// Right-drag annotations use the native brush slots. Keep these separate from
+// hints, engine analysis and tactics. Tones estimated from the Chess.com demo
+// over both square colors, before applying the shared alpha.
+const DRAWN_COLORS = {
+    green: "#F7A935",
+    red: "#E3604A",
+    blue: "#6BBCF1",
+    yellow: "#A8CD53",
+};
+export type ArrowWeight = "primary" | "secondary" | "drawn";
 
 const GEOMETRY: Record<
     ArrowWeight,
-    { body: number; head: number; headLength: number; opacity: number }
+    {
+        body: number;
+        head: number;
+        headLength: number;
+        opacity: number;
+        start: number;
+        overshoot: number;
+    }
 > = {
-    primary: { body: 20, head: 46, headLength: 36, opacity: 0.8 },
-    secondary: { body: 12, head: 30, headLength: 24, opacity: 0.5 },
+    drawn: { body: 20, head: 50, headLength: 36, opacity: 0.64, start: 36, overshoot: 0 },
+    primary: { body: 20, head: 46, headLength: 36, opacity: 0.8, start: 22, overshoot: 14 },
+    secondary: { body: 12, head: 30, headLength: 24, opacity: 0.5, start: 22, overshoot: 14 },
 };
-
-/** Distance from the origin centre to where the arrow body starts. */
-const START_OFFSET = 22;
-/** Distance past the destination centre where the tip ends (still inside the square). */
-const TIP_OVERSHOOT = 14;
 
 function keyToCoords(key: Key): [number, number] {
     return [key.charCodeAt(0) - 97, key.charCodeAt(1) - 49];
@@ -83,10 +95,10 @@ export function arrowSvg(
         // Draw the long leg to the right and turn down, then orient the whole outline.
         const horizontal = Math.abs(dx) > Math.abs(dy);
         const elbow = Math.max(Math.abs(dx), Math.abs(dy));
-        const tip = Math.min(Math.abs(dx), Math.abs(dy)) + TIP_OVERSHOOT;
+        const tip = Math.min(Math.abs(dx), Math.abs(dy)) + g.overshoot;
         const neck = tip - g.headLength;
         const outline = [
-            [START_OFFSET, -b],
+            [g.start, -b],
             [elbow + b, -b],
             [elbow + b, neck],
             [elbow + h, neck],
@@ -94,7 +106,7 @@ export function arrowSvg(
             [elbow - h, neck],
             [elbow - b, neck],
             [elbow - b, b],
-            [START_OFFSET, b],
+            [g.start, b],
         ];
         points = outline.map(([x, y]) => [
             Math.sign(dx) * (horizontal ? x : y),
@@ -104,16 +116,16 @@ export function arrowSvg(
         const angle = Math.atan2(dy, dx);
         const cos = Math.cos(angle);
         const sin = Math.sin(angle);
-        const tip = Math.hypot(dx, dy) + TIP_OVERSHOOT;
+        const tip = Math.hypot(dx, dy) + g.overshoot;
         const neck = tip - g.headLength;
         points = [
-            [START_OFFSET, -b],
+            [g.start, -b],
             [neck, -b],
             [neck, -h],
             [tip, 0],
             [neck, h],
             [neck, b],
-            [START_OFFSET, b],
+            [g.start, b],
         ].map(([x, y]) => [x * cos - y * sin, x * sin + y * cos]);
     }
     // Group opacity can leave a compositing seam in WebKit outside the origin square.
@@ -186,12 +198,17 @@ export const ENGINE_ARROW_COLORS = [
     ARROW_COLORS.red,
 ] as const;
 
-/** Native brushes restyled so the arrow being drawn already looks like the final one. */
+/** Chessground brush slots for right-drag annotations. */
 export const DRAWING_BRUSHES = {
-    green: { key: "g", color: ARROW_COLORS.orange, opacity: 0.8, lineWidth: 10 },
-    red: { key: "r", color: ARROW_COLORS.red, opacity: 0.8, lineWidth: 10 },
-    blue: { key: "b", color: ARROW_COLORS.blue, opacity: 0.8, lineWidth: 10 },
-    yellow: { key: "y", color: ARROW_COLORS.green, opacity: 0.8, lineWidth: 10 },
+    green: { key: "g", color: DRAWN_COLORS.green, opacity: GEOMETRY.drawn.opacity, lineWidth: 10 },
+    red: { key: "r", color: DRAWN_COLORS.red, opacity: GEOMETRY.drawn.opacity, lineWidth: 10 },
+    blue: { key: "b", color: DRAWN_COLORS.blue, opacity: GEOMETRY.drawn.opacity, lineWidth: 10 },
+    yellow: {
+        key: "y",
+        color: DRAWN_COLORS.yellow,
+        opacity: GEOMETRY.drawn.opacity,
+        lineWidth: 10,
+    },
 };
 
 export function brushColor(brush: string | undefined): string {
@@ -219,7 +236,11 @@ export function styledArrow(
  * Converts brush arrows/circles into chess.com-style custom SVG shapes.
  * Other shapes (custom SVGs, labels, pieces) pass through unchanged.
  */
-export function stylizeShapes(shapes: DrawShape[], orientation: Color): DrawShape[] {
+export function stylizeShapes(
+    shapes: DrawShape[],
+    orientation: Color,
+    manual = false,
+): DrawShape[] {
     const out: DrawShape[] = [];
     const seen = new Set<string>();
     for (const s of shapes) {
@@ -242,6 +263,13 @@ export function stylizeShapes(shapes: DrawShape[], orientation: Color): DrawShap
                 below: true,
             });
         } else {
+            const brush = manual
+                ? DRAWING_BRUSHES[s.brush as keyof typeof DRAWING_BRUSHES]
+                : undefined;
+            if (brush) {
+                out.push(styledArrow(s.orig, s.dest, orientation, brush.color, "drawn"));
+                continue;
+            }
             const weight: ArrowWeight = s.brush.startsWith("pale") ? "secondary" : "primary";
             out.push(styledArrow(s.orig, s.dest, orientation, color, weight));
         }

@@ -950,7 +950,7 @@ function OpeningTrain({ id }: { id: string }) {
   };
 
   // The user's own arrows and circles (right click), kept on the move like in analysis.
-  const shapes: DrawShape[] = stylizeShapes(currentNode.shapes, orientation);
+  const shapes: DrawShape[] = stylizeShapes(currentNode.shapes, orientation, true);
   if (atEnd && hint && hint.fen === endFen) {
     const s = arrow(hint.uci, ENGINE_ARROW_COLORS[0]);
     if (s) shapes.push(s);

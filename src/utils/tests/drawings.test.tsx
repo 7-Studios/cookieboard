@@ -54,7 +54,12 @@ test("a board that does not manage arrows keeps, toggles and clears the user's",
     [...host.querySelectorAll(".cg-custom-svgs > g > g")].map((g) => g.getAttribute("transform"));
   const [a1, e1] = ["translate(-3.5,3.5)", "translate(0.5,3.5)"];
   /** Right-drags between the centers of two squares, given as [column, row] from the top left. */
-  async function draw(from: [number, number], to: [number, number], fast = false) {
+  async function draw(
+    from: [number, number],
+    to: [number, number],
+    fast = false,
+    modifiers: MouseEventInit = {},
+  ) {
     const at = ([x, y]: [number, number]) => ({
       bubbles: true,
       button: 2,
@@ -64,7 +69,7 @@ test("a board that does not manage arrows keeps, toggles and clears the user's",
     });
     const board = host.querySelector("cg-board")!;
     act(() => {
-      board.dispatchEvent(new MouseEvent("mousedown", at(from)));
+      board.dispatchEvent(new MouseEvent("mousedown", { ...at(from), ...modifiers }));
       document.dispatchEvent(new MouseEvent("mousemove", at(to)));
     });
     if (!fast) await frame();
@@ -97,6 +102,22 @@ test("a board that does not manage arrows keeps, toggles and clears the user's",
     // Released before the next frame: still an arrow, not a marked starting square.
     await draw([0, 7], [0, 3], true);
     expect(arrows()).toBe(1);
+    const polygon = () => host.querySelector(".cg-custom-svgs polygon")!;
+    expect(polygon().getAttribute("fill")).toBe("#F7A935");
+    expect(polygon().getAttribute("fill-opacity")).toBe("0.64");
+    expect(polygon().getAttribute("points")).toBe(
+      "40,14 40,-314 25,-314 50,-350 75,-314 60,-314 60,14",
+    );
+    // A modifier held at press time recolors the same arrow without stacking it.
+    for (const [key, color] of [
+      ["shiftKey", "#A8CD53"],
+      ["ctrlKey", "#E3604A"],
+      ["altKey", "#6BBCF1"],
+    ]) {
+      await draw([0, 7], [0, 3], true, { [key]: true });
+      expect(arrows()).toBe(1);
+      expect(polygon().getAttribute("fill")).toBe(color);
+    }
     await render("6k1/8/8/8/8/8/8/R3K3");
     await frame();
     expect(arrows()).toBe(0);

@@ -833,7 +833,8 @@ function setShapes(state: TreeState, shapes: DrawShape[]) {
         const index = node.shapes.findIndex((s) => s.orig === shape.orig && s.dest === shape.dest);
 
         if (index !== -1) {
-            node.shapes.splice(index, 1);
+            if (node.shapes[index].brush === shape.brush) node.shapes.splice(index, 1);
+            else node.shapes[index] = shape;
         } else {
             node.shapes.push(shape);
         }

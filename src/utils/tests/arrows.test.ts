@@ -34,6 +34,21 @@ describe("chess.com-style arrows", () => {
         expect(arrowSvg(0, -200, "#FFAA00").match(/<polygon/g)).toHaveLength(1);
     });
 
+    test("manual tips reach the exact center, including short arrows and knight jumps", () => {
+        for (const orientation of ["white", "black"] as const) {
+            for (const dest of ["e5", "d5", "f6", "c5", "f2", "g3"] as const) {
+                const [dx, dy] = screenDelta("e4", dest, orientation);
+                const [arrow] = stylizeShapes(
+                    [{ orig: "e4", dest, brush: "green" }],
+                    orientation,
+                    true,
+                );
+                const points = arrow.customSvg!.html.match(/points="([^"]+)"/)![1].split(" ");
+                expect(points[isKnightJump(dx, dy) ? 4 : 3]).toBe(`${50 + dx},${50 + dy}`);
+            }
+        }
+    });
+
     test("secondary arrows are more transparent", () => {
         expect(arrowSvg(0, -200, "#FFAA00", "primary")).toContain('opacity="0.8"');
         expect(arrowSvg(0, -200, "#FFAA00", "secondary")).toContain('opacity="0.5"');

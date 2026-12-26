@@ -477,12 +477,11 @@ function Board({
         draw: t("Board.Outcome.Draw"),
       }[kind]
     }`;
-  if (!awaitingMove && currentNode.shapes.length > 0) {
-    shapes = shapes.concat(currentNode.shapes);
-  }
-
-  // CookieBoard: user arrows, highlights and variation arrows in chess.com style.
+  // Keep right-drag annotations independent of engine and variation styling.
   shapes = stylizeShapes(shapes, orientation);
+  if (!awaitingMove && currentNode.shapes.length > 0) {
+    shapes = shapes.concat(stylizeShapes(currentNode.shapes, orientation, true));
+  }
 
   // CookieBoard: after a blunder, the opponent's best reply is shown straight away
   // (chess.com's red arrow), without opening the explanation.

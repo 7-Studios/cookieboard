@@ -25,7 +25,10 @@ export function useDrawings({ drawable, fen, orientation = "white" }: Config): {
             ...drawable,
             defaultSnapToValidMove: snapArrows,
             brushes: DRAWING_BRUSHES as unknown as DrawBrushes,
-            autoShapes: stylizeShapes([...own, ...(drawable.autoShapes ?? [])], orientation),
+            autoShapes: [
+                ...stylizeShapes(own, orientation, true),
+                ...stylizeShapes(drawable.autoShapes ?? [], orientation),
+            ],
             // Kept empty, so each change carries only the shape just drawn.
             shapes: [],
             onChange: (shapes) => {
@@ -33,7 +36,17 @@ export function useDrawings({ drawable, fen, orientation = "white" }: Config): {
                 if (!shape) return;
                 // Drawing the same shape again removes it.
                 const others = own.filter((s) => s.orig !== shape.orig || s.dest !== shape.dest);
-                setDrawn({ fen, shapes: others.length < own.length ? others : [...own, shape] });
+                setDrawn({
+                    fen,
+                    shapes: own.some(
+                        (s) =>
+                            s.orig === shape.orig &&
+                            s.dest === shape.dest &&
+                            s.brush === shape.brush,
+                    )
+                        ? others
+                        : [...others, shape],
+                });
             },
         },
         clearDrawings: own.length > 0 ? () => setDrawn({ shapes: [] }) : undefined,
