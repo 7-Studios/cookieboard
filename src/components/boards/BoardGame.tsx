@@ -63,6 +63,7 @@ import type { OpponentSettings } from "./OpponentForm";
 import { PlaySetup } from "./PlaySetup";
 import { botConfig, botEngine, TIME_PRESETS } from "@/utils/botLevels";
 import type { LocalEngine } from "@/utils/engines";
+import { usePlayerProfile } from "@/utils/accounts/usePlayerProfile";
 import { playSoundEvent } from "@/utils/sound";
 
 function gameResultToOutcome(result: GameResult): Outcome {
@@ -102,6 +103,17 @@ function BoardGame() {
     botEngineId,
   );
 
+  const [gameState, setGameState] = useAtom(currentGameStateAtom);
+  const [useProfile, setUseProfile] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const profileMode = useProfile && !manual;
+  const setup = usePlayerProfile(profileMode && gameState === "settingUp");
+  const profile = profileMode ? setup.profile : undefined;
+  const stockfish =
+    engines?.find(
+      (e): e is LocalEngine => e.type === "local" && (e.bundled || /stockfish/i.test(e.name)),
+    ) ?? null;
+
   /** The person against the computer, from the level and time picked in the setup. */
   function levelPlayers(): { me: OpponentSettings; computer: OpponentSettings } {
     const preset = TIME_PRESETS.find((p) => p.id === timeChoice);
@@ -121,6 +133,26 @@ function BoardGame() {
         t("Board.Opponent.DefaultName"),
       timeControl,
     };
+    if (profile && setup.source) {
+      return {
+        me,
+        computer: {
+          type: "engine",
+          engine: stockfish,
+          go: { t: "Time", c: 220 },
+          engineSettings: [
+            { name: "Threads", value: 1 },
+            { name: "Hash", value: 32 },
+          ],
+          timeControl,
+          bot: {
+            name: t("Profile.Opponent", { player: setup.source.player }),
+            elo: profile.rating || null,
+            mistakeChance: null,
+          },
+        },
+      };
+    }
     if (level === "max") {
       return {
         me,
@@ -176,7 +208,6 @@ function BoardGame() {
 
   const boardRef = useRef(null);
   const cgRef = useRef<ChessgroundRef>(null);
-  const [gameState, setGameState] = useAtom(currentGameStateAtom);
   const [players, setPlayers] = useAtom(currentPlayersAtom);
 
   const [whiteTime, setWhiteTime] = useState<number | null>(null);
@@ -333,7 +364,12 @@ function BoardGame() {
     return moves;
   }
 
+  const unavailable = profileMode
+    ? !stockfish || !profile || !setup.total || setup.updating
+    : !manual && !bot;
   async function startGame() {
+    if (starting || unavailable) return;
+    setStarting(true);
     const playerSettings = getPlayers();
     setPlayers(playerSettings);
 
@@ -364,8 +400,9 @@ function BoardGame() {
         : null,
       initialFen: root.fen === INITIAL_FEN ? null : root.fen,
       initialMoves,
+      profile: profile ?? null,
       openingBook:
-        openingBookEnabled && openingBookPath
+        !profileMode && openingBookEnabled && openingBookPath
           ? { path: openingBookPath, maxPly: Math.max(1, openingBookMaxPly) }
           : null,
     } as GameConfig;
@@ -462,6 +499,8 @@ function BoardGame() {
       );
     } catch (err) {
       console.error("Failed to start game:", err);
+    } finally {
+      setStarting(false);
     }
   }
 
@@ -725,7 +764,13 @@ function BoardGame() {
                     setSelectedPiece={setSelectedPiece}
                   />
                 ) : (
-                  <PlaySetup onColor={previewColor} />
+                  <PlaySetup
+                    onColor={previewColor}
+                    profileMode={profileMode}
+                    onProfile={setUseProfile}
+                    setup={setup}
+                    stockfish={stockfish}
+                  />
                 )}
               </PanelScroll>
               <Button
@@ -733,7 +778,8 @@ function BoardGame() {
                 size="lg"
                 style={{ flexShrink: 0 }}
                 onClick={startGame}
-                disabled={error !== null || (!manual && !bot)}
+                loading={starting}
+                disabled={error !== null || unavailable}
                 leftSection={<IconPlayerPlay size={20} />}
               >
                 {t("SideBar.Play")}

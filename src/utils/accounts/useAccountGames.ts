@@ -17,10 +17,14 @@ export function getSessionUsername(session: Session): string {
 export const sessionOwner = (session: Session) => session.player || getSessionUsername(session);
 
 /** The downloaded games of every account, or of `owner`'s accounts only. */
-export function useAccountGames(owner?: string) {
+export function useAccountGames(owner?: string, enabled = true) {
     const sessions = useAtomValue(sessionsAtom);
-    const { data: databases, error: dbError, mutate } = useSWR("databases", getDatabases);
-    const sources = sessions
+    const {
+        data: databases,
+        error: dbError,
+        mutate,
+    } = useSWR(enabled ? "databases" : null, getDatabases);
+    const sources = (enabled ? sessions : [])
         .filter((s) => owner === undefined || sessionOwner(s) === owner)
         .flatMap((session) => {
             const player = getSessionUsername(session);
@@ -31,8 +35,13 @@ export function useAccountGames(owner?: string) {
                 ? [{ file: db.file, player, site, count: db.game_count }]
                 : [];
         });
-    const { data, isLoading, error } = useSWR(
-        databases ? ["accountStats", sources] : null,
+    const {
+        data,
+        isLoading,
+        error,
+        mutate: refreshStats,
+    } = useSWR(
+        enabled && databases ? ["accountStats", sources] : null,
         () =>
             Promise.all(
                 sources.map(async (source) => {
@@ -49,6 +58,7 @@ export function useAccountGames(owner?: string) {
         data,
         isLoading: isLoading || (!databases && !dbError),
         error: error || dbError,
+        refreshStats,
         mutate,
     };
 }

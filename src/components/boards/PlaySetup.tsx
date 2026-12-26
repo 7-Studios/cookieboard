@@ -6,6 +6,7 @@ import {
   InputWrapper,
   NumberInput,
   Stack,
+  SegmentedControl,
   Switch,
   Text,
   UnstyledButton,
@@ -38,6 +39,8 @@ import { BOT_LEVELS, botEngine, type BotLevel, TIME_PRESETS } from "@/utils/botL
 import type { LocalEngine } from "@/utils/engines";
 import { EnginesSelect } from "./EnginesSelect";
 import { OpponentForm } from "./OpponentForm";
+import { PlayerProfilePanel } from "./PlayerProfilePanel";
+import type { ProfileSetup } from "@/utils/accounts/usePlayerProfile";
 import classes from "./PlaySetup.module.css";
 
 function Option({
@@ -71,7 +74,19 @@ function Section({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** What the player picks before a game: level, time and color, the rest under Advanced. */
-export function PlaySetup({ onColor }: { onColor: (color: GameInputColor) => void }) {
+export function PlaySetup({
+  onColor,
+  profileMode,
+  onProfile,
+  setup,
+  stockfish,
+}: {
+  onColor: (color: GameInputColor) => void;
+  profileMode: boolean;
+  onProfile: (enabled: boolean) => void;
+  setup: ProfileSetup;
+  stockfish: LocalEngine | null;
+}) {
   const { t } = useTranslation();
   const engines = (useAtomValue(enginesAtom) ?? []).filter(
     (e): e is LocalEngine => e.type === "local",
@@ -104,9 +119,26 @@ export function PlaySetup({ onColor }: { onColor: (color: GameInputColor) => voi
 
   return (
     <Stack gap="lg">
-      <h2 className={classes.title}>{t(manual ? "Play.TitleManual" : "Play.Title")}</h2>
+      <Stack gap="sm">
+        <h2 className={classes.title}>
+          {profileMode ? t("Profile.Title") : t(manual ? "Play.TitleManual" : "Play.Title")}
+        </h2>
+        <SegmentedControl
+          fullWidth
+          value={profileMode ? "profile" : "normal"}
+          onChange={(value) => {
+            onProfile(value === "profile");
+            if (value === "profile") setManual(false);
+          }}
+          data={[
+            { value: "normal", label: t("Play.NewGame") },
+            { value: "profile", label: t("Profile.Mode") },
+          ]}
+        />
+      </Stack>
+      {profileMode && <PlayerProfilePanel setup={setup} color={color} stockfish={stockfish} />}
 
-      {!manual && engines.length === 0 && (
+      {!manual && !profileMode && engines.length === 0 && (
         <Alert color="yellow" title={t("Train.NoEngine.Title")}>
           <Text size="sm">
             {t("Play.NoEngine")} <Link to="/engines">{t("Train.NoEngine.Link")}</Link>
@@ -116,19 +148,21 @@ export function PlaySetup({ onColor }: { onColor: (color: GameInputColor) => voi
 
       {!manual && (
         <>
-          <Section label={t("Play.Level")}>
-            <div className={classes.grid}>
-              {BOT_LEVELS.map((value) => (
-                <Option key={value} active={level === value} onClick={() => setLevel(value)}>
-                  <span className={classes.big}>{value === "max" ? t("Play.Max") : value}</span>
-                  <span className={classes.small}>{levelName(value)}</span>
-                </Option>
-              ))}
-            </div>
-            <Text size="sm" c="dimmed">
-              {t("Play.LevelHint")}
-            </Text>
-          </Section>
+          {!profileMode && (
+            <Section label={t("Play.Level")}>
+              <div className={classes.grid}>
+                {BOT_LEVELS.map((value) => (
+                  <Option key={value} active={level === value} onClick={() => setLevel(value)}>
+                    <span className={classes.big}>{value === "max" ? t("Play.Max") : value}</span>
+                    <span className={classes.small}>{levelName(value)}</span>
+                  </Option>
+                ))}
+              </div>
+              <Text size="sm" c="dimmed">
+                {t("Play.LevelHint")}
+              </Text>
+            </Section>
+          )}
 
           <Section label={t("Play.Time")}>
             <div className={classes.grid}>
@@ -196,41 +230,43 @@ export function PlaySetup({ onColor }: { onColor: (color: GameInputColor) => voi
         </div>
       </Section>
 
-      <div className={classes.advanced}>
-        <UnstyledButton
-          className={classes.advancedToggle}
-          aria-expanded={advanced}
-          onClick={() => setAdvanced((v) => !v)}
-        >
-          <div>
-            <Text fw={600}>{t("Play.Advanced")}</Text>
-            <Text size="sm" c="dimmed">
-              {t("Play.AdvancedDesc")}
-            </Text>
-          </div>
-          {advanced ? <IconChevronUp size={18} /> : <IconChevronDown size={18} />}
-        </UnstyledButton>
-        <Collapse expanded={advanced}>
-          <div className={classes.advancedBody}>
-            <Switch
-              checked={manual}
-              onChange={(e) => setManual(e.currentTarget.checked)}
-              label={t("Play.Manual")}
-              description={t("Play.ManualDesc")}
-            />
-            {manual ? (
-              <ManualSides />
-            ) : (
-              engines.length > 0 && (
-                <InputWrapper label={t("Common.Engine")} description={t("Play.EngineDesc")}>
-                  <EnginesSelect engine={engine} setEngine={(e) => setEngineId(e?.id ?? null)} />
-                </InputWrapper>
-              )
-            )}
-            <OpeningBook />
-          </div>
-        </Collapse>
-      </div>
+      {!profileMode && (
+        <div className={classes.advanced}>
+          <UnstyledButton
+            className={classes.advancedToggle}
+            aria-expanded={advanced}
+            onClick={() => setAdvanced((v) => !v)}
+          >
+            <div>
+              <Text fw={600}>{t("Play.Advanced")}</Text>
+              <Text size="sm" c="dimmed">
+                {t("Play.AdvancedDesc")}
+              </Text>
+            </div>
+            {advanced ? <IconChevronUp size={18} /> : <IconChevronDown size={18} />}
+          </UnstyledButton>
+          <Collapse expanded={advanced}>
+            <div className={classes.advancedBody}>
+              <Switch
+                checked={manual}
+                onChange={(e) => setManual(e.currentTarget.checked)}
+                label={t("Play.Manual")}
+                description={t("Play.ManualDesc")}
+              />
+              {manual ? (
+                <ManualSides />
+              ) : (
+                engines.length > 0 && (
+                  <InputWrapper label={t("Common.Engine")} description={t("Play.EngineDesc")}>
+                    <EnginesSelect engine={engine} setEngine={(e) => setEngineId(e?.id ?? null)} />
+                  </InputWrapper>
+                )
+              )}
+              <OpeningBook />
+            </div>
+          </Collapse>
+        </div>
+      )}
     </Stack>
   );
 }

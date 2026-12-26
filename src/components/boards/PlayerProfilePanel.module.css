@@ -1,0 +1,77 @@
+.filters {
+  display: grid;
+  gap: var(--cb-space-2);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.78fr) minmax(9rem, 1fr);
+}
+.filters > * {
+  min-width: 0;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cb-space-2);
+  padding: var(--cb-space-4);
+  border: 1px solid var(--cb-divider);
+  border-radius: var(--cb-radius-sm);
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--cb-space-2);
+  margin-block: var(--cb-space-1);
+}
+.metrics > div {
+  display: flex;
+  flex-direction: column;
+  padding: var(--cb-space-2);
+  border-radius: var(--cb-radius-xs);
+  background: var(--cb-surface-high);
+  text-align: center;
+}
+.metrics strong {
+  font-size: 1.2rem;
+}
+.metrics span,
+.card table {
+  font-size: var(--mantine-font-size-xs);
+  color: var(--cb-text-secondary);
+}
+.test {
+  display: grid;
+  gap: var(--cb-space-2);
+  padding-block: var(--cb-space-3);
+  margin-top: var(--cb-space-1);
+  border-block: 1px solid var(--cb-divider);
+  font-size: var(--mantine-font-size-sm);
+}
+.card summary {
+  cursor: pointer;
+  color: var(--cb-caramel);
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 600;
+}
+.tableWrap {
+  overflow-x: auto;
+}
+.card table {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+}
+.card :is(th, td) {
+  padding: 6px 4px;
+  text-align: right;
+  border-bottom: 1px solid var(--cb-divider);
+}
+.card th:first-child {
+  text-align: left;
+}
+@container board-panel (max-width: 460px) {
+  .filters,
+  .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .filters > :last-child {
+    grid-column: 1 / -1;
+  }
+}

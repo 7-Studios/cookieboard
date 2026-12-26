@@ -14,6 +14,7 @@ import {
   IconLayoutSidebarLeftCollapse,
   IconLayoutSidebarLeftExpand,
   IconPuzzle,
+  IconPlayerPlay,
   IconSettings,
   IconUserCircle,
 } from "@tabler/icons-react";
@@ -218,16 +219,16 @@ function UpdateButton({ collapsed }: { collapsed: boolean }) {
 }
 
 /** The area the open page or tab belongs to. */
-function useActiveArea(): "home" | "analyze" | "games" | "train" | null {
+function useActiveArea(): "home" | "analyze" | "play" | "games" | "train" | null {
   const match = useMatchRoute();
   const tab = useAtomValue(currentTabAtom);
   if (match({ to: "/games" }) || match({ to: "/databases", fuzzy: true })) return "games";
   if (!match({ to: "/" })) return null;
   switch (tab?.type) {
     case "new":
-    // Games against the computer are started from Home.
-    case "play":
       return "home";
+    case "play":
+      return "play";
     case "train":
       return "train";
     case "analysis":
@@ -256,7 +257,7 @@ export function SideBar({ brand }: { brand: boolean }) {
   const onAccounts = match({ to: "/accounts" }) !== false;
 
   /** Goes to an open tab of this kind (the active one, else the last one) or opens a new one. */
-  const openTab = (type: "analysis" | "train", name: string) => {
+  const openTab = (type: "analysis" | "train" | "play", name: string) => {
     void navigate({ to: "/" });
     const fits = (tab: Tab) =>
       tab.type === type && (type !== "analysis" || tab.gameOrigin.kind !== "database");
@@ -294,12 +295,12 @@ export function SideBar({ brand }: { brand: boolean }) {
           active={area === "analyze"}
           onClick={() => openTab("analysis", t("Home.Card.AnalysisBoard.Title"))}
         />
-        <NavLink
-          url="/games"
-          icon={IconChess}
-          label={t("SideBar.Games")}
+        <NavAction
+          icon={IconPlayerPlay}
+          label={t("SideBar.Play")}
           collapsed={collapsed}
-          active={area === "games"}
+          active={area === "play"}
+          onClick={() => openTab("play", t("Home.NewGame"))}
         />
         <NavAction
           icon={IconBarbell}
@@ -326,6 +327,13 @@ export function SideBar({ brand }: { brand: boolean }) {
 
       <AppShellSection className={classes.library}>
         {!collapsed && <span className={classes.heading}>{t("SideBar.Library")}</span>}
+        <NavLink
+          url="/games"
+          icon={IconChess}
+          label={t("SideBar.Games")}
+          collapsed={collapsed}
+          active={area === "games"}
+        />
         <NavLink url="/files" icon={IconFiles} label={t("SideBar.Files")} collapsed={collapsed} />
         <NavLink url="/engines" icon={IconCpu} label={t("SideBar.Engines")} collapsed={collapsed} />
       </AppShellSection>
