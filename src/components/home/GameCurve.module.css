@@ -29,7 +29,26 @@
 .error {
   position: absolute;
   display: flex;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  pointer-events: auto;
   border-radius: 50%;
   box-shadow: 0 0 0 2px var(--cb-bg);
   transform: translate(-50%, -50%);
+}
+
+/* A larger target than the small icon. */
+.error::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+}
+
+.error:is(:hover, :focus-visible) {
+  z-index: 1;
+  outline: none;
+  box-shadow: 0 0 0 3px var(--cb-caramel);
 }

@@ -108,8 +108,10 @@
   min-width: 0;
 }
 
+/* Clicks on the chart fall through to the row, except on its error icons. */
 .chart {
   position: relative;
+  pointer-events: none;
   height: 84px;
 }
 

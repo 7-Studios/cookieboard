@@ -46,12 +46,20 @@ describe("games list", () => {
 
     test("the win curve is White's and marks serious errors", () => {
         const move = (color: string, winAfter: number | null, classification: string) =>
-            ({ color, winAfter, classification }) as never;
+            ({
+                color,
+                winAfter,
+                classification,
+                san: "Rxf7",
+                fenBefore: "8/8/8/8/8/8/8/8 b - - 0 12",
+            }) as never;
         const curve = winCurve({
             classified: [move("white", 55, "best"), move("black", 20, "blunder")],
         });
         expect(curve.white).toEqual([50, 55, 80]);
-        expect(curve.errors).toEqual([{ ply: 2, color: "black", kind: "blunder" }]);
+        expect(curve.errors).toEqual([
+            { ply: 2, color: "black", kind: "blunder", label: "12... Rxf7" },
+        ]);
     });
 
     test("the smooth line passes through the points without overshooting", () => {

@@ -396,7 +396,8 @@ export function DatabaseViewer() {
     [data, owner, loadAll, accountType],
   );
 
-  const open = async (game: NormalizedGame) => {
+  /** `ply`: open at the position after that many half-moves, not at the start. */
+  const open = async (game: NormalizedGame, ply?: number) => {
     await createTab({
       tab: { name: `${game.white} - ${game.black}`, type: "analysis" },
       setTabs,
@@ -404,6 +405,7 @@ export function DatabaseViewer() {
       pgn: game.moves,
       headers: game,
       gameOrigin: { kind: "database", database: file!, gameId: game.id },
+      position: ply === undefined ? undefined : Array.from({ length: ply }, () => 0),
     });
     void navigate({ to: "/" });
   };
@@ -569,6 +571,7 @@ export function DatabaseViewer() {
                       favorite={isFavorite(g)}
                       onToggleFavorite={() => void toggle(g)}
                       onOpen={() => void open(g)}
+                      onOpenAt={(ply) => void open(g, ply)}
                       onAnalyze={() => void open(g).then(() => setReportModal(true))}
                     />
                   ))}

@@ -4,6 +4,7 @@ import useSWR from "swr";
 import type { ClassificationCounts } from "@/utils/classification/types";
 import { averageLoss, estimateGameRating } from "@/utils/classification/gameRating";
 import { getMainLine, parsePGN } from "@/utils/chess";
+import { moveLabel } from "./coach";
 import { type GameReport, gameHash } from "./format";
 
 type Side = "white" | "black";
@@ -109,7 +110,13 @@ export interface WinCurve {
     /** White's winning chances (0 to 100), from the start position to the last move. */
     white: number[];
     /** Serious errors: index in `white` of the position they led to. */
-    errors: { ply: number; color: Side; kind: "mistake" | "miss" | "blunder" }[];
+    errors: {
+        ply: number;
+        color: Side;
+        kind: "mistake" | "miss" | "blunder";
+        /** The move with its number, such as "12... Rxf7". */
+        label: string;
+    }[];
 }
 
 /** The winning chances through a report's game, for the small chart in lists. */
@@ -123,7 +130,7 @@ export function winCurve(report: Pick<GameReport, "classified">): WinCurve {
         );
         const kind = m.classification;
         if (kind === "mistake" || kind === "miss" || kind === "blunder")
-            errors.push({ ply: white.length - 1, color: m.color, kind });
+            errors.push({ ply: white.length - 1, color: m.color, kind, label: moveLabel(m) });
     }
     return { white, errors };
 }

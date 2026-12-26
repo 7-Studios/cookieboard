@@ -21,7 +21,8 @@ const signed = (n: number) => (n > 0 ? `+${n}` : `−${-n}`);
 
 /**
  * One game: final position, result and players, the winning chances through the
- * game (once analyzed), pace and time. The whole row opens the game.
+ * game (once analyzed), pace and time. The whole row opens the game,
+ * and each error on the chart opens it at that move.
  */
 export function GameRow({
   game,
@@ -32,6 +33,7 @@ export function GameRow({
   favorite,
   onToggleFavorite,
   onOpen,
+  onOpenAt,
   onAnalyze,
 }: {
   game: NormalizedGame;
@@ -45,6 +47,8 @@ export function GameRow({
   favorite: boolean;
   onToggleFavorite: () => void;
   onOpen: () => void;
+  /** Opens the game at the position after `ply` half-moves. */
+  onOpenAt: (ply: number) => void;
   onAnalyze: () => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -105,7 +109,9 @@ export function GameRow({
       <div className={classes.analysis}>
         {stats ? (
           <>
-            <div className={classes.chart}>{curve && <GameCurve curve={curve} side={side} />}</div>
+            <div className={classes.chart}>
+              {curve && <GameCurve curve={curve} side={side} onOpenAt={onOpenAt} />}
+            </div>
             <div className={classes.counts}>
               {counts.map(({ classification, count }) => (
                 <Tooltip key={classification} label={t(`Classification.${classification}`)}>
