@@ -18,6 +18,7 @@ import { IconCheck, IconChevronDown, IconSearch, IconX } from "@tabler/icons-rea
 import dayjs from "dayjs";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { formatNumber } from "@/utils/format";
 import type { GameQuery, Outcome, Sides } from "@/bindings";
 import { EventSearchInput } from "./EventSearchInput";
 import { PlayerSearchInput } from "./PlayerSearchInput";
@@ -343,7 +344,7 @@ export function GameFilters({
               {players}
             </FilterDropdown>
             <FilterDropdown
-              label={t("Board.Practice.Rating")}
+              label={t("Home.Personal.Rating")}
               active={ratingsActive}
               summary={
                 ratingsActive
@@ -436,11 +437,12 @@ export function GameFilters({
           </Group>
           <Group justify="space-between" gap={8} mih={26}>
             <Text size="xs" c="dimmed" aria-live="polite" style={{ flexShrink: 0 }}>
-              {totalCount?.toLocaleString() ?? "—"} {t("Common.Games").toLocaleLowerCase()}
+              {totalCount == null ? "—" : formatNumber(totalCount)}{" "}
+              {t("Common.Games").toLocaleLowerCase()}
               {hasFilters && (
                 <>
                   {" "}
-                  · {loading ? "…" : (matchingCount?.toLocaleString() ?? "—")}{" "}
+                  · {loading ? "…" : matchingCount == null ? "—" : formatNumber(matchingCount)}{" "}
                   {t("Databases.Game.Filters.Matching", { defaultValue: "matching" })}
                 </>
               )}

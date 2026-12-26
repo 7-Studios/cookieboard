@@ -121,7 +121,7 @@ export default function EnginesPage() {
                   copy.splice(selected + 1, 0, {
                     ...engine,
                     id: crypto.randomUUID(),
-                    name: `${engine.name} (Copy)`,
+                    name: t("Engines.CopyName", { name: engine.name }),
                   });
                   return copy;
                 });
@@ -627,7 +627,7 @@ function JSONModal({
             setError(null);
             toggleOpened();
           } else {
-            setError("Invalid Configuration"); // TODO: show better error message
+            setError(t("Engines.Settings.InvalidJSON")); // TODO: show better error message
           }
         }}
       >

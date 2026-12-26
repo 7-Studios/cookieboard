@@ -8,6 +8,7 @@ import { parseUci } from "chessops";
 import { makeFen } from "chessops/fen";
 import { makeSan } from "chessops/san";
 import { match, P } from "ts-pattern";
+import i18n from "i18next";
 import {
   type BestMoves,
   commands,
@@ -222,8 +223,8 @@ export async function getLichessAccount({
   if (!response.ok) {
     error(`Failed to fetch Lichess account: ${response.status} ${response.url}`);
     notifications.show({
-      title: "Failed to fetch Lichess account",
-      message: `Could not find account "${username}" on lichess.org`,
+      title: i18n.t("Lichess.AccountFailed"),
+      message: i18n.t("Lichess.AccountNotFound", { name: username }),
       color: "red",
       icon: <IconX />,
     });

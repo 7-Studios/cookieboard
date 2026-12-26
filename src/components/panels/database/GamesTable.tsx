@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useAtom, useSetAtom } from "jotai";
 import { DataTable } from "mantine-datatable";
 import { memo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { NormalizedGame } from "@/bindings";
 import { activeTabAtom, tabsAtom } from "@/state/atoms";
 import { createTab } from "@/utils/tabs";
@@ -22,6 +23,7 @@ function GamesTable({
     onPageChange: (page: number) => void;
   };
 }) {
+  const { t } = useTranslation();
   const [, setTabs] = useAtom(tabsAtom);
   const setActiveTab = useSetAtom(activeTabAtom);
   const [localPagination, setLocalPagination] = useState({ games, page: 1 });
@@ -64,35 +66,37 @@ function GamesTable({
       columns={[
         {
           accessor: "white",
+          title: t("Fen.White"),
           render: ({ white, white_elo }) => (
             <div>
               <Text size="sm" fw={500}>
                 {white}
               </Text>
               <Text size="xs" c="dimmed">
-                {white_elo === 0 ? "Unrated" : white_elo}
+                {white_elo === 0 ? t("Common.Unrated") : white_elo}
               </Text>
             </div>
           ),
         },
         {
           accessor: "black",
+          title: t("Fen.Black"),
           render: ({ black, black_elo }) => (
             <div>
               <Text size="sm" fw={500}>
                 {black}
               </Text>
               <Text size="xs" c="dimmed">
-                {black_elo === 0 ? "Unrated" : black_elo}
+                {black_elo === 0 ? t("Common.Unrated") : black_elo}
               </Text>
             </div>
           ),
         },
-        { accessor: "date" },
-        { accessor: "result" },
-        { accessor: "ply_count" },
+        { accessor: "date", title: t("Databases.Columns.Date") },
+        { accessor: "result", title: t("Databases.Columns.Result") },
+        { accessor: "ply_count", title: t("Databases.Columns.Plies") },
       ]}
-      noRecordsText="No games found"
+      noRecordsText={t("Home.Databases.Empty.Title")}
     />
   );
 }

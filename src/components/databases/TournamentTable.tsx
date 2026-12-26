@@ -74,7 +74,7 @@ function TournamentTable() {
           records={tournaments}
           fetching={isLoading}
           columns={[
-            { accessor: "name", sortable: true },
+            { accessor: "name", title: t("Common.Name"), sortable: true },
             { accessor: "games_count", title: t("Common.Games"), sortable: true },
           ]}
           rowClassName={(t) => (t.name === selected ? classes.selected : "")}

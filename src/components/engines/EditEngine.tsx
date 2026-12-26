@@ -14,12 +14,12 @@ export default function EditEngine({ initialEngine }: { initialEngine: LocalEngi
 
     validate: {
       name: (value) => {
-        if (!value) return "Name is required";
+        if (!value) return t("Common.RequireName");
         if ((engines ?? []).find((e) => e.name === value && e !== initialEngine))
-          return "Name already used";
+          return t("Common.NameAlreadyUsed");
       },
       path: (value) => {
-        if (!value) return "Path is required";
+        if (!value) return t("Common.RequirePath");
       },
     },
   });

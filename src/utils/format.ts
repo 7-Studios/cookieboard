@@ -1,6 +1,8 @@
+import i18n from "i18next";
+
 export function formatNumber(value?: number): string {
     if (!value) return "0";
-    return Intl.NumberFormat().format(value);
+    return Intl.NumberFormat(i18n.resolvedLanguage).format(value);
 }
 
 export function formatBytes(bytes: bigint | number, decimals = 2) {

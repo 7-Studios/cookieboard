@@ -17,7 +17,7 @@ import it_IT from "./translation/it-IT.json";
 import ko_KR from "./translation/ko-KR.json";
 import nb_NO from "./translation/nb-NO.json";
 import pl_PL from "./translation/pl-PL.json";
-import pt_PT from "./translation/pt-PT.json";
+import pt_BR from "./translation/pt-BR.json";
 import ru_RU from "./translation/ru-RU.json";
 import tr_TR from "./translation/tr-TR.json";
 import uk_UA from "./translation/uk-UA.json";
@@ -33,7 +33,7 @@ i18n
     resources: {
       "en-US": en_US,
       "en-GB": en_GB,
-      "pt-PT": pt_PT,
+      "pt-BR": pt_BR,
       "zh-CN": zh_CN,
       "ru-RU": ru_RU,
       "uk-UA": uk_UA,
@@ -51,6 +51,8 @@ i18n
     detection: {
       order: ["localStorage"],
       caches: ["localStorage"],
+      // Brazilian Portuguese replaced the old "pt-PT" file: keep that saved choice working.
+      convertDetectedLanguage: (lng) => (lng.startsWith("pt") ? "pt-BR" : lng),
     },
     fallbackLng: "en-US",
     returnEmptyString: false,

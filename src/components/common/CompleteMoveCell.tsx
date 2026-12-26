@@ -241,7 +241,7 @@ function CompleteMoveCell({
         </Box>
         {preview.popover}
         {transpositions.length > 0 && (
-          <Tooltip label="Transposition">
+          <Tooltip label={t("Notation.Transposition")}>
             <ActionIcon size="xs" onClick={() => goToMove(transpositions[0])}>
               <IconArrowsJoin size="0.875rem" />
             </ActionIcon>

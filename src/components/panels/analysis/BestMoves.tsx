@@ -234,7 +234,7 @@ function BestMovesComponent({
               <Table.Tr>
                 <Table.Td>
                   <Text ta="center" my="lg">
-                    Invalid position: {chessopsError(error)}
+                    {t("Errors.InvalidPosition")}: {t(chessopsError(error))}
                   </Text>
                 </Table.Td>
               </Table.Tr>
@@ -243,7 +243,7 @@ function BestMovesComponent({
               <Table.Tr>
                 <Table.Td>
                   <Text ta="center" my="lg">
-                    Game is over
+                    {t("Board.Analysis.GameOver")}
                   </Text>
                 </Table.Td>
               </Table.Tr>
@@ -252,7 +252,7 @@ function BestMovesComponent({
               <Table.Tr>
                 <Table.Td>
                   <Text ta="center" my="lg">
-                    No analysis available
+                    {t("Board.Analysis.None")}
                   </Text>
                 </Table.Td>
               </Table.Tr>

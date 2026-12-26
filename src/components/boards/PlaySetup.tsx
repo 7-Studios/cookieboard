@@ -290,7 +290,7 @@ function OpeningBook() {
   async function select() {
     const selected = await open({
       multiple: false,
-      filters: [{ name: "Opening Book", extensions: ["pgn", "epd", "bin", "zip"] }],
+      filters: [{ name: t("Play.OpeningBook"), extensions: ["pgn", "epd", "bin", "zip"] }],
     });
     if (typeof selected === "string") setPath(selected);
   }
@@ -305,15 +305,15 @@ function OpeningBook() {
       {enabled && (
         <>
           <FileInput
-            label="Opening book (.pgn/.epd/.bin/.zip)"
+            label={`${t("Play.OpeningBook")} (.pgn/.epd/.bin/.zip)`}
             description={t("Import.PGN.ClickToSelect")}
             filename={path}
             onClick={select}
           />
           {path?.includes(".bin") && (
             <NumberInput
-              label="Polyglot max plies"
-              description="Maximum number of plies from the starting position that the opening book will be used for."
+              label={t("Play.BookMaxPly")}
+              description={t("Play.BookMaxPly.Desc")}
               min={1}
               value={maxPly}
               onChange={(value) => {

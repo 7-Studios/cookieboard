@@ -3,6 +3,7 @@ import { type FenError, makeFen, parseFen } from "chessops/fen";
 import { use, useEffect, useRef, useState } from "react";
 import useSWRImmutable from "swr/immutable";
 import { useStore } from "zustand";
+import { useTranslation } from "react-i18next";
 import ImportImageButton from "@/components/common/ImportImageButton";
 import { commands } from "@/bindings";
 import { TreeStateContext } from "@/components/common/TreeStateContext";
@@ -15,6 +16,7 @@ export default function FenSearch({
   currentFen?: string;
   onPosition?: (fen: string) => void;
 }) {
+  const { t } = useTranslation();
   const combobox = useCombobox({
     onDropdownClose: () => combobox.resetSelectedOption(),
   });
@@ -103,7 +105,7 @@ export default function FenSearch({
     >
       <Combobox.Target>
         <InputBase
-          error={error && chessopsError(error)}
+          error={error && t(chessopsError(error))}
           rightSection={
             <Group gap={4} wrap="nowrap">
               {isLoading && <Loader size={18} />}
@@ -142,7 +144,7 @@ export default function FenSearch({
             }
             prev.current = event.nativeEvent.code;
           }}
-          placeholder="Enter FEN"
+          placeholder={t("Fen.Placeholder")}
           rightSectionPointerEvents="auto"
         />
       </Combobox.Target>

@@ -223,7 +223,7 @@ export default function Page() {
             data={[
               { label: t("Settings.MoveNotation.Letters"), value: "letters" },
               { label: t("Settings.MoveNotation.Symbols"), value: "symbols" },
-              { label: "LAN (Large Algebraic Notation)", value: "lan" },
+              { label: t("Settings.MoveNotation.LAN"), value: "lan" },
             ]}
             allowDeselect={false}
             value={moveNotationType}
@@ -449,7 +449,7 @@ export default function Page() {
               { value: "fr_FR", label: "Français" },
               { value: "pl_PL", label: "Polish" },
               { value: "nb_NO", label: "Norsk bokmål" },
-              { value: "pt_PT", label: "Portuguese" },
+              { value: "pt_BR", label: "Português (Brasil)" },
               { value: "ru_RU", label: "Russian" },
               { value: "es_ES", label: "Spanish" },
               { value: "it_IT", label: "Italian" },
@@ -772,7 +772,7 @@ export default function Page() {
       return (
         <Card withBorder p="lg" className={classes.card} w="100%">
           <Text c="dimmed" ta="center">
-            No settings found for "{searchQuery}"
+            {t("Settings.NoResults", { query: searchQuery })}
           </Text>
         </Card>
       );

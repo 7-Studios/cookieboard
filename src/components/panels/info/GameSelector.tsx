@@ -5,6 +5,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import cx from "clsx";
 import { useAtomValue } from "jotai";
 import { useCallback, useEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import { commands } from "@/bindings";
 import ConfirmModal from "@/components/common/ConfirmModal";
 import { fontSizeAtom } from "@/state/atoms";
@@ -133,14 +134,15 @@ function GameRow({
   activePage: number;
   deleteGame?: (indxe: number) => void;
 }) {
+  const { t } = useTranslation();
   const [deleteModal, toggleDelete] = useToggle();
 
   return (
     <>
       {deleteGame && (
         <ConfirmModal
-          title={"Remove game"}
-          description={"Are you sure you want to remove this game?"}
+          title={t("Databases.Game.Delete")}
+          description={t("Files.Game.Delete.Message")}
           opened={deleteModal}
           onClose={toggleDelete}
           onConfirm={() => {

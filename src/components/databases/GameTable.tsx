@@ -279,7 +279,7 @@ function GameTable() {
           noRecordsText={
             error
               ? `${t("Common.Error")}: ${error instanceof Error ? error.message : String(error)}`
-              : "No games found"
+              : t("Home.Databases.Empty.Title")
           }
           totalRecords={count!}
           recordsPerPage={

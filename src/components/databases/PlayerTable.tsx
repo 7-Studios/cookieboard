@@ -128,8 +128,8 @@ function PlayerTable() {
           records={players}
           fetching={isLoading}
           columns={[
-            { accessor: "name", sortable: true },
-            { accessor: "elo", sortable: true },
+            { accessor: "name", title: t("Common.Name"), sortable: true },
+            { accessor: "elo", title: "Elo", sortable: true },
           ]}
           rowClassName={(r) => (r.name === selectedPlayer ? classes.selected : "")}
           noRecordsText={

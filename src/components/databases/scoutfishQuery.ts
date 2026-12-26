@@ -79,27 +79,21 @@ export function changeQueryMode(state: ScoutfishQueryState, mode: QueryMode): Sc
     return { ...state, mode };
 }
 
-export const RULE_LABELS: Record<ConditionRuleType, string> = {
-    material: "Material",
-    imbalance: "Imbalance",
-    "sub-fen": "Sub-FEN",
-    "white-move": "White Move",
-    "black-move": "Black Move",
-    moved: "Moved Piece(s)",
-    captured: "Captured Piece(s)",
-    stm: "Side to Move",
-    pass: "Pass (any)",
-};
-
-export const STM_OPTIONS = [
-    { value: "white", label: "White" },
-    { value: "black", label: "Black" },
+/** In menu order; labels are the `Scoutfish.Rule.*` translations. */
+export const RULE_TYPES: ConditionRuleType[] = [
+    "material",
+    "imbalance",
+    "sub-fen",
+    "white-move",
+    "black-move",
+    "moved",
+    "captured",
+    "stm",
+    "pass",
 ];
 
 export function getAvailableRuleTypes(rules: ConditionRule[]): ConditionRuleType[] {
-    return (Object.keys(RULE_LABELS) as ConditionRuleType[]).filter(
-        (type) => !rules.some((rule) => rule.type === type),
-    );
+    return RULE_TYPES.filter((type) => !rules.some((rule) => rule.type === type));
 }
 
 export function getDuplicateRuleTypes(rules: ConditionRule[]): ConditionRuleType[] {

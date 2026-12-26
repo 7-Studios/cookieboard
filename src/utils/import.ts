@@ -1,11 +1,12 @@
 import { getChesscomGame } from "./chess.com/api";
 import { getLichessGame } from "./lichess/api";
+import i18n from "i18next";
 
 export async function getGameFromUrl(url: string): Promise<string> {
     if (url.includes("chess.com")) {
         const res = await getChesscomGame(url);
         if (res === null) {
-            throw new Error("Failed to load Chess.com game");
+            throw new Error(i18n.t("Import.Failed.ChessCom"));
         }
         return res;
     } else if (url.includes("lichess.org")) {
@@ -14,10 +15,10 @@ export async function getGameFromUrl(url: string): Promise<string> {
             .split("/")
             .find((x) => x && !excludedPathParts.includes(x));
         if (!gameId) {
-            throw new Error("Failed to load lichess game: invalid URL");
+            throw new Error(i18n.t("Import.Failed.Lichess"));
         }
         return await getLichessGame(gameId);
     } else {
-        throw new Error(`Failed to load game from unsupported URL: ${url}`);
+        throw new Error(i18n.t("Import.Failed.Unsupported", { url }));
     }
 }

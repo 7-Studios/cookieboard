@@ -52,7 +52,7 @@ function GameInfo({
     <input
       className={cx(classes.input, classes.event)}
       value={event}
-      placeholder={simplified ? "Enter Opening Title" : "Unknown Event"}
+      placeholder={simplified ? t("GameInfo.OpeningTitle") : t("GameInfo.UnknownEvent")}
       onChange={(e) => {
         setHeaders({ ...headers, event: e.currentTarget.value });
         changeTitle?.(e.currentTarget.value);
@@ -62,7 +62,7 @@ function GameInfo({
 
   const roundField = round && (
     <span className={classes.round}>
-      <span>Round</span>
+      <span>{t("GameInfo.Round")}</span>
       {disabled ? (
         <span>{round}</span>
       ) : (
@@ -139,23 +139,26 @@ function GameInfo({
               )}
               {disabled ? (
                 <Text size="xs" c="dimmed">
-                  {rating === 0 ? "Unrated" : (rating ?? "—")}
+                  {rating === 0 ? t("Common.Unrated") : (rating ?? "—")}
                 </Text>
               ) : (
                 <input
                   className={cx(classes.input, classes.rating)}
-                  placeholder="Unknown ELO"
-                  value={rating === 0 ? "Unrated" : (rating ?? "")}
+                  placeholder={t("GameInfo.UnknownElo")}
+                  value={rating === 0 ? t("Common.Unrated") : (rating ?? "")}
                   onChange={(e) => {
                     const value = e.currentTarget.value;
                     setHeaders({
                       ...headers,
-                      [`${color}_elo`]:
-                        value.toLowerCase() === "unrated" || value === "-"
-                          ? 0
-                          : value === "" || Number.isNaN(Number.parseInt(value))
-                            ? undefined
-                            : Number.parseInt(value),
+                      [`${color}_elo`]: [
+                        "unrated",
+                        t("Common.Unrated").toLowerCase(),
+                        "-",
+                      ].includes(value.toLowerCase())
+                        ? 0
+                        : value === "" || Number.isNaN(Number.parseInt(value))
+                          ? undefined
+                          : Number.parseInt(value),
                     });
                   }}
                 />
@@ -214,7 +217,7 @@ function GameInfo({
               <input
                 className={cx(classes.input, classes.site)}
                 value={site}
-                placeholder="Unknown Site"
+                placeholder={t("GameInfo.UnknownSite")}
                 onChange={(e) => setHeaders({ ...headers, site: e.currentTarget.value })}
               />
             )}

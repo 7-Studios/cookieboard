@@ -12,10 +12,12 @@ import { useDebouncedValue } from "@mantine/hooks";
 import { Link } from "@tanstack/react-router";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { memo, useContext, useEffect, useState } from "react";
+import i18n from "i18next";
 import { useTranslation } from "react-i18next";
 import useSWR from "swr/immutable";
 import { match } from "ts-pattern";
 import { useStore } from "zustand";
+import { translateError } from "@/utils/backendErrors";
 import { TreeStateContext } from "@/components/common/TreeStateContext";
 import {
   currentDbTabAtom,
@@ -93,7 +95,7 @@ async function fetchOpening(db: DBType, tab: string) {
       };
     })
     .with({ type: "local" }, async ({ options }) => {
-      if (!options.path) throw Error("Missing reference database");
+      if (!options.path) throw Error(i18n.t("Board.Database.NoReference1"));
       const positionData = await searchPosition(options, tab);
       return {
         openings: sortOpenings(positionData[0]),
@@ -226,7 +228,7 @@ function DatabasePanel() {
             onChange={(value) => {
               setReferenceDatabase(value);
             }}
-            placeholder={t("Board.Database.SelectReference")}
+            placeholder={t("Home.DatabaseViewer.PickDatabase")}
             size="sm"
             flex={1}
             allowDeselect={false}
@@ -333,14 +335,14 @@ function PanelWithError(props: {
       <Alert color="yellow">
         {t("Board.Database.ExplorerAuthRequired1")}{" "}
         <Link to="/accounts" search={{ view: "manage" }}>
-          Users
+          {t("SideBar.Accounts")}
         </Link>{" "}
         {t("Board.Database.ExplorerAuthRequired2")}
       </Alert>
     );
   }
   if (props.error) {
-    children = <Alert color="red">{props.error.toString()}</Alert>;
+    children = <Alert color="red">{translateError(props.error)}</Alert>;
   }
 
   return (

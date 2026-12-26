@@ -5,6 +5,7 @@ import { platform } from "@tauri-apps/plugin-os";
 import { defaultGame, makePgn } from "chessops/pgn";
 import { getDefaultStore } from "jotai";
 import useSWR from "swr";
+import i18n from "i18next";
 import { commands } from "@/bindings";
 import type { FileMetadata } from "@/components/files/file";
 import { addRecentFileAtom, tabFamily } from "@/state/atoms";
@@ -115,7 +116,7 @@ export async function createFile({
 }): Promise<Result<FileMetadata>> {
     const file = await resolve(dir, `${filename}.pgn`);
     if (await exists(file)) {
-        return Result.err(Error("File already exists"));
+        return Result.err(Error(i18n.t("Files.Create.AlreadyExists")));
     }
     const metadata = {
         type: filetype,

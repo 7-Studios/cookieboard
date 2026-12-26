@@ -112,17 +112,17 @@ export function BoardTab({
           leftSection={<IconCopy size="0.875rem" />}
           onClick={() => duplicateTab(tab.value)}
         >
-          Duplicate Tab
+          {t("Tab.Duplicate")}
         </Menu.Item>
         <Menu.Item leftSection={<IconEdit size="0.875rem" />} onClick={() => toggleRenaming(true)}>
-          Rename Tab
+          {t("Tab.Rename")}
         </Menu.Item>
         <Menu.Item
           color="red"
           leftSection={<IconX size="0.875rem" />}
           onClick={() => closeTab(tab.value)}
         >
-          Close Tab
+          {t("Tab.Close")}
         </Menu.Item>
       </Menu.Dropdown>
     </Menu>

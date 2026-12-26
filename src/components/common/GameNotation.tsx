@@ -51,6 +51,7 @@ import OpeningName from "./OpeningName";
 import { makeLan } from "@/utils/chess";
 
 function GameNotation({ topBar, analysisBoard }: { analysisBoard?: boolean; topBar?: boolean }) {
+  const { t } = useTranslation();
   const store = useContext(TreeStateContext)!;
   const currentFen = useStore(store, (s) => s.currentNode().fen);
   const copyPgn = useStore(store, (s) => s.copyPgn);
@@ -127,10 +128,10 @@ function GameNotation({ topBar, analysisBoard }: { analysisBoard?: boolean; topB
                   <br />
                   <Text span fs="italic">
                     {headers.result === "1/2-1/2"
-                      ? "Draw"
+                      ? t("Board.Outcome.Draw")
                       : headers.result === "1-0"
-                        ? "White wins"
-                        : "Black wins"}
+                        ? t("Board.Analysis.Tablebase.WhiteWins")
+                        : t("Board.Analysis.Tablebase.BlackWins")}
                   </Text>
                 </Text>
               )}

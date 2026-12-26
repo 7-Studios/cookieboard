@@ -1,4 +1,5 @@
 import { MantineProvider } from "@mantine/core";
+import { DatesProvider } from "@mantine/dates";
 import { Notifications } from "@mantine/notifications";
 import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { getMatches } from "@tauri-apps/plugin-cli";
@@ -9,6 +10,8 @@ import { ContextMenuProvider } from "mantine-contextmenu";
 import { useEffect, useRef } from "react";
 import { getCurrent, onOpenUrl } from "@tauri-apps/plugin-deep-link";
 
+import "dayjs/locale/pt-br";
+import { useTranslation } from "react-i18next";
 import { DndProvider } from "react-dnd";
 import { HTML5Backend } from "react-dnd-html5-backend";
 import {
@@ -208,6 +211,7 @@ export default function App() {
     };
   }, [setDatabaseConversionState]);
 
+  const { i18n } = useTranslation();
   const theme = createCookieTheme({ primaryColor, spellCheck });
 
   const valid3dPieceSets = [
@@ -248,10 +252,12 @@ export default function App() {
         forceColorScheme="dark"
         theme={theme}
       >
-        <ContextMenuProvider>
-          <Notifications pauseResetOnHover="notification" />
-          <RouterProvider router={router} />
-        </ContextMenuProvider>
+        <DatesProvider settings={{ locale: i18n.language === "pt-BR" ? "pt-br" : "en" }}>
+          <ContextMenuProvider>
+            <Notifications pauseResetOnHover="notification" />
+            <RouterProvider router={router} />
+          </ContextMenuProvider>
+        </DatesProvider>
       </MantineProvider>
     </DndProvider>
   );

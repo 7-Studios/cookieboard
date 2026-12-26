@@ -20,7 +20,7 @@ import {
     theoryMoves,
 } from "../openingTrainer";
 import enUS from "../../translation/en-US.json";
-import ptPT from "../../translation/pt-PT.json";
+import ptBR from "../../translation/pt-BR.json";
 import {
     BASE_VARIATION,
     pickTrainVariation,
@@ -81,7 +81,7 @@ describe("opening data", () => {
             expect(v.line.length).toBeGreaterThan(opening.line.length);
             expect(theoryMoves(v)).toHaveLength(v.line.length);
             expect(enUS.translation).toHaveProperty([`Train.Variation.${opening.id}.${v.id}`]);
-            expect(ptPT.translation).toHaveProperty([`Train.Variation.${opening.id}.${v.id}.Desc`]);
+            expect(ptBR.translation).toHaveProperty([`Train.Variation.${opening.id}.${v.id}.Desc`]);
         }
     });
 

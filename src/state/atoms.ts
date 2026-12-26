@@ -384,7 +384,6 @@ export const gameInputColorAtom = atomWithStorage<GameInputColor>("game-input-co
 
 const defaultPlayerSettings: OpponentSettings = {
     type: "human",
-    name: "Player",
     timeControl: DEFAULT_TIME_CONTROL,
     timeUnit: "m",
     incrementUnit: "s",

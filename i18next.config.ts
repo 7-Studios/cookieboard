@@ -4,7 +4,7 @@ export default defineConfig({
     locales: [
         "en-US",
         "en-GB",
-        "pt-PT",
+        "pt-BR",
         "zh-CN",
         "ru-RU",
         "uk-UA",
@@ -57,6 +57,8 @@ export default defineConfig({
             "Annotate.*",
             "GoMode.*",
             "Errors.*",
+            "Scoutfish.Rule.*",
+            "Common.Piece.*",
             // Weak points: phase, theme and severity labels are built from data.
             "Weak.*",
         ],

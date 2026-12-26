@@ -2,6 +2,7 @@ import { Anchor, Modal, Text } from "@mantine/core";
 import { getTauriVersion, getVersion } from "@tauri-apps/api/app";
 import { arch, version as OSVersion, type } from "@tauri-apps/plugin-os";
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 
 function AboutModal({
   opened,
@@ -10,6 +11,7 @@ function AboutModal({
   opened: boolean;
   setOpened: React.Dispatch<React.SetStateAction<boolean>>;
 }) {
+  const { t } = useTranslation();
   const [info, setInfo] = useState<{
     version: string;
     tauri: string;
@@ -31,16 +33,20 @@ function AboutModal({
   }, []);
   return (
     <Modal centered opened={opened} onClose={() => setOpened(false)} title="CookieBoard">
-      <Text>Version: {info?.version}</Text>
-      <Text>Tauri version: {info?.tauri}</Text>
       <Text>
-        OS: {info?.os} {info?.architecture} {info?.osVersion}
+        {t("Common.Version")}: {info?.version}
+      </Text>
+      <Text>
+        {t("About.TauriVersion")}: {info?.tauri}
+      </Text>
+      <Text>
+        {t("About.System")}: {info?.os} {info?.architecture} {info?.osVersion}
       </Text>
 
       <br />
 
       <Text size="sm" c="dimmed">
-        Fork pessoal do{" "}
+        {t("About.ForkOf")}{" "}
         <Anchor href="https://www.encroissant.org" target="_blank" rel="noreferrer">
           En Croissant
         </Anchor>{" "}

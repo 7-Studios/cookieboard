@@ -50,7 +50,7 @@ function OpeningsPanel({
 
     const tabId = await createTab({
       tab: {
-        name: `${playerName} ${color === "white" ? "White" : "Black"} Database`,
+        name: `${playerName} · ${t(color === "white" ? "Home.Personal.AsWhite" : "Home.Personal.AsBlack")}`,
         type: "analysis",
       },
       setTabs,

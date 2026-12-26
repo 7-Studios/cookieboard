@@ -24,6 +24,7 @@ import {
   createContext,
   useContext,
 } from "react";
+import { useTranslation } from "react-i18next";
 import { activeTabAtom, deckAtomFamily, tabsAtom, expandedDirectoriesAtom } from "@/state/atoms";
 import { openFile } from "@/utils/files";
 import classes from "./DirectoryTree.module.css";
@@ -281,6 +282,7 @@ function DirectoryNode({
   showContextMenu: ShowContextMenu;
   children?: React.ReactNode;
 }) {
+  const { t } = useTranslation();
   const rowRef = useRef<HTMLDivElement>(null);
   const didDragRef = useRef(false);
   const suppressClickRef = useRef(false);
@@ -457,7 +459,7 @@ function DirectoryNode({
             {
               key: "delete-file",
               icon: <IconTrash size={16} />,
-              title: "Delete",
+              title: t("Common.Delete"),
               color: "red",
               onClick: () => {
                 onRequestDelete(node);

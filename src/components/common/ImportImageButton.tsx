@@ -3,6 +3,7 @@ import { IconPhotoPlus } from "@tabler/icons-react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { translateError } from "@/utils/backendErrors";
 import { commands } from "@/bindings";
 
 export default function ImportImageButton({
@@ -31,7 +32,7 @@ export default function ImportImageButton({
       if (result.status === "error") throw new Error(result.error);
       onImport(`${result.data} w - - 0 1`);
     } catch (error) {
-      setError(String(error));
+      setError(translateError(error));
     } finally {
       setLoading(false);
       onLoadingChange?.(false);

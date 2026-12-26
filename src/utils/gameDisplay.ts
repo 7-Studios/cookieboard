@@ -12,6 +12,8 @@ export interface TimeControlInfo {
     /** "3 + 2", "10 min", "1 day" */
     label: string;
     speed: Speed;
+    /** Days per move, only for daily games, so the UI can translate the label. */
+    days?: number;
 }
 
 /**
@@ -23,7 +25,7 @@ export function parseTimeControl(tc: string | null | undefined): TimeControlInfo
     const daily = /^1\/(\d+)$/.exec(tc);
     if (daily) {
         const days = Math.round(Number(daily[1]) / 86400);
-        return { label: `${days} day${days === 1 ? "" : "s"}`, speed: "daily" };
+        return { label: `${days} day${days === 1 ? "" : "s"}`, speed: "daily", days };
     }
     const m = /^(\d+)(?:\+(\d+))?$/.exec(tc);
     if (!m) return null;

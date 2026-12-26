@@ -10,6 +10,7 @@ import type { Opening } from "@/utils/db";
 import { formatNumber } from "@/utils/format";
 import classes from "./OpeningsTable.module.css";
 import { parseSan } from "chessops/san";
+import { useTranslation } from "react-i18next";
 import { makeLan } from "@/utils/chess";
 import { positionFromFen } from "@/utils/chessops";
 
@@ -22,6 +23,7 @@ function OpeningsTable({
   loading: boolean;
   fen: string;
 }) {
+  const { t } = useTranslation();
   const store = useContext(TreeStateContext)!;
   const makeMove = useStore(store, (s) => s.makeMove);
   const [moveNotationType] = useAtom(moveNotationTypeAtom);
@@ -71,22 +73,31 @@ function OpeningsTable({
       columns={[
         {
           accessor: "move",
+          title: t("Report.Move"),
           width: 100,
           render: ({ move }) => {
             if (move === "*")
               return (
                 <Text fz="sm" fs="italic">
-                  Game end
+                  {t("Board.Database.GameEnd")}
                 </Text>
               );
-            const shown = moveNotationType === "lan" ? displayMove(move) : move;
+            const shown =
+              move === "Total"
+                ? t("Board.Database.Total")
+                : moveNotationType === "lan"
+                  ? displayMove(move)
+                  : move;
             return (
-              <Text fz="sm">{moveNotationType === "symbols" ? addPieceSymbol(shown) : shown}</Text>
+              <Text fz="sm">
+                {moveNotationType === "symbols" && move !== "Total" ? addPieceSymbol(shown) : shown}
+              </Text>
             );
           },
         },
         {
           accessor: "total",
+          title: t("Common.Games"),
           width: 180,
           render: ({ move, total }) => {
             const percentage = grandTotal > 0 ? (total / grandTotal) * 100 : 0;
@@ -102,6 +113,7 @@ function OpeningsTable({
         },
         {
           accessor: "results",
+          title: t("Board.Practice.Build.Results"),
           render: ({ black, white, draw }) => {
             const total = white + draw + black;
             if (total === 0) return <Text c="dimmed">—</Text>;
@@ -131,7 +143,7 @@ function OpeningsTable({
         },
       ]}
       idAccessor="move"
-      emptyState={"No games found"}
+      emptyState={t("Home.Databases.Empty.Title")}
       onRowClick={({ record }) => makeMove({ payload: record.move })}
     />
   );

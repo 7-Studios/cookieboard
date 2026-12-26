@@ -115,7 +115,10 @@ function BoardGame() {
     const me: OpponentSettings = {
       type: "human",
       name:
-        account?.player || account?.chessCom?.username || account?.lichess?.username || "Player",
+        account?.player ||
+        account?.chessCom?.username ||
+        account?.lichess?.username ||
+        t("Board.Opponent.DefaultName"),
       timeControl,
     };
     if (level === "max") {
@@ -126,7 +129,11 @@ function BoardGame() {
           engine: bot,
           go: { t: "Time", c: 1000 },
           timeControl,
-          bot: { name: bot?.name ?? "Engine", elo: bot?.elo ?? null, mistakeChance: null },
+          bot: {
+            name: bot?.name ?? t("Common.Engine"),
+            elo: bot?.elo ?? null,
+            mistakeChance: null,
+          },
         },
       };
     }
@@ -295,12 +302,12 @@ function BoardGame() {
     if (settings.type === "human") {
       return {
         type: "human",
-        name: settings.name ?? "Player",
+        name: settings.name || t("Board.Opponent.DefaultName"),
       };
     }
     return {
       type: "engine",
-      name: settings.bot?.name ?? settings.engine?.name ?? "Engine",
+      name: settings.bot?.name ?? settings.engine?.name ?? t("Common.Engine"),
       path: settings.engine?.path ?? "",
       options: (settings.engineSettings ?? settings.engine?.settings ?? [])
         .filter((s) => s.name !== "MultiPV")

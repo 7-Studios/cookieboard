@@ -32,7 +32,7 @@ export default function EngineForm({
     }));
 
   const filters = match(os)
-    .with("windows", () => [{ name: "Executable Files", extensions: ["exe"] }])
+    .with("windows", () => [{ name: t("Engines.Add.BinaryFile"), extensions: ["exe"] }])
     .otherwise(() => []);
 
   return (
@@ -85,7 +85,7 @@ export default function EngineForm({
               multiple: false,
               filters: [
                 {
-                  name: "Image",
+                  name: t("Import.Image"),
                   extensions: ["png", "jpeg"],
                 },
               ],

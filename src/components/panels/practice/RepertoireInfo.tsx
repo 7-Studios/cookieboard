@@ -26,6 +26,7 @@ import { useAtomValue } from "jotai";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
+import { formatNumber } from "@/utils/format";
 import { TreeStateContext } from "@/components/common/TreeStateContext";
 import { coverageMinGamesAtom, currentTabAtom, referenceDbAtom } from "@/state/atoms";
 import { searchPosition, type Opening } from "@/utils/db";
@@ -290,20 +291,23 @@ function RepertoireInfo() {
               {(orientation === "white"
                 ? [
                     {
-                      name: "Italian Game",
+                      name: t("Train.Opening.italian"),
                       moves: ["e4", "e5", "Nf3", "Nc6", "Bc4"],
                     },
                     {
-                      name: "Ruy Lopez",
+                      name: t("Board.Practice.Build.RuyLopez"),
                       moves: ["e4", "e5", "Nf3", "Nc6", "Bb5"],
                     },
-                    { name: "Catalan", moves: ["d4", "Nf6", "c4", "e6", "g3"] },
+                    {
+                      name: t("Board.Practice.Build.Catalan"),
+                      moves: ["d4", "Nf6", "c4", "e6", "g3"],
+                    },
                   ]
                 : [
-                    { name: "French Defense", moves: ["e4", "e6", "d4", "d5"] },
-                    { name: "King's Indian", moves: ["d4", "Nf6", "c4", "g6"] },
+                    { name: t("Train.Opening.french"), moves: ["e4", "e6", "d4", "d5"] },
+                    { name: t("Train.Opening.kings-indian"), moves: ["d4", "Nf6", "c4", "g6"] },
                     {
-                      name: "Najdorf",
+                      name: t("Train.Variation.sicilian.najdorf"),
                       moves: ["e4", "c5", "Nf3", "d6", "d4", "cxd4", "Nxd4", "Nf6", "Nc3", "a6"],
                     },
                   ]
@@ -733,7 +737,7 @@ function MoveRow({
             {pct}
           </Text>
           <Text fz="sm" c="dimmed" w={70} ta="center">
-            {move.games > 0 ? move.games.toLocaleString() : "—"}
+            {move.games > 0 ? formatNumber(move.games) : "—"}
           </Text>
           <Tooltip label={`${wPct}% / ${dPct}% / ${bPct}%`} position="top" withArrow>
             <Progress.Root size="xl" w={100}>

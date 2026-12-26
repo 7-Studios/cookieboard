@@ -17,6 +17,7 @@ import { save } from "@tauri-apps/plugin-dialog";
 import { writeTextFile } from "@tauri-apps/plugin-fs";
 import { useAtomValue } from "jotai";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { EngineLog } from "@/bindings";
 import { fontSizeAtom } from "@/state/atoms";
 
@@ -33,6 +34,7 @@ export default function EngineLogsView({
   onRefresh,
   additionalControls,
 }: EngineLogsViewProps) {
+  const { t } = useTranslation();
   const [filter, setFilter] = useState<LogsFilter>("all");
   const [search, setSearch] = useState("");
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -76,13 +78,13 @@ export default function EngineLogsView({
       <Group w="100%" gap="xs" wrap="nowrap" pr="sm">
         <ActionIcon.Group style={{ flexShrink: 0 }}>
           {onRefresh && (
-            <Tooltip label="Refresh logs">
+            <Tooltip label={t("Logs.Refresh")}>
               <ActionIcon size="lg" variant="default" onClick={onRefresh}>
                 <IconRefresh size="1.1rem" />
               </ActionIcon>
             </Tooltip>
           )}
-          <Tooltip label="Export logs">
+          <Tooltip label={t("Logs.Export")}>
             <ActionIcon size="lg" variant="default" onClick={exportLogs}>
               <IconFileExport size="1.1rem" />
             </ActionIcon>
@@ -93,14 +95,14 @@ export default function EngineLogsView({
           value={filter}
           onChange={(value) => setFilter(value as LogsFilter)}
           data={[
-            { value: "all", label: "All" },
-            { value: "gui", label: "GUI" },
-            { value: "engine", label: "Engine" },
+            { value: "all", label: t("Logs.All") },
+            { value: "gui", label: t("Logs.App") },
+            { value: "engine", label: t("Common.Engine") },
           ]}
         />
 
         <TextInput
-          placeholder="Filter logs..."
+          placeholder={t("Logs.Filter")}
           leftSection={<IconFilter size="0.9rem" />}
           value={search}
           onChange={(e) => setSearch(e.currentTarget.value)}
@@ -115,7 +117,7 @@ export default function EngineLogsView({
         <Stack align="center" justify="center" flex={1} gap="xs">
           <IconTerminal2 size="2.5rem" opacity={0.3} />
           <Text ta="center" c="dimmed" fz="sm">
-            {logs.length === 0 ? "No logs available yet" : "No logs match the current filter"}
+            {logs.length === 0 ? t("Board.Practice.NoLogsYet") : t("Logs.NoMatches")}
           </Text>
         </Stack>
       ) : (

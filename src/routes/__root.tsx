@@ -112,13 +112,13 @@ function RootLayout() {
   const openNewFile = useCallback(async () => {
     const selected = await open({
       multiple: false,
-      filters: [{ name: "PGN file", extensions: ["pgn"] }],
+      filters: [{ name: t("Common.PGNFile"), extensions: ["pgn"] }],
     });
     if (typeof selected === "string") {
       navigate({ to: "/" });
       openFile(selected, setTabs, setActiveTab);
     }
-  }, [navigate, setActiveTab, setTabs]);
+  }, [navigate, setActiveTab, setTabs, t]);
 
   const createNewTab = useCallback(() => {
     navigate({ to: "/" });
@@ -168,7 +168,7 @@ function RootLayout() {
   };
 
   const appMenu: MenuGroup = {
-    label: "Application Menu",
+    label: "CookieBoard",
     options: [
       {
         label: t("Menu.Application.About", {
@@ -312,8 +312,8 @@ function RootLayout() {
             label: t("Menu.Help.ClearSavedData"),
             id: "clear_saved_data",
             action: () => {
-              ask("Are you sure you want to clear all saved data?", {
-                title: "Clear data",
+              ask(t("Menu.Help.ClearSavedData.Message"), {
+                title: t("Menu.Help.ClearSavedData"),
               }).then((res) => {
                 if (res) {
                   localStorage.clear();
@@ -329,8 +329,8 @@ function RootLayout() {
             action: async () => {
               const path = await resolve(await appLogDir(), "cookieboard.log");
               notifications.show({
-                title: "Logs",
-                message: `Opened logs in ${path}`,
+                title: t("Logs.Title"),
+                message: t("Logs.Opened", { path }),
               });
               await openPath(path);
             },

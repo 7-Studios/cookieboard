@@ -60,7 +60,13 @@ export function TimeControl({ tc }: { tc: string | null | undefined }) {
     <Tooltip label={t(`Databases.Speed.${info.speed}`)}>
       <div className={classes.timeControl}>
         <PaceIcon speed={info.speed} />
-        <span>{info.label.replace(" + ", "+")}</span>
+        <span>
+          {info.days
+            ? info.days === 1
+              ? t("TimeControl.OneDay")
+              : t("TimeControl.Days", { n: info.days })
+            : info.label.replace(" + ", "+")}
+        </span>
       </div>
     </Tooltip>
   );
@@ -78,6 +84,7 @@ export function PlayerLine({
   color: "white" | "black";
   chessCom?: boolean;
 }) {
+  const { t } = useTranslation();
   const avatar = useAvatar(name, chessCom);
   return (
     <div className={classes.player}>
@@ -90,7 +97,7 @@ export function PlayerLine({
       )}
       <span
         className={`${classes.side} ${color === "white" ? classes.sideWhite : classes.sideBlack}`}
-        title={color === "white" ? "White" : "Black"}
+        title={color === "white" ? t("Fen.White") : t("Fen.Black")}
       />
       <Text span size="sm" fw={700} className={classes.name}>
         {name || "?"}

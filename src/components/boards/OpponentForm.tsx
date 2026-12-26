@@ -60,7 +60,7 @@ export function OpponentForm({
       setOpponent((prev) => ({
         ...prev,
         type: "human",
-        name: "Player",
+        name: undefined,
       }));
     } else {
       setOpponent((prev) => ({
@@ -102,6 +102,7 @@ export function OpponentForm({
       {opponent.type === "human" && (
         <TextInput
           value={opponent.name ?? ""}
+          placeholder={t("Board.Opponent.DefaultName")}
           onChange={(e) => setOpponent((prev) => ({ ...prev, name: e.target.value }))}
         />
       )}

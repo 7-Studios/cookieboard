@@ -6,6 +6,8 @@ import {
     normalizeClassification,
     type PlayerSummary,
 } from "@/utils/classification/types";
+import type { TFunction } from "i18next";
+import { formatNumber } from "@/utils/format";
 
 export const REPORT_FORMAT_VERSION = 1;
 
@@ -114,21 +116,25 @@ export function mainLinePgn(classified: Pick<ClassifiedMove, "san" | "halfMoves"
         .join(" ");
 }
 
-export function formatGoMode(goMode: GoMode, adaptive = false): string {
+/** Pass `t` to translate; without it the text is in English. */
+export function formatGoMode(goMode: GoMode, adaptive = false, t?: TFunction): string {
     switch (goMode.t) {
         case "Depth":
-            return `depth ${goMode.c}`;
+            return t ? t("Report.GoMode.Depth", { n: goMode.c }) : `depth ${goMode.c}`;
         case "Time":
             return (
                 (adaptive ? "≤ " : "") +
-                (goMode.c >= 1000 ? `${goMode.c / 1000}s/move` : `${goMode.c}ms/move`)
+                (goMode.c >= 1000 ? `${goMode.c / 1000}s` : `${goMode.c}ms`) +
+                (t ? t("Report.GoMode.PerMove") : "/move")
             );
         case "Nodes":
-            return `${goMode.c.toLocaleString("en")} nodes`;
+            return t
+                ? t("Report.GoMode.Nodes", { n: formatNumber(goMode.c) })
+                : `${goMode.c.toLocaleString("en")} nodes`;
         case "PlayersTime":
-            return "players time";
+            return t ? t("Report.GoMode.PlayersTime") : "players time";
         case "Infinite":
-            return "infinite";
+            return t ? t("GoMode.Infinite") : "infinite";
     }
 }
 

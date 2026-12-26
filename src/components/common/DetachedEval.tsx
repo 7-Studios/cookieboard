@@ -6,6 +6,7 @@ import { useAtom, useAtomValue } from "jotai";
 import { memo, useContext, useDeferredValue, useMemo } from "react";
 import { useStore } from "zustand";
 import { useShallow } from "zustand/react/shallow";
+import { useTranslation } from "react-i18next";
 import type { GoMode } from "@/bindings";
 import {
   activeTabAtom,
@@ -57,6 +58,7 @@ const DetachedEvalInner = memo(function DetachedEvalInner({
   defaultGo?: GoMode;
   onClose: () => void;
 }) {
+  const { t } = useTranslation();
   const activeTab = useAtomValue(activeTabAtom);
   const threat = useAtomValue(currentThreatAtom);
   const store = useContext(TreeStateContext)!;
@@ -149,11 +151,11 @@ const DetachedEvalInner = memo(function DetachedEvalInner({
             </>
           ) : (
             <Text fz="xs" c="dimmed" lh={"1.6rem"}>
-              {isGameOver ? "Game over" : "—"}
+              {isGameOver ? t("Board.Analysis.GameOver") : "—"}
             </Text>
           )}
         </Group>
-        <Tooltip label="Unpin engine">
+        <Tooltip label={t("Board.Engines.Unpin")}>
           <ActionIcon size="sm" variant="subtle" onClick={onClose}>
             <IconPinnedOff size="0.875rem" />
           </ActionIcon>

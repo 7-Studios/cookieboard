@@ -160,7 +160,7 @@ function CloudCard({ engine }: { engine: RemoteEngine }) {
       <Group wrap="nowrap" gap={0} grow>
         <Box p="sm" flex={1}>
           <Text tt="uppercase" c="dimmed" fw={700} size="xs">
-            ENGINE
+            {t("Common.Engine")}
           </Text>
           <Text fw="bold" size="sm">
             {engine.name}
@@ -258,14 +258,14 @@ function EngineCard({
         )}
         <Box p="sm" flex={1}>
           <Text tt="uppercase" c="dimmed" fw={700} size="xs">
-            ENGINE
+            {t("Common.Engine")}
           </Text>
           <Text fw="bold" size="sm" mb="xs">
             {engine.name} {engine.version}
           </Text>
           <Group wrap="nowrap" gap="xs" fz="xs">
             <IconTrophy size="1rem" />
-            <Text size="xs">{`${engine.elo} ELO`}</Text>
+            <Text size="xs">{`${engine.elo} Elo`}</Text>
           </Group>
           <Group wrap="nowrap" gap="xs" mb="xs" fz="xs">
             <IconDatabase size="1rem" />

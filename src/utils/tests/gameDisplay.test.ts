@@ -14,7 +14,7 @@ describe("game card helpers", () => {
         expect(parseTimeControl("60")).toEqual({ label: "1 min", speed: "bullet" });
         expect(parseTimeControl("600")).toEqual({ label: "10 min", speed: "rapid" });
         expect(parseTimeControl("1800+20")).toEqual({ label: "30 + 20", speed: "classical" });
-        expect(parseTimeControl("1/86400")).toEqual({ label: "1 day", speed: "daily" });
+        expect(parseTimeControl("1/86400")).toEqual({ label: "1 day", days: 1, speed: "daily" });
         expect(parseTimeControl("90+1")).toEqual({ label: "1.5 + 1", speed: "bullet" });
         expect(parseTimeControl("-")).toBeNull();
         expect(parseTimeControl(undefined)).toBeNull();

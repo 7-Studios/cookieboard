@@ -143,8 +143,8 @@ function AddDatabase({
                 />
               ))}
               {error && (
-                <Alert icon={<IconAlertCircle size="1rem" />} title="Error" color="red">
-                  {"Failed to fetch the database's info from the server."}
+                <Alert icon={<IconAlertCircle size="1rem" />} title={t("Common.Error")} color="red">
+                  {t("Databases.Add.ErrorFetch")}
                 </Alert>
               )}
             </SimpleGrid>
@@ -170,7 +170,7 @@ function AddDatabase({
                   multiple: true,
                   filters: [
                     {
-                      name: "PGN file",
+                      name: t("Common.PGNFile"),
                       extensions: ["pgn", "pgn.zst"],
                     },
                   ],
@@ -240,7 +240,7 @@ function DatabaseCard({
       <Group wrap="nowrap" gap={0} grow>
         <Box p="md" flex={1}>
           <Text tt="uppercase" c="dimmed" fw={700} size="xs">
-            DATABASE
+            {t("Board.Tabs.Database")}
           </Text>
           <Text fw="bold" mb="xs">
             {database.title}

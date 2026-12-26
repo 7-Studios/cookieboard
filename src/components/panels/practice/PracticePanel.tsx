@@ -65,7 +65,7 @@ import { findFen, getNodeAtPath } from "@/utils/treeReducer";
 import RepertoireInfo from "./RepertoireInfo";
 
 function PracticePanel() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const store = useContext(TreeStateContext)!;
   const root = useStore(store, (s) => s.root);
@@ -480,7 +480,12 @@ function PracticePanel() {
                           </Text>
                           <Text ta="center" fz="sm" c="dimmed">
                             {t("Board.Practice.PracticedAll2")}{" "}
-                            {dayjs(stats.nextDue).format("MMM D, HH:mm")}
+                            {stats.nextDue?.toLocaleString(i18n.resolvedLanguage, {
+                              month: "short",
+                              day: "numeric",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
                           </Text>
                         </Stack>
                       </Paper>

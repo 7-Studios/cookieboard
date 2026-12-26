@@ -192,9 +192,13 @@ export default function DatabasesPage() {
                   </Group>
                   {conversionState.totalGames > 0 && (
                     <Text size="xs" c="dimmed">
-                      {conversionState.totalGames} games
+                      {t("Games.GameCount", { n: formatNumber(conversionState.totalGames) })}
                       {conversionState.elapsedSeconds > 0
-                        ? ` • ${(conversionState.totalGames / conversionState.elapsedSeconds).toFixed(1)} games/s`
+                        ? ` • ${t("Databases.Conversion.Speed", {
+                            n: (
+                              conversionState.totalGames / conversionState.elapsedSeconds
+                            ).toFixed(1),
+                          })}`
                         : ""}
                     </Text>
                   )}

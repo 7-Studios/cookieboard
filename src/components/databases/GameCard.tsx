@@ -98,8 +98,8 @@ function GameCard({
                     const info = unwrap(await commands.getDbInfo(file));
                     if (
                       !(await ask(
-                        `Delete exactly 1 game from “${info.title || info.filename}”?\n${file}\nThis cannot be undone.`,
-                        { title: "Delete game", kind: "warning" },
+                        `${t("Databases.Game.Delete.Message", { name: info.title || info.filename })}\n${file}\n${t("Common.CannotUndo")}`,
+                        { title: t("Databases.Game.Delete"), kind: "warning" },
                       ))
                     )
                       return;

@@ -11,7 +11,7 @@ import { TreeStateContext } from "@/components/common/TreeStateContext";
 import { MoveCoach } from "@/components/panels/analysis/report/MoveCoach";
 import { createTreeStore } from "@/state/store/tree";
 import en from "@/translation/en-US.json";
-import pt from "@/translation/pt-PT.json";
+import pt from "@/translation/pt-BR.json";
 import { explainMove, moveLabel } from "@/utils/reports/coach";
 import { buildReport } from "@/utils/reports/format";
 

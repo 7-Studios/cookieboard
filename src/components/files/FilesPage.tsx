@@ -363,8 +363,10 @@ function FilesPage() {
                     </Text>
                     <Text c="dimmed" size="sm">
                       {(selected as Directory).children.length === 1
-                        ? "1 item"
-                        : `${(selected as Directory).children.length} items`}
+                        ? t("Files.OneItem")
+                        : t("Files.ItemCount", {
+                            n: (selected as Directory).children.length,
+                          })}
                     </Text>
                   </Stack>
                 </Center>

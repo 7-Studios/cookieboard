@@ -91,7 +91,7 @@ export function SavedReports({
                   </Text>
                   <Text size="xs" c="dimmed" truncate>
                     {dayjs(r.createdAt).format("DD/MM/YYYY HH:mm")} ·{" "}
-                    {formatGoMode(r.goMode, r.adaptive)} · {r.whiteAccuracy.toFixed(1)} /{" "}
+                    {formatGoMode(r.goMode, r.adaptive, t)} · {r.whiteAccuracy.toFixed(1)} /{" "}
                     {r.blackAccuracy.toFixed(1)}
                   </Text>
                 </Stack>

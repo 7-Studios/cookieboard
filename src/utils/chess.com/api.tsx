@@ -8,6 +8,7 @@ import { Chess } from "chessops";
 import { ChildNode, defaultGame, makePgn, type PgnNodeData } from "chessops/pgn";
 import { makeSan } from "chessops/san";
 import { z } from "zod";
+import i18n from "i18next";
 import { events } from "@/bindings";
 import { KEEP_RECENT } from "@/utils/accounts/retention";
 import { apiHeaders } from "@/utils/http";
@@ -70,8 +71,8 @@ export async function getChessComAccount(player: string): Promise<ChessComStats 
   if (!response.ok) {
     error(`Failed to fetch Chess.com account: ${response.status} ${response.url}`);
     notifications.show({
-      title: "Failed to fetch Chess.com account",
-      message: `Could not find account "${player}" on chess.com`,
+      title: i18n.t("ChessCom.AccountFailed"),
+      message: i18n.t("ChessCom.AccountNotFound", { name: player }),
       color: "red",
       icon: <IconX />,
     });
@@ -84,8 +85,8 @@ export async function getChessComAccount(player: string): Promise<ChessComStats 
       `Invalid response for Chess.com account: ${response.status} ${response.url}\n${stats.error}`,
     );
     notifications.show({
-      title: "Failed to fetch Chess.com account",
-      message: `Invalid response for "${player}" on chess.com`,
+      title: i18n.t("ChessCom.AccountFailed"),
+      message: i18n.t("ChessCom.InvalidResponse", { name: player }),
       color: "red",
       icon: <IconX />,
     });
@@ -108,8 +109,8 @@ async function fetchArchiveGames(player: string, archive: string) {
   if (!games.success) {
     error(`Failed to fetch Chess.com games: ${response.status} ${response.url}`);
     notifications.show({
-      title: "Failed to fetch Chess.com games",
-      message: `Could not find games for "${player}" on chess.com for ${archive}`,
+      title: i18n.t("ChessCom.GamesFailed"),
+      message: i18n.t("ChessCom.GamesNotFound", { name: player, archive }),
       color: "red",
       icon: <IconX />,
     });
@@ -197,8 +198,8 @@ export async function getChesscomGame(gameURL: string) {
     if (gameURL.match(eventRegex)) {
       error(`Event URLs are not supported: ${gameURL}`);
       notifications.show({
-        title: "Event URLs not supported",
-        message: "Event URLs cannot be imported directly. Please import the PGN instead.",
+        title: i18n.t("ChessCom.EventUrl"),
+        message: i18n.t("ChessCom.EventUrl.Desc"),
         color: "red",
         icon: <IconX />,
       });
@@ -206,9 +207,8 @@ export async function getChesscomGame(gameURL: string) {
     }
     error(`Unsupported Chess.com URL format: ${gameURL}`);
     notifications.show({
-      title: "Unsupported URL format",
-      message:
-        "The URL format is not recognized. Please use a direct game link like https://www.chess.com/game/live/12345",
+      title: i18n.t("ChessCom.BadUrl"),
+      message: i18n.t("ChessCom.BadUrl.Desc"),
       color: "red",
       icon: <IconX />,
     });
@@ -226,8 +226,8 @@ export async function getChesscomGame(gameURL: string) {
   if (!response.ok) {
     error(`Failed to fetch Chess.com game: ${response.status} ${response.url}`);
     notifications.show({
-      title: "Failed to fetch Chess.com game",
-      message: `Could not find game "${gameURL}" on chess.com`,
+      title: i18n.t("ChessCom.GameFailed"),
+      message: i18n.t("ChessCom.GameNotFound", { url: gameURL }),
       color: "red",
       icon: <IconX />,
     });
@@ -241,8 +241,8 @@ export async function getChesscomGame(gameURL: string) {
       `Invalid response for Chess.com game: ${response.status} ${response.url}\n${gameData.error}`,
     );
     notifications.show({
-      title: "Failed to fetch Chess.com game",
-      message: `Invalid response for "${gameURL}" on chess.com`,
+      title: i18n.t("ChessCom.GameFailed"),
+      message: i18n.t("ChessCom.InvalidResponse", { name: gameURL }),
       color: "red",
       icon: <IconX />,
     });
@@ -280,25 +280,25 @@ export function getStats(stats: ChessComStats) {
   if (stats.chess_bullet) {
     statsArray.push({
       value: stats.chess_bullet.last.rating,
-      label: "Bullet",
+      label: i18n.t("TimeControl.Bullet"),
     });
   }
   if (stats.chess_blitz) {
     statsArray.push({
       value: stats.chess_blitz.last.rating,
-      label: "Blitz",
+      label: i18n.t("TimeControl.Blitz"),
     });
   }
   if (stats.chess_rapid) {
     statsArray.push({
       value: stats.chess_rapid.last.rating,
-      label: "Rapid",
+      label: i18n.t("TimeControl.Rapid"),
     });
   }
   if (stats.chess_daily) {
     statsArray.push({
       value: stats.chess_daily.last.rating,
-      label: "Daily",
+      label: i18n.t("Home.Personal.Daily"),
     });
   }
   return statsArray;

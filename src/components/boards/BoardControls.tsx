@@ -119,11 +119,11 @@ export function SnapshotMenuItem() {
         if (blob == null) return;
 
         const filePath = await save({
-          title: "Save board snapshot",
+          title: t("Board.Controls.SaveImage"),
           defaultPath: documentDir,
           filters: [
             {
-              name: "PNG Image",
+              name: t("Common.PNGImage"),
               extensions: ["png"],
             },
           ],

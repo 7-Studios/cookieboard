@@ -75,7 +75,7 @@ export function AccountCard({
   setDatabases,
   token,
 }: AccountCardProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const items = stats.map((stat) => {
     let color = "gray.5";
     let DiffIcon: React.FC<IconProps> = IconArrowRight;
@@ -284,7 +284,7 @@ export function AccountCard({
           <Group justify="space-between" mt={4}>
             <Text size="xs" c="dimmed">
               {t("Home.Accounts.LastUpdate", {
-                date: new Date(updatedAt).toLocaleDateString(),
+                date: new Date(updatedAt).toLocaleDateString(i18n.resolvedLanguage),
                 interpolation: { escapeValue: false },
               })}
             </Text>

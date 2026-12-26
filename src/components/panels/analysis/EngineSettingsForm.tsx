@@ -137,7 +137,7 @@ function EngineSettingsForm({
           <SyncSettings settings={settings} engine={engine.name} setSettings={setSettings} />
           <ActionIcon.Group>
             {engine.type === "local" && (
-              <Tooltip label="Kill engine">
+              <Tooltip label={t("Board.Engines.Kill")}>
                 <ActionIcon
                   variant="default"
                   onClick={() => {

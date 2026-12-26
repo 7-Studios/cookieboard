@@ -211,7 +211,7 @@ function EvalChart(props: EvalChartProps) {
           />
         </Group>
         {chartType === "WDL" && !hasWdl ? (
-          <Alert variant="outline" title="Enable WDL" mt="sm">
+          <Alert variant="outline" title={t("Board.Analysis.EnableWDL.Title")} mt="sm">
             {t("Board.Analysis.EnableWDL")}
           </Alert>
         ) : (

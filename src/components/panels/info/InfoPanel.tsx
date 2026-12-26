@@ -147,10 +147,10 @@ function GameSelectorAccordion({
 
   const tabFile = getTabFile(currentTab);
   const gameNumber = getTabGameNumber(currentTab);
-  const currentName = games.get(gameNumber) || "Untitled";
 
   const keyMap = useAtomValue(keyMapAtom);
   const { t } = useTranslation();
+  const currentName = games.get(gameNumber) || t("GameInfo.Untitled");
 
   useHotkeys(
     keyMap.NEXT_GAME.keys,

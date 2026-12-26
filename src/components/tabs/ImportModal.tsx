@@ -78,7 +78,7 @@ export default function ImportModal({
   function openPosition(position: string, editingMode: boolean) {
     const res = parseFen(position.trim());
     if (res.isErr) {
-      setFenError(chessopsError(res.error));
+      setFenError(t(chessopsError(res.error)));
       return;
     }
     setFenError("");

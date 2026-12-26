@@ -4,6 +4,8 @@ import { remove, writeFile } from "@tauri-apps/plugin-fs";
 import type { Color } from "chessops";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import i18n from "i18next";
+import { translateError } from "@/utils/backendErrors";
 import { commands } from "@/bindings";
 import { unwrap } from "@/utils/unwrap";
 
@@ -48,7 +50,7 @@ async function croppedImage(image: HTMLImageElement, crop: Crop) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 644;
   const context = canvas.getContext("2d");
-  if (!context) throw new Error("Canvas is unavailable");
+  if (!context) throw new Error(i18n.t("Editor.Image.Failed"));
   context.drawImage(
     image,
     crop.x * image.naturalWidth,
@@ -61,7 +63,7 @@ async function croppedImage(image: HTMLImageElement, crop: Crop) {
     canvas.height,
   );
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
-  if (!blob) throw new Error("Could not prepare image");
+  if (!blob) throw new Error(i18n.t("Editor.Image.Failed"));
   const detail = squareDetail(context.getImageData(0, 0, canvas.width, canvas.height));
   return { png: new Uint8Array(await blob.arrayBuffer()), detail };
 }
@@ -112,7 +114,7 @@ export default function PositionImageImport({
       await writeFile(path, png);
       onImport(unwrap(await commands.recognizeChessImage(path)), bottom, detail);
     } catch (cause) {
-      setError(String(cause));
+      setError(translateError(cause));
     } finally {
       if (path) await remove(path).catch(() => {});
       setBusy(false);

@@ -1,5 +1,6 @@
 import { useElementSize } from "@mantine/hooks";
 import { memo, type ReactNode, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import classes from "./EvalGraph.module.css";
 
 export interface EvalSeries {
@@ -98,6 +99,7 @@ function EvalGraph({
     return Math.max(0, Math.min(count - 1, Math.round(rel * (count - 1))));
   };
 
+  const { t } = useTranslation();
   const primary = paths[0];
   const tooltipLeft =
     hover !== null ? Math.min(Math.max(x(hover) - 70, 0), Math.max(0, w - 170)) : 0;
@@ -110,7 +112,7 @@ function EvalGraph({
         viewBox={`0 0 ${w} ${h}`}
         preserveAspectRatio="none"
         role="img"
-        aria-label="Evaluation graph"
+        aria-label={t("Games.Chart")}
         onMouseMove={(e) => count > 0 && setHover(indexFromEvent(e))}
         onMouseLeave={() => setHover(null)}
         onClick={(e) => count > 0 && onSelect?.(indexFromEvent(e))}
