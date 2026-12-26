@@ -1343,6 +1343,11 @@ fn read_player_game_info(
                     white_starts == is_player_white,
                     moves.split_whitespace().count(),
                     &time_control,
+                    || {
+                        let movedata = row.get::<_, Vec<u8>>("opening_moves").ok()?;
+                        let fen = row.get::<_, Option<String>>("fen").ok()?;
+                        annotations::decode_movetext(&movedata, fen.as_deref()).ok()
+                    },
                 )
             }
             _ => (vec![], None),

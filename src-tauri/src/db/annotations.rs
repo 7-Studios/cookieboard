@@ -157,19 +157,52 @@ fn write_tag(output: &mut String, name: &str, value: &str) {
     output.push_str(&format!("[{name} \"{escaped}\"]\n"));
 }
 
-/// Account PGNs anchor each clock to the move that just finished. Skip trees
-/// with variations rather than assigning a side-line clock to a main-line move.
+/// The event number of each main-line move, in order. Moves and boundaries of
+/// variations take event numbers too, so with them ply and event differ.
+fn mainline_events(moves: &str) -> Vec<usize> {
+    let mut events = vec![];
+    let mut event = 0;
+    let mut depth = 0;
+    for token in moves
+        .replace('(', " ( ")
+        .replace(')', " ) ")
+        .split_whitespace()
+        .filter(|token| !token.ends_with('.'))
+    {
+        event += 1;
+        match token {
+            "(" => depth += 1,
+            ")" => depth -= 1,
+            _ if depth == 0 => events.push(event),
+            _ => {}
+        }
+    }
+    events
+}
+
+/// Account PGNs anchor each clock to the move that just finished. Games gain
+/// variations when the player explores them (they save by themselves): `moves`
+/// then gives the whole tree, so that only main-line clocks are read.
 pub fn clock_info(
     data: &[u8],
     first: bool,
     plies: usize,
     control: &str,
+    moves: impl FnOnce() -> Option<String>,
 ) -> (Vec<Option<f32>>, Option<f32>) {
-    let Ok(notes) = decode(data) else {
+    let Ok(mut notes) = decode(data) else {
         return (vec![], None);
     };
     if notes.events.keys().any(|&event| event > plies) {
-        return (vec![], None);
+        let events = moves().map(|m| mainline_events(&m)).unwrap_or_default();
+        if events.len() != plies {
+            return (vec![], None);
+        }
+        notes.events = events
+            .iter()
+            .enumerate()
+            .filter_map(|(i, event)| Some((i + 1, notes.events.remove(event)?)))
+            .collect();
     }
     let mut remaining = [None, None];
     let mut times = Vec::new();
@@ -221,16 +254,44 @@ mod clock_tests {
         }
         let data = notes.encode().unwrap();
         assert_eq!(
-            clock_info(&data, true, 5, "300").0,
+            clock_info(&data, true, 5, "300", || None).0,
             vec![Some(298.2), None, Some(293.)]
         );
-        assert_eq!(clock_info(&data, false, 5, "300").0, vec![Some(300.)]);
-        assert!(clock_info(&data, true, 4, "300").0.is_empty());
-        assert_eq!(clock_info(&data, true, 5, "300").1, None);
+        assert_eq!(
+            clock_info(&data, false, 5, "300", || None).0,
+            vec![Some(300.)]
+        );
+        assert!(clock_info(&data, true, 4, "300", || None).0.is_empty());
+        assert_eq!(clock_info(&data, true, 5, "300", || None).1, None);
         notes.push(4, Annotation::Comment("[%clk 0:04:55]".into()));
         assert_eq!(
-            clock_info(&notes.encode().unwrap(), true, 5, "300+2").1,
+            clock_info(&notes.encode().unwrap(), true, 5, "300+2", || None).1,
             Some(22.0)
         );
+    }
+
+    #[test]
+    fn reads_main_line_clocks_of_games_with_variations() {
+        // 1. e4 e5 2. Nf3 (2. Nc3 Nf6 (2... Nc6)) 2... Nc6
+        let tree = "1.e4 e5 2.Nf3 ( 2.Nc3 Nf6 ( 2...Nc6 ) ) 2...Nc6".replace('.', ". ");
+        let tree = tree.replace("2. . . ", "2... ");
+        assert_eq!(mainline_events(&tree), vec![1, 2, 3, 11]);
+        let mut notes = Annotations::default();
+        for (n, clock) in [
+            (1, "0:05:00"),
+            (2, "0:04:59"),
+            (3, "0:04:50"),
+            (5, "0:00:01"),
+            (11, "0:04:40"),
+        ] {
+            notes.push(n, Annotation::Comment(format!("[%clk {clock}]")));
+        }
+        let data = notes.encode().unwrap();
+        let (white, elapsed) = clock_info(&data, true, 4, "300", || Some(tree.clone()));
+        assert_eq!(white, vec![Some(300.), Some(290.)]);
+        assert_eq!(elapsed, Some(30.));
+        let black = clock_info(&data, false, 4, "300", || Some(tree)).0;
+        assert_eq!(black, vec![Some(299.), Some(280.)]);
+        assert!(clock_info(&data, true, 4, "300", || None).0.is_empty());
     }
 }

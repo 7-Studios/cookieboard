@@ -19,7 +19,7 @@ export interface Example extends ErrorMove {
     tilt: TiltReason | null;
 }
 
-/** `examples`: up to three to show; `pool`: the errors behind the finding, worst first, for training. */
+/** `examples`: up to three to show; `pool`: every error behind the finding, worst first, for training. */
 type Base = {
     severity: Severity;
     examples: Example[];
@@ -163,7 +163,7 @@ function pick(errors: Example[]) {
     const pool = [...errors].sort((a, b) => loss(b) - loss(a));
     return {
         examples: pool.filter((e) => !seen.has(e.game) && seen.add(e.game)).slice(0, 3),
-        pool: pool.slice(0, 30),
+        pool,
     };
 }
 

@@ -36,9 +36,11 @@ import {
   type TrendKey,
 } from "@/utils/accounts/weaknesses";
 import { CLASSIFICATIONS, type Classification } from "@/utils/classification/types";
+import { findingId } from "@/utils/accounts/practice";
 import { formatDayMonthYear } from "@/utils/format";
 import type { Theme } from "@/utils/reports/themes";
 import { findingIcon, THEME_ICONS, useFindingText } from "./findings";
+import { PracticeButton } from "./PracticeButton";
 import { StatsPractice } from "./StatsPractice";
 import { Heading } from "./StatsHeading";
 import css from "../AccountStats.module.css";
@@ -247,7 +249,7 @@ export function StatsWeaknesses({
     [previous, scores, context],
   );
   const speeds = useMemo(() => bySpeed(games, scores, context), [games, scores, context]);
-  const [practice, setPractice] = useState<Example[] | null>(null);
+  const [practice, setPractice] = useState<{ id: string; pool: Example[] } | null>(null);
   const open = useOpenAccountGame();
   const openExample = (e: Example) => {
     void open(e.game, e.ply).then((found) => {
@@ -256,19 +258,6 @@ export function StatsWeaknesses({
   };
   const { findings, analyzed, profile, detailed } = report;
   const { phase, text, headline } = useFindingText();
-  const practiceButton = (pool: Example[], label = t("Weak.PracticeThese", { n: pool.length })) =>
-    pool.length > 0 && (
-      <Button
-        className={styles.practice}
-        variant="light"
-        size="xs"
-        radius="xl"
-        leftSection={<IconPuzzle size={14} />}
-        onClick={() => setPractice(pool)}
-      >
-        {label}
-      </Button>
-    );
   const chips = (examples: Example[]) =>
     examples.length > 0 && (
       <div className={styles.chips}>
@@ -310,9 +299,6 @@ export function StatsWeaknesses({
       : null;
   const themes = [...profile.themes].filter((th) => th.count > 0).sort((a, b) => b.count - a.count);
   const topTheme = themes[0]?.count ?? 1;
-  const worst = [...report.errors].sort(
-    (a, b) => (b.winBefore ?? 0) - (b.winAfter ?? 0) - ((a.winBefore ?? 0) - (a.winAfter ?? 0)),
-  );
   const tilt = findings.find((f) => f.kind === "tilt");
   const cards = findings.filter((f) => f.kind !== "tilt");
   const high = findings.filter((f) => f.severity === "high").length;
@@ -348,11 +334,11 @@ export function StatsWeaknesses({
               </p>
             </div>
           </div>
-          {worst.length > 0 && (
+          {report.errors.some((e) => e.best) && (
             <Button
               radius="xl"
               leftSection={<IconPlayerPlayFilled size={14} />}
-              onClick={() => setPractice(worst.slice(0, 20))}
+              onClick={() => setPractice({ id: "all", pool: report.errors })}
             >
               {t("Weak.PracticeAll")}
             </Button>
@@ -427,7 +413,10 @@ export function StatsWeaknesses({
                   )}
                   <p className={styles.text}>{text(f)}</p>
                   {chips(f.examples)}
-                  {practiceButton(f.pool)}
+                  <PracticeButton
+                    pool={f.pool}
+                    onStart={() => setPractice({ id: findingId(f), pool: f.pool })}
+                  />
                 </article>
               );
             })}
@@ -479,7 +468,11 @@ export function StatsWeaknesses({
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
               {chips(tilt.examples)}
               <p className={styles.text}>{t("Weak.Tilt.Tip")}</p>
-              {practiceButton(tilt.pool, t("Weak.Tilt.Practice"))}
+              <PracticeButton
+                pool={tilt.pool}
+                label={t("Weak.Tilt.Practice")}
+                onStart={() => setPractice({ id: findingId(tilt), pool: tilt.pool })}
+              />
             </div>
           </article>
         )}
@@ -720,7 +713,12 @@ export function StatsWeaknesses({
       )}
       {practice && (
         <StatsPractice
-          errors={practice}
+          // Follows the finding as games are analysed; it may also stop being one meanwhile.
+          pool={
+            practice.id === "all"
+              ? report.errors
+              : (findings.find((f) => findingId(f) === practice.id)?.pool ?? practice.pool)
+          }
           onClose={() => setPractice(null)}
           onOpen={(e) => {
             setPractice(null);

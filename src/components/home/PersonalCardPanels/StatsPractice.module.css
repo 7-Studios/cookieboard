@@ -5,7 +5,7 @@
 }
 .board {
   flex-shrink: 0;
-  width: min(640px, calc(100vh - 180px), calc(100vw - 460px));
+  width: min(640px, calc(100vh - 190px), calc(100vw - 510px));
   min-width: 320px;
 }
 /* Rounds the board only: the move's badge may stick out over its edge. */
@@ -15,97 +15,217 @@
   overflow: hidden;
   box-shadow: 0 12px 20px rgba(5, 3, 2, 0.34);
 }
-.clock {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.side {
-  width: 300px;
+.side,
+.summary {
+  width: 344px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 18px;
 }
-.top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 0.8rem;
-  color: var(--cb-text-secondary);
+.summary {
+  width: min(440px, calc(100vw - 80px));
 }
-.progress {
-  height: 6px;
-  border-radius: 999px;
-  background: var(--cb-surface-high);
-  overflow: hidden;
-}
-.progress > div {
-  height: 100%;
-  border-radius: 999px;
-  background: var(--cb-caramel);
-  transition: width 200ms ease;
-}
-.turn {
+.header {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 14px 16px;
-  border-radius: 14px;
-  background: var(--cb-surface-high);
-  border: 1px solid var(--cb-divider);
-  font-weight: 600;
-  line-height: 1.3;
+  margin-bottom: 18px;
 }
-.dot {
-  flex-shrink: 0;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  border: 2px solid var(--cb-divider);
+.header h2 {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 700;
 }
-.card {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 14px 16px;
-  border-radius: 14px;
-  border: 1px solid var(--cb-divider);
-  font-size: 0.85rem;
+.header > span {
   color: var(--cb-text-secondary);
 }
-.card b {
-  color: var(--cb-text);
+.header > button {
+  margin-left: auto;
+}
+.between {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.88rem;
+}
+.between b {
+  font-weight: 600;
+}
+.between > span {
+  color: var(--cb-text-secondary);
+}
+.between > span[data-done] {
+  font-weight: 600;
+  color: var(--cb-success);
+}
+.between b[data-tone="good"] {
+  color: var(--cb-success);
+}
+.between b[data-tone="bad"] {
+  color: color-mix(in srgb, var(--cb-error) 75%, var(--cb-text));
+}
+.track {
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--cb-radius-full);
+  background: color-mix(in srgb, var(--cb-text) 12%, transparent);
+}
+.track > div {
+  height: 100%;
+  border-radius: var(--cb-radius-full);
+  background: var(--cb-success);
+  transition: width 200ms ease;
+}
+.launch {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: auto;
+}
+.launch > button {
+  margin-top: 4px;
+}
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.positions {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 6px;
+}
+.positions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--cb-text-secondary);
+  background: var(--cb-surface-high);
+  cursor: pointer;
+}
+.positions button:hover {
+  background: var(--cb-hover);
+}
+.positions button[data-mark="solved"] {
+  color: var(--cb-success);
+  background: color-mix(in srgb, var(--cb-success) 16%, transparent);
+}
+.positions button[data-mark="shown"] {
+  color: var(--cb-caramel-light);
+  background: var(--cb-caramel-soft);
+}
+.positions button[aria-current] {
+  box-shadow: inset 0 0 0 2px var(--cb-caramel);
+}
+.status {
+  --tone: var(--cb-text);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 84px;
+  padding: 16px 18px;
+  border-radius: var(--cb-radius-md);
+  background: var(--cb-surface-high);
+}
+.status > svg {
+  flex-shrink: 0;
+  color: var(--tone);
+}
+.status > div:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.status strong {
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--tone);
+}
+.status span {
+  color: var(--cb-text-secondary);
+}
+.status[data-result="right"] {
+  --tone: var(--cb-success);
+  background: color-mix(in srgb, var(--cb-success) 16%, transparent);
+}
+.status[data-result="wrong"] {
+  --tone: color-mix(in srgb, var(--cb-error) 75%, var(--cb-text));
+  background: color-mix(in srgb, var(--cb-error) 14%, transparent);
+}
+.status > .result:last-child {
+  flex: 1;
+  gap: 12px;
+}
+.game {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 4px;
 }
 .played {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 1rem;
-  color: var(--cb-text);
+  gap: 12px;
 }
-.feedback {
-  --tone: var(--cb-caramel);
+.played > div {
   display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  padding: 12px 14px;
-  border-radius: 14px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.played b {
+  font-weight: 600;
+}
+.played span,
+.clock,
+.note {
   font-size: 0.88rem;
-  color: var(--tone);
-  background: color-mix(in srgb, var(--tone) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--tone) 30%, transparent);
+  color: var(--cb-text-secondary);
 }
-.feedback[data-result="right"] {
-  --tone: var(--cb-success);
+.clock,
+.note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
-.feedback[data-result="wrong"] {
-  --tone: var(--cb-error);
+.note svg {
+  flex-shrink: 0;
+  color: var(--cb-caramel);
+}
+.chances {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: var(--cb-radius-sm);
+  font-size: 0.88rem;
+  background: var(--cb-surface-high);
+}
+.chances > span {
+  color: var(--cb-text-secondary);
 }
 .actions {
   margin-top: auto;
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+.secondary {
+  display: flex;
+  gap: 8px;
+}
+.secondary > button {
+  flex: 1;
+  padding-inline: 10px;
 }
 @media (max-width: 900px) {
   .layout {
@@ -115,6 +235,6 @@
     width: min(560px, calc(100vw - 80px));
   }
   .side {
-    width: auto;
+    width: min(560px, calc(100vw - 80px));
   }
 }

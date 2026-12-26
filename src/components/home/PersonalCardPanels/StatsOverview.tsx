@@ -1,6 +1,6 @@
 import { Button } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
-import { IconBarbell, IconCircleCheck } from "@tabler/icons-react";
+import { IconCircleCheck } from "@tabler/icons-react";
 import { type ReactNode, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -16,6 +16,7 @@ import {
 import { type Accuracy, averageAccuracy } from "@/utils/accounts/accuracy";
 import { useOpenAccountGame } from "@/utils/accounts/openGame";
 import { type Game, percent, ratingDays, record } from "@/utils/accounts/stats";
+import { findingId } from "@/utils/accounts/practice";
 import {
   type Example,
   MIN_ANALYZED,
@@ -24,10 +25,8 @@ import {
 } from "@/utils/accounts/weaknesses";
 import { findingIcon, useFindingText } from "./findings";
 import css from "./StatsOverview.module.css";
+import { PracticeButton } from "./PracticeButton";
 import { StatsPractice } from "./StatsPractice";
-
-/** Positions in one practice run, so it can be finished in a sitting. */
-const PRACTICE_SIZE = 20;
 
 /** The first page of Stats: what to train, then rating, results and accuracy. */
 export function StatsOverview({
@@ -73,7 +72,7 @@ function WhatToWorkOn({
 }) {
   const { t } = useTranslation();
   const { text, headline } = useFindingText();
-  const [practice, setPractice] = useState<Example[] | null>(null);
+  const [practice, setPractice] = useState<{ id: string; pool: Example[] } | null>(null);
   const open = useOpenAccountGame();
   const { findings, analyzed } = report;
   // Weak points with positions to train come first.
@@ -103,7 +102,6 @@ function WhatToWorkOn({
         <div className={css.grid}>
           {shown.map((f, i) => {
             const Glyph = findingIcon(f);
-            const pool = f.pool.slice(0, PRACTICE_SIZE);
             return (
               <article key={i} className={css.work}>
                 <h4>
@@ -111,17 +109,10 @@ function WhatToWorkOn({
                   {headline(f)[0]}
                 </h4>
                 <p>{text(f)}</p>
-                {pool.length > 0 && (
-                  <Button
-                    variant="light"
-                    leftSection={<IconBarbell size={17} />}
-                    onClick={() => setPractice(pool)}
-                  >
-                    {pool.length === 1
-                      ? t("Stats.TrainPosition")
-                      : t("Stats.TrainPositions", { n: pool.length })}
-                  </Button>
-                )}
+                <PracticeButton
+                  pool={f.pool}
+                  onStart={() => setPractice({ id: findingId(f), pool: f.pool })}
+                />
               </article>
             );
           })}
@@ -129,7 +120,8 @@ function WhatToWorkOn({
       )}
       {practice && (
         <StatsPractice
-          errors={practice}
+          // Follows the finding as games are analysed; it may also stop being one meanwhile.
+          pool={findings.find((f) => findingId(f) === practice.id)?.pool ?? practice.pool}
           onClose={() => setPractice(null)}
           onOpen={(e) => {
             setPractice(null);
