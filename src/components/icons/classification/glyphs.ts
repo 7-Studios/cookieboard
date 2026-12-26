@@ -44,6 +44,11 @@ export function boardBadgeCenter(col: number, row: number): { x: number; y: numb
     };
 }
 
+/** Whether the badge of that square sits inside it instead of on its corner. */
+export function boardBadgeMovesInside(col: number, row: number): boolean {
+    return col === 7 || row === 0;
+}
+
 export function boardBadgeShadow(size: number): string {
     const { offset, blur, color } = BOARD_BADGE_SHADOW;
     return `drop-shadow(0 ${size * offset}px ${size * blur}px ${color})`;

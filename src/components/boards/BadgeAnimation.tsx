@@ -1,7 +1,11 @@
 import { useBoardBox } from "./BoardBadge";
 import type { Color, Square } from "chessops";
 import { type RefObject, useEffect, useRef, useState } from "react";
-import { BOARD_BADGE_SIZE, boardBadgeCenter } from "@/components/icons/classification/glyphs";
+import {
+  BOARD_BADGE_SIZE,
+  boardBadgeCenter,
+  boardBadgeMovesInside,
+} from "@/components/icons/classification/glyphs";
 
 /** When the video's own badge starts forming in the square's corner (both videos). */
 const BADGE_SWITCH_S = 1.08;
@@ -61,6 +65,8 @@ export function BadgeAnimation({
   }, [nodeKey, classification]);
 
   const board = useBoardBox(boardRef, playing);
+  const cellAt = square === undefined ? null : squareToCoordinates(square, orientation);
+  const edge = !!cellAt && boardBadgeMovesInside(cellAt.file - 1, 8 - cellAt.rank);
 
   useEffect(() => {
     setSwitched(false);
@@ -69,7 +75,10 @@ export function BadgeAnimation({
     const tick = () => {
       const v = videoRef.current;
       if (v && v.currentTime >= BADGE_SWITCH_S) {
-        setSwitched(true);
+        // On the top row and the right column the static badge moves inside the square,
+        // away from the video's own badge: the clip ends here, or both would show.
+        if (edge) setFinished(nodeKey);
+        else setSwitched(true);
         // Let the static badge scale in (see chessgroundBaseOverride.css).
         const container = boardRef.current;
         if (container) {
@@ -82,10 +91,10 @@ export function BadgeAnimation({
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [playing, nodeKey, boardRef]);
+  }, [playing, nodeKey, boardRef, edge]);
 
-  if (!playing || square === undefined || !board || !classification) return null;
-  const { file, rank } = squareToCoordinates(square, orientation);
+  if (!playing || !cellAt || !board || !classification) return null;
+  const { file, rank } = cellAt;
   const cell = board.size / 8;
   const scale = cell / ANIMATION_FRAME.square; // board px per video px
   const left = board.x + (file - 1) * cell - ANIMATION_FRAME.squareX * scale;
