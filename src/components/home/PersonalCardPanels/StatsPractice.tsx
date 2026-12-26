@@ -19,6 +19,7 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import useSWRImmutable from "swr/immutable";
 import { Chessground } from "@/chessground/Chessground";
+import { BoardPanel, PanelContent, PanelScroll } from "@/components/boards/BoardPanel";
 import { BoardBadge } from "@/components/boards/BoardBadge";
 import { formatClock } from "@/components/boards/Clock";
 import PieceComponent from "@/components/common/Piece";
@@ -203,7 +204,7 @@ export function PracticeRun({
   );
   const totals = t("Weak.Practice.LearnedOf", { n: learned, total });
   return (
-    <>
+    <div className={page ? styles.page : undefined}>
       <div className={styles.header}>
         {page && (
           <Button
@@ -232,6 +233,7 @@ export function PracticeRun({
           onNext={next}
           onOpen={() => onOpen(item)}
           list={list}
+          page={page}
         />
       ) : (
         <div className={styles.summary}>
@@ -284,7 +286,34 @@ export function PracticeRun({
           </div>
         </div>
       )}
-    </>
+    </div>
+  );
+}
+
+/** Beside the board: the same card as every other board on a page, plain in the window. */
+function Side({
+  page,
+  actions,
+  children,
+}: {
+  page: boolean;
+  actions: ReactNode;
+  children: ReactNode;
+}) {
+  if (!page)
+    return (
+      <div className={styles.side}>
+        {children}
+        {actions}
+      </div>
+    );
+  return (
+    <BoardPanel>
+      <PanelContent only>
+        <PanelScroll>{children}</PanelScroll>
+      </PanelContent>
+      {actions}
+    </BoardPanel>
   );
 }
 
@@ -297,6 +326,7 @@ function Position({
   onNext,
   onOpen,
   list,
+  page,
 }: {
   item: Example;
   mark: Mark | undefined;
@@ -306,6 +336,7 @@ function Position({
   onNext: () => void;
   onOpen: () => void;
   list: ReactNode;
+  page: boolean;
 }) {
   const { t } = useTranslation();
   const reviewText = useReviewText();
@@ -476,43 +507,103 @@ function Position({
     wrong?.move.san === item.san &&
     (why?.reason.kind === "loses" || why?.reason.kind === "allowsMate");
 
+  const actions = (
+    <div className={styles.actions}>
+      {mark && !chain && (
+        <Button
+          size="md"
+          radius="xl"
+          autoFocus
+          rightSection={<IconArrowRight size={18} />}
+          onClick={onNext}
+        >
+          {t("Weak.Practice.Next")}
+        </Button>
+      )}
+      {failed && !ask && (
+        <Button
+          variant="light"
+          size="md"
+          radius="xl"
+          leftSection={<IconRefresh size={18} />}
+          onClick={retry}
+        >
+          {t("Weak.Practice.Retry")}
+        </Button>
+      )}
+      <div className={styles.secondary}>
+        {view && !chain && (
+          <Button
+            variant="default"
+            radius="xl"
+            leftSection={<IconRefresh size={17} />}
+            onClick={retry}
+          >
+            {t("Weak.Practice.Retry")}
+          </Button>
+        )}
+        {(!view || chain) && (
+          <Button
+            variant="default"
+            radius="xl"
+            disabled={chainWaiting(chain)}
+            leftSection={<IconBulb size={17} />}
+            onClick={showAnswer}
+          >
+            {t("Weak.Practice.Show")}
+          </Button>
+        )}
+        <Button
+          variant="default"
+          radius="xl"
+          leftSection={<IconExternalLink size={17} />}
+          onClick={onOpen}
+        >
+          {t("Weak.OpenGame")}
+        </Button>
+      </div>
+    </div>
+  );
+
   return (
     <div className={styles.layout}>
-      <div className={styles.board}>
-        <div ref={boardRef} className={boardClasses.chessboard}>
-          <div className={styles.clip}>
-            <Chessground
-              fen={played?.fen ?? item.fen}
+      <div className={styles.stage}>
+        <div className={styles.board}>
+          <div ref={boardRef} className={boardClasses.chessboard}>
+            <div className={styles.clip}>
+              <Chessground
+                fen={played?.fen ?? item.fen}
+                orientation={color}
+                turnColor={played?.turn ?? color}
+                coordinates={showCoordinates !== "no"}
+                check={played ? played.check && played.turn : pos.isCheck() && color}
+                lastMove={moveHighlight ? squares : undefined}
+                highlight={{
+                  lastMove: true,
+                  check: true,
+                  custom: new Map(tone ? squares?.map((key) => [key, `cb-cls-${tone}`]) : []),
+                }}
+                drawable={{ enabled: true, visible: true, autoShapes: arrow }}
+                movable={{
+                  free: false,
+                  color:
+                    asking && !chainWaiting(chain) && !wrong?.onBoard && !shown ? color : undefined,
+                  dests: chessgroundDests(board),
+                  showDests,
+                  events: { after: play },
+                }}
+              />
+            </div>
+            <BoardBadge
+              classification={tone === "best" ? "best" : null}
+              square={played?.to}
               orientation={color}
-              turnColor={played?.turn ?? color}
-              coordinates={showCoordinates !== "no"}
-              check={played ? played.check && played.turn : pos.isCheck() && color}
-              lastMove={moveHighlight ? squares : undefined}
-              highlight={{
-                lastMove: true,
-                check: true,
-                custom: new Map(tone ? squares?.map((key) => [key, `cb-cls-${tone}`]) : []),
-              }}
-              drawable={{ enabled: true, visible: true, autoShapes: arrow }}
-              movable={{
-                free: false,
-                color:
-                  asking && !chainWaiting(chain) && !wrong?.onBoard && !shown ? color : undefined,
-                dests: chessgroundDests(board),
-                showDests,
-                events: { after: play },
-              }}
+              containerRef={boardRef}
             />
           </div>
-          <BoardBadge
-            classification={tone === "best" ? "best" : null}
-            square={played?.to}
-            orientation={color}
-            containerRef={boardRef}
-          />
         </div>
       </div>
-      <div className={styles.side}>
+      <Side page={page} actions={actions}>
         {list}
         <div
           className={styles.status}
@@ -584,62 +675,7 @@ function Position({
             </div>
           </div>
         )}
-        <div className={styles.actions}>
-          {mark && !chain && (
-            <Button
-              size="md"
-              radius="xl"
-              autoFocus
-              rightSection={<IconArrowRight size={18} />}
-              onClick={onNext}
-            >
-              {t("Weak.Practice.Next")}
-            </Button>
-          )}
-          {failed && !ask && (
-            <Button
-              variant="light"
-              size="md"
-              radius="xl"
-              leftSection={<IconRefresh size={18} />}
-              onClick={retry}
-            >
-              {t("Weak.Practice.Retry")}
-            </Button>
-          )}
-          <div className={styles.secondary}>
-            {view && !chain && (
-              <Button
-                variant="default"
-                radius="xl"
-                leftSection={<IconRefresh size={17} />}
-                onClick={retry}
-              >
-                {t("Weak.Practice.Retry")}
-              </Button>
-            )}
-            {(!view || chain) && (
-              <Button
-                variant="default"
-                radius="xl"
-                disabled={chainWaiting(chain)}
-                leftSection={<IconBulb size={17} />}
-                onClick={showAnswer}
-              >
-                {t("Weak.Practice.Show")}
-              </Button>
-            )}
-            <Button
-              variant="default"
-              radius="xl"
-              leftSection={<IconExternalLink size={17} />}
-              onClick={onOpen}
-            >
-              {t("Weak.OpenGame")}
-            </Button>
-          </div>
-        </div>
-      </div>
+      </Side>
     </div>
   );
 }

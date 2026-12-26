@@ -48,7 +48,7 @@ export default function MistakesPage() {
 
   if (training)
     return (
-      <div className={css.page}>
+      <div className={css.training}>
         <PracticeRun
           page
           pool={ofTheme(training)}

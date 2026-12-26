@@ -3,6 +3,11 @@
   padding: 18px 24px 24px 28px;
   overflow: auto;
 }
+.training {
+  height: 100%;
+  padding: 10px 12px 12px;
+  overflow: auto;
+}
 .header {
   display: flex;
   align-items: center;

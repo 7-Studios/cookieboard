@@ -288,3 +288,52 @@
     width: min(560px, calc(100vw - 80px));
   }
 }
+
+/* On a page of its own the training is divided like every board tab: the largest board that
+   fits in 60% of the width and one card in the rest, or half the height each when narrow. */
+.page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  container: practice / inline-size;
+}
+.page .header {
+  flex-shrink: 0;
+  margin-bottom: 12px;
+}
+.page .layout {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 3fr) minmax(0, 2fr);
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+}
+.page .stage {
+  display: flex;
+  justify-content: center;
+  container-type: size;
+}
+.page .board {
+  width: min(100cqw, 100cqh);
+  min-width: 0;
+}
+.page .clip {
+  border-radius: 0;
+  box-shadow: none;
+}
+.page .actions {
+  margin-top: 0;
+}
+.page .summary {
+  width: min(520px, 100%);
+  margin: auto;
+  padding: 24px;
+  border: 1px solid var(--cb-divider);
+  border-radius: var(--cb-radius-md);
+  background: var(--cb-surface);
+}
+@container practice (max-width: 850px) {
+  .page .layout {
+    grid-template: repeat(2, minmax(0, 1fr)) / minmax(0, 1fr);
+  }
+}
