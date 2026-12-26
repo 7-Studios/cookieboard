@@ -16,18 +16,18 @@ import { resolve, tempDir } from "@tauri-apps/api/path";
 import { open } from "@tauri-apps/plugin-dialog";
 import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
 import { makeFen, parseFen } from "chessops/fen";
-import { useAtom, useStore } from "jotai";
+import { useStore } from "jotai";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { match } from "ts-pattern";
 import { commands } from "@/bindings";
-import { addRecentFileAtom, boardEditingFamily, currentTabAtom, tabsAtom } from "@/state/atoms";
+import { addRecentFileAtom, boardEditingFamily } from "@/state/atoms";
 import { parsePGN } from "@/utils/chess";
 import { chessopsError } from "@/utils/chessops";
 import { createFile, openFile } from "@/utils/files";
 import { getGameFromUrl } from "@/utils/import";
-import { isInTempDir, type Tab } from "@/utils/tabs";
-import { defaultTree, getGameName } from "@/utils/treeReducer";
+import { type GameOrigin, genID, isInTempDir, type Tab } from "@/utils/tabs";
+import { defaultTree, getGameName, type TreeState } from "@/utils/treeReducer";
 import { unwrap } from "@/utils/unwrap";
 import GenericCard from "../common/GenericCard";
 import ImportImageButton from "../common/ImportImageButton";
@@ -62,7 +62,6 @@ export default function ImportModal({
   const [importType, setImportType] = useState<ImportType>("PGN");
   const [filetype, setFiletype] = useState<FileType>("game");
   const [loading, setLoading] = useState(false);
-  const [importTab, setCurrentTab] = useAtom(currentTabAtom);
   const [fenError, setFenError] = useState("");
 
   const [save, setSave] = useState(false);
@@ -75,6 +74,15 @@ export default function ImportModal({
     if (!loading) setImportType(type);
   }
 
+  /** Opens the imported game or position in a new analysis tab. */
+  function openTree(name: string, tree: TreeState, gameOrigin: GameOrigin = { kind: "none" }) {
+    const value = genID();
+    sessionStorage.setItem(value, JSON.stringify({ version: 0, state: tree }));
+    setTabs((prev) => [...prev, { name, value, type: "analysis", gameOrigin }]);
+    setActiveTab(value);
+    return value;
+  }
+
   function openPosition(position: string, editingMode: boolean) {
     const res = parseFen(position.trim());
     if (res.isErr) {
@@ -83,25 +91,11 @@ export default function ImportModal({
     }
     setFenError("");
     const parsedFen = makeFen(res.value);
-    const currentTab = store.get(tabsAtom).find((tab) => tab.value === importTab?.value);
-    if (!currentTab || currentTab.type !== "new") return;
     const tree = defaultTree(parsedFen);
     tree.headers.fen = parsedFen;
-    sessionStorage.setItem(currentTab.value, JSON.stringify({ version: 0, state: tree }));
-    store.set(boardEditingFamily(currentTab.value), editingMode);
-    store.set(tabsAtom, (tabs) =>
-      tabs.map((tab) =>
-        tab.value === currentTab.value
-          ? {
-              ...tab,
-              name: t("Home.Card.AnalysisBoard.Title"),
-              gameOrigin: { kind: "none" },
-              type: "analysis",
-            }
-          : tab,
-      ),
-    );
     setOpenModal(false);
+    const id = openTree(t("Home.Card.AnalysisBoard.Title"), tree);
+    store.set(boardEditingFamily(id), editingMode);
   }
 
   async function handleSubmit() {
@@ -142,18 +136,10 @@ export default function ImportModal({
           }
           const tree = await parsePGN(input);
           const originKind = (await isInTempDir(fileInfo.path)) ? "temp_file" : "file";
-          setCurrentTab((prev) => {
-            sessionStorage.setItem(prev.value, JSON.stringify({ version: 0, state: tree }));
-            return {
-              ...prev,
-              name: getGameName(tree.headers),
-              gameOrigin: {
-                kind: originKind,
-                file: fileInfo,
-                gameNumber: 0,
-              },
-              type: "analysis",
-            };
+          openTree(getGameName(tree.headers), tree, {
+            kind: originKind,
+            file: fileInfo,
+            gameNumber: 0,
           });
 
           if (fileInfo?.path) {
@@ -183,17 +169,7 @@ export default function ImportModal({
       }
 
       const tree = await parsePGN(pgn);
-      setCurrentTab((prev) => {
-        sessionStorage.setItem(prev.value, JSON.stringify({ version: 0, state: tree }));
-        return {
-          ...prev,
-          name: getGameName(tree.headers),
-          gameOrigin: {
-            kind: "none",
-          },
-          type: "analysis",
-        };
-      });
+      openTree(getGameName(tree.headers), tree);
     } else if (importType === "FEN") {
       openPosition(fen, false);
     }

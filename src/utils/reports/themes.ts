@@ -22,7 +22,15 @@ export const THEMES = [
 ] as const;
 export type Theme = (typeof THEMES)[number];
 
-const value: Record<Role, number> = { king: 0, queen: 9, rook: 5, bishop: 3, knight: 3, pawn: 1 };
+/** Usual piece values, to compare material. */
+export const pieceValue: Record<Role, number> = {
+    king: 0,
+    queen: 9,
+    rook: 5,
+    bishop: 3,
+    knight: 3,
+    pawn: 1,
+};
 
 function play(fen: string, uci: string | undefined) {
     if (!uci) return null;
@@ -44,12 +52,12 @@ function canRecapture(pos: Chess, square: Square) {
 }
 
 /** A capture that wins material: an undefended piece, or one worth more than the capturer. */
-function winsMaterial(fen: string, uci: string | undefined) {
+export function winsMaterial(fen: string, uci: string | undefined) {
     const p = play(fen, uci);
-    if (!p?.capture || !p.mover || value[p.capture] < 3) return false;
-    const gain = value[p.capture];
+    if (!p?.capture || !p.mover || pieceValue[p.capture] < 3) return false;
+    const gain = pieceValue[p.capture];
     p.pos.play(p.move);
-    return !canRecapture(p.pos, p.move.to) || gain > value[p.mover];
+    return !canRecapture(p.pos, p.move.to) || gain > pieceValue[p.mover];
 }
 
 type Move = Pick<

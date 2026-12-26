@@ -40,7 +40,7 @@ import {
     masterOptionsSchema,
 } from "@/utils/lichess/explorer";
 import { getWinChance, normalizeScore } from "@/utils/score";
-import { genID, type Tab, tabSchema } from "@/utils/tabs";
+import { HOME_TAB, type Tab, tabSchema, withHome } from "@/utils/tabs";
 import { getEnginesDir } from "../utils/directories";
 import type { Session } from "../utils/session";
 import { createAsyncZodStorage, createZodStorage } from "./utils";
@@ -65,15 +65,6 @@ const zodArray = <Input, Output>(itemSchema: z.ZodType<Output, z.ZodTypeDef, Inp
 
 // Tabs
 
-const firstTab: Tab = {
-    name: "Tab.NewTab",
-    value: genID(),
-    type: "new",
-    gameOrigin: {
-        kind: "none",
-    },
-};
-
 // Tabs of the removed Puzzles section open as Train tabs.
 try {
     const stored = sessionStorage.getItem("tabs");
@@ -86,16 +77,26 @@ try {
 
 // Read at once: a page without the tab bar (Games) can add a tab before anything
 // subscribes, and would otherwise replace the stored tabs.
-export const tabsAtom = atomWithStorage<Tab[]>(
+const storedTabsAtom = atomWithStorage<Tab[]>(
     "tabs",
-    [firstTab],
+    [HOME_TAB],
     createZodStorage(z.array(tabSchema), sessionStorage),
     { getOnInit: true },
 );
 
+/** The open tabs, Home always among them. */
+export const tabsAtom = atom(
+    (get) => withHome(get(storedTabsAtom)),
+    (get, set, update: Tab[] | ((tabs: Tab[]) => Tab[])) =>
+        set(
+            storedTabsAtom,
+            withHome(typeof update === "function" ? update(withHome(get(storedTabsAtom))) : update),
+        ),
+);
+
 export const activeTabAtom = atomWithStorage<string | null>(
     "activeTab",
-    firstTab.value,
+    HOME_TAB.value,
     createJSONStorage(() => sessionStorage),
 );
 

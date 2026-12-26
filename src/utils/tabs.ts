@@ -69,6 +69,19 @@ export const tabSchema = z.object({
 export type GameOrigin = z.infer<typeof gameOriginSchema>;
 export type Tab = z.infer<typeof tabSchema>;
 
+/** Always open and always first: the page every other tab is started from. */
+export const HOME_TAB: Tab = {
+    name: "SideBar.Home",
+    value: "home",
+    type: "new",
+    gameOrigin: { kind: "none" },
+};
+
+/** Keeps Home first, once, whatever was stored, closed or dragged. */
+export function withHome(tabs: Tab[]): Tab[] {
+    return [HOME_TAB, ...tabs.filter((tab) => tab.type !== "new")];
+}
+
 export function getTabFile(tab?: Tab | null): FileMetadata | undefined {
     if (!tab) return undefined;
     if (tab.gameOrigin.kind === "file" || tab.gameOrigin.kind === "temp_file") {
@@ -143,20 +156,7 @@ export async function createTab({
         sessionStorage.setItem(id, JSON.stringify({ version: 0, state: tree }));
     }
 
-    setTabs((prev) => {
-        const nextTab = {
-            ...tab,
-            value: id,
-            gameOrigin: gameOrigin ?? { kind: "none" },
-        };
-        if (
-            prev.length === 0 ||
-            (prev.length === 1 && prev[0].type === "new" && tab.type !== "new")
-        ) {
-            return [nextTab];
-        }
-        return [...prev, nextTab];
-    });
+    setTabs((prev) => [...prev, { ...tab, value: id, gameOrigin: gameOrigin ?? { kind: "none" } }]);
     setActiveTab(id);
     return id;
 }

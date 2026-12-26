@@ -34,7 +34,7 @@ import { useGameWatch } from "@/utils/accounts/useGameWatch";
 import { useStartupSync } from "@/utils/accounts/useStartupSync";
 import { useSteadyRefresh } from "@/utils/steadyRefresh";
 import { openFile } from "@/utils/files";
-import { createTab } from "@/utils/tabs";
+import { useOpenHome } from "@/components/tabs/useOpenHome";
 
 type MenuGroup = {
   label: string;
@@ -120,14 +120,7 @@ function RootLayout() {
     }
   }, [navigate, setActiveTab, setTabs, t]);
 
-  const createNewTab = useCallback(() => {
-    navigate({ to: "/" });
-    createTab({
-      tab: { name: t("Tab.NewTab"), type: "new" },
-      setTabs,
-      setActiveTab,
-    });
-  }, [navigate, setActiveTab, setTabs, t]);
+  const createNewTab = useOpenHome();
 
   const openSettings = useCallback(async () => {
     navigate({ to: "/settings" });

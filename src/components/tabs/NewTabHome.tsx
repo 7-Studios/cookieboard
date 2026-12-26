@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DatabaseViewer } from "@/components/home/DatabaseViewer";
 import { activeTabAtom, tabsAtom } from "@/state/atoms";
-import type { Tab } from "@/utils/tabs";
+import { createTab, type Tab } from "@/utils/tabs";
 import { MiniBoard } from "../databases/gameCard/GameParts";
 import { IconBoard } from "../icons/IconBoard";
 import CreateRepertoireModal from "./CreateRepertoireModal";
@@ -15,7 +15,8 @@ import classes from "./NewTabHome.module.css";
 /** Decoration of the Play card: the Scotch Game after 4. Nxd4. */
 const SCOTCH = "r1bqkbnr/pppp1ppp/2n5/8/3NP3/8/PPP2PPP/RNBQKB1R";
 
-export default function NewTabHome({ id }: { id: string }) {
+/** Home: starts games, boards and training in their own tabs, with the player's games below. */
+export default function NewTabHome() {
   const { t } = useTranslation();
 
   const [openModal, setOpenModal] = useState(false);
@@ -23,15 +24,14 @@ export default function NewTabHome({ id }: { id: string }) {
   const [tabs, setTabs] = useAtom(tabsAtom);
   const setActiveTab = useSetAtom(activeTabAtom);
 
-  /** Turns this tab into the chosen one. */
-  const become = (type: Tab["type"], name: string) =>
-    setTabs((prev) => prev.map((tab) => (tab.value === id ? { ...tab, type, name } : tab)));
+  const openTab = (type: Tab["type"], name: string) =>
+    void createTab({ tab: { type, name }, setTabs, setActiveTab });
 
   const openTrain = () => {
-    // One Train tab: go to the open one instead of turning this tab into another.
-    const open = tabs.find((tab) => tab.type === "train" && tab.value !== id);
+    // One Train tab: go to the open one instead of starting another.
+    const open = tabs.find((tab) => tab.type === "train");
     if (open) setActiveTab(open.value);
-    else become("train", t("Train.TabName"));
+    else openTab("train", t("Train.TabName"));
   };
 
   const tiles = [
@@ -39,7 +39,7 @@ export default function NewTabHome({ id }: { id: string }) {
       icon: <IconBoard size={24} stroke={1.8} />,
       title: t("Home.Card.AnalysisBoard.Title"),
       description: t("Home.Card.AnalysisBoard.Desc"),
-      onClick: () => become("analysis", t("Home.Card.AnalysisBoard.Title")),
+      onClick: () => openTab("analysis", t("Home.Card.AnalysisBoard.Title")),
     },
     {
       icon: <IconBarbell size={24} stroke={1.8} />,
@@ -78,7 +78,7 @@ export default function NewTabHome({ id }: { id: string }) {
             <Button
               size="md"
               leftSection={<IconPlayerPlay size={18} />}
-              onClick={() => become("play", t("Home.NewGame"))}
+              onClick={() => openTab("play", t("Home.NewGame"))}
             >
               {t("Home.NewGame")}
             </Button>

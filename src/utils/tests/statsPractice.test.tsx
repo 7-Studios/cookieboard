@@ -4,7 +4,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { StatsPractice } from "@/components/home/PersonalCardPanels/StatsPractice";
-import { errorKey, solvedErrorsAtom } from "@/utils/accounts/practice";
+import { errorKey, reviewsAtom } from "@/utils/accounts/practice";
 import type { Example } from "@/utils/accounts/weaknesses";
 import { playMoveSound } from "@/utils/sound";
 
@@ -16,6 +16,11 @@ vi.mock("@/chessground/Chessground", () => ({
   },
 }));
 vi.mock("@/utils/sound", () => ({ playMoveSound: vi.fn<() => void>() }));
+const saved = vi.hoisted(() => ({ report: null as unknown }));
+vi.mock("@/utils/reports/files", () => ({
+  reportFiles: async () => (saved.report ? ["report"] : []),
+  readReport: async () => saved.report,
+}));
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
@@ -44,7 +49,7 @@ const click = (label: string) => act(() => buttons(label)[0].click());
 let root: Root;
 let store: ReturnType<typeof createStore>;
 const show = (pool: Example[]) =>
-  act(() =>
+  act(async () =>
     root.render(
       <Provider store={store}>
         <MantineProvider env="test">
@@ -69,6 +74,7 @@ beforeEach(() => {
     },
   );
   localStorage.clear();
+  saved.report = null;
   root = createRoot(document.body.appendChild(document.createElement("div")));
   store = createStore();
   vi.useFakeTimers();
@@ -81,26 +87,26 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test("moves sound, a wrong one goes back, and the right one is remembered as solved", () => {
+test("moves sound, a wrong one goes back, and the right one is remembered as solved", async () => {
   const first = error("a", 1);
-  show([first]);
+  await show([first]);
   drop("a2", "a3");
   expect(playMoveSound).toHaveBeenLastCalledWith("a3", { live: true });
   expect(board.fen).not.toBe(fen);
   act(() => void vi.advanceTimersByTime(1000));
   expect(board.fen).toBe(fen);
-  expect(store.get(solvedErrorsAtom)).toEqual({});
+  expect(store.get(reviewsAtom)).toEqual({});
   drop("f3", "e5");
   expect(playMoveSound).toHaveBeenLastCalledWith("Nxe5", { live: true });
-  expect(store.get(solvedErrorsAtom)[errorKey(first)]).toBeGreaterThan(0);
+  expect(store.get(reviewsAtom)[errorKey(first)].hits).toBe(1);
 });
 
-test("seeing the answer doesn't solve the position, and new errors join the next list", () => {
-  show([error("a", 1)]);
+test("seeing the answer doesn't solve the position, and new errors join the next list", async () => {
+  await show([error("a", 1)]);
   click("Weak.Practice.Show");
-  expect(store.get(solvedErrorsAtom)).toEqual({});
+  expect(store.get(reviewsAtom)).toEqual({});
   // A game analysed meanwhile adds an error; the list on screen stays.
-  show([error("a", 1), error("b", 2)]);
+  await show([error("a", 1), error("b", 2)]);
   expect(buttons("Weak.Practice.Position")).toHaveLength(1);
   click("Weak.Practice.Next");
   expect(document.body.textContent).toContain("Weak.Practice.OneFresh");
@@ -108,20 +114,55 @@ test("seeing the answer doesn't solve the position, and new errors join the next
   expect(buttons("Weak.Practice.Position")).toHaveLength(2);
 });
 
-test("a position can be tried again after a wrong move, the answer or the solution", () => {
+test("a position can be tried again after a wrong move, the answer or the solution", async () => {
   const first = error("a", 1);
-  show([first]);
+  await show([first]);
   drop("a2", "a3");
   click("Weak.Practice.Retry");
   expect(board.fen).toBe(fen);
   click("Weak.Practice.Show");
   click("Weak.Practice.Retry");
   drop("f3", "e5");
-  expect(store.get(solvedErrorsAtom)[errorKey(first)]).toBeGreaterThan(0);
+  expect(store.get(reviewsAtom)[errorKey(first)].hits).toBe(1);
   expect(board.fen).not.toBe(fen);
   click("Weak.Practice.Retry");
   expect(board.fen).toBe(fen);
   // Seeing the answer now doesn't take the solution back.
   click("Weak.Practice.Show");
   expect(document.querySelector('[data-mark="solved"]')).not.toBeNull();
+});
+
+test("a forced line goes on with the opponent's reply, and the error is explained on the board", async () => {
+  // 1. Re8+ Rxe8 2. Rxe8# from here; the game's a3 let Black mate instead.
+  const mate = "3r2k1/5ppp/8/8/8/8/4RPPP/4R1K1 w - - 0 1";
+  const first = {
+    ...error("mate", 1),
+    ply: 1,
+    fen: mate,
+    uci: "h2h3",
+    san: "h3",
+    best: "e2e8",
+    bestSan: "Re8+",
+  };
+  const line = (value: object, uciMoves: string[]) => ({ best: [{ score: { value }, uciMoves }] });
+  saved.report = {
+    classified: [{ uci: "h2h3", bestUci: "e2e8", ply: 1 }],
+    analysis: [
+      line({ type: "mate", value: 2 }, ["e2e8", "d8e8", "e1e8"]),
+      line({ type: "cp", value: 0 }, ["g8f8"]),
+    ],
+  };
+  await show([first]);
+  drop("e2", "e8");
+  expect(document.body.textContent).toContain("Weak.Practice.KeepGoing");
+  act(() => void vi.advanceTimersByTime(1000));
+  expect(playMoveSound).toHaveBeenLastCalledWith("Rxe8", { live: true });
+  drop("e1", "e8");
+  expect(document.body.textContent).toContain("Weak.Practice.LineDone");
+  expect(document.body.textContent).toContain("Weak.Why.MissesMate");
+  click("Weak.Why.Watch");
+  act(() => void vi.advanceTimersByTime(1000));
+  expect(playMoveSound).toHaveBeenLastCalledWith("Rxe8", { live: true });
+  click("Weak.Why.Back");
+  expect(board.fen).toContain("4R1k1");
 });

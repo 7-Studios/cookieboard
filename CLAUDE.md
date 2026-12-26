@@ -61,11 +61,12 @@ Bump the version in `package.json`, `src-tauri/Cargo.toml` and `Cargo.lock`, pus
 - `src/routes/__root.tsx` — app shell (AppShell, left nav width, custom title bar on Windows/Linux, menus)
 - `src/components/Sidebar.tsx` — chess.com-style left navigation (collapsible, `sidebarCollapsedAtom`)
 - `src/components/TopBar.tsx` — custom title bar (Windows/Linux only; macOS uses the native one)
-- `src/components/tabs/` — game tabs (pills), the new-tab home (`NewTabHome.tsx`) and `BoardsPage.tsx` (two panes: `#left` board, `#topRight` panel)
+- `src/components/tabs/` — game tabs (pills), Home (`NewTabHome.tsx`; `HOME_TAB` is always open and first, kept so by `tabsAtom`) and `BoardsPage.tsx` (two panes: `#left` board, `#topRight` panel)
 - `src/components/boards/BoardPanel.tsx` — the single card beside every board (`PanelContent`, `PanelScroll`, `PanelMoves`); labelled actions sit under the board (`BoardControls.tsx`)
 - `src/components/boards/BoardAnalysis.tsx` — analysis tabs: Review, Engines, Explore and the ⋯ menu. Review is `panels/analysis/report/GameReview.tsx` (summary, own mistakes, every move, full report)
 - `src/components/boards/PlaySetup.tsx` — "Play the computer"; the strength of each level is in `src/utils/botLevels.ts`, tuned by matches between neighboring levels (`mistake_chance` is handled in `src-tauri/src/game.rs`)
 - `src/components/home/GamesPage.tsx` — Games (`/games`): `DatabaseViewer.tsx` (filters, days), `GameRow.tsx` and its chart `GameCurve.tsx`; `src/components/home/AccountStats.tsx` — Stats (`/accounts`), overview in `PersonalCardPanels/StatsOverview.tsx`; accounts and the analysis queue open in a drawer, or alone from the sidebar (`?view=manage`, `?view=add`)
+- `src/components/home/MistakesPage.tsx` — Your mistakes (`/practice`), also started from Stats: `PersonalCardPanels/StatsPractice.tsx` (the exercise), `src/utils/accounts/practice.ts` (reviews after 3 and 7 days, learned at the third time) and `practiceLines.ts` (why the move was an error and the follow-up moves, read from the saved report; without one the exercise still works)
 - `src/styles/theme.ts` — Mantine theme (`createCookieTheme`, `cookieCssVariablesResolver`)
 - `src/styles/global.css` — `--cb-*` tokens, Outfit `@font-face`
 - `src/assets/fonts/Outfit-Variable.ttf` — bundled font (OFL 1.1), no CDN

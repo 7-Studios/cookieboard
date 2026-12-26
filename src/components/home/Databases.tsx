@@ -14,40 +14,30 @@ import { IconDatabaseOff } from "@tabler/icons-react";
 import { useAtomValue } from "jotai";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import useSWR from "swr";
 import { notifications } from "@mantine/notifications";
+import {
+  getSessionUsername,
+  sessionOwner,
+  useAccountGames,
+} from "@/utils/accounts/useAccountGames";
 import { useAccountSync } from "@/utils/accounts/useAccountSync";
-import type { PlayerGameInfo } from "@/bindings";
-import { commands, events } from "@/bindings";
+import { events } from "@/bindings";
 import { sessionsAtom } from "@/state/atoms";
-
-import { getDatabases } from "@/utils/db";
-import type { Session } from "@/utils/session";
-import { unwrap } from "@/utils/unwrap";
 import AccountStats from "./AccountStats";
-
-function getSessionUsername(session: Session): string {
-  const username = session.lichess?.account.username || session.chessCom?.username;
-  if (username === undefined) {
-    throw new Error("Session does not have a username");
-  }
-  return username;
-}
 
 function Databases({ onAccounts }: { onAccounts: () => void }) {
   const { t } = useTranslation();
   const sessions = useAtomValue(sessionsAtom);
-  const owner = (session: Session) => session.player || getSessionUsername(session);
-  const players = Array.from(new Set(sessions.map(owner)));
+  const players = Array.from(new Set(sessions.map(sessionOwner)));
   const [selection, setName] = useState("");
   const name = players.includes(selection) ? selection : players[0];
-  const { data: databases, error: dbError, mutate } = useSWR("databases", getDatabases);
+  const { databases, data: personalInfo, isLoading, error, mutate } = useAccountGames(name);
   const syncAccount = useAccountSync();
   const [refreshing, setRefreshing] = useState(false);
   const refresh = async () => {
     setRefreshing(true);
     try {
-      for (const session of sessions.filter((s) => owner(s) === name)) {
+      for (const session of sessions.filter((s) => sessionOwner(s) === name)) {
         const title = getSessionUsername(session);
         const type = session.chessCom ? "chesscom" : "lichess";
         const filename = `${title}_${type}.duckdb`.toLowerCase();
@@ -70,33 +60,6 @@ function Databases({ onAccounts }: { onAccounts: () => void }) {
       setRefreshing(false);
     }
   };
-  const sources = sessions
-    .filter((s) => owner(s) === name)
-    .flatMap((session) => {
-      const player = getSessionUsername(session);
-      const site = session.chessCom ? "Chess.com" : "Lichess";
-      const filename = player + (session.chessCom ? "_chesscom.duckdb" : "_lichess.duckdb");
-      const db = databases?.find((d) => d.filename.toLowerCase() === filename.toLowerCase());
-      return db?.type === "success" ? [{ file: db.file, player, site, count: db.game_count }] : [];
-    });
-  const {
-    data: personalInfo,
-    isLoading,
-    error,
-  } = useSWR(
-    databases && name ? ["accountStats", name, sources] : null,
-    () =>
-      Promise.all(
-        sources.map(async (source) => {
-          const info: PlayerGameInfo = unwrap(
-            await commands.getPlayersGameInfo(source.file, source.player, true),
-          );
-          return { ...source, games: info.site_stats_data.flatMap((group) => group.data) };
-        }),
-      ),
-    { revalidateOnFocus: false },
-  );
-
   const [progress, setProgress] = useState(0);
   useEffect(() => {
     const unlisten = events.databaseProgress.listen((e) => {
@@ -110,7 +73,7 @@ function Databases({ onAccounts }: { onAccounts: () => void }) {
 
   return (
     <>
-      {(isLoading || (!databases && !dbError)) && (
+      {isLoading && (
         <Paper
           h="100%"
           shadow="sm"
@@ -136,10 +99,8 @@ function Databases({ onAccounts }: { onAccounts: () => void }) {
           </Center>
         </Paper>
       )}
-      {(error || dbError) && (
-        <Text ta="center">
-          {t("Home.Databases.ErrorLoading", { error: String(error || dbError) })}
-        </Text>
+      {error && (
+        <Text ta="center">{t("Home.Databases.ErrorLoading", { error: String(error) })}</Text>
       )}
       {personalInfo &&
         (personalInfo.length === 0 ? (

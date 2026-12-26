@@ -10,10 +10,11 @@ import {
   IconCpu,
   IconDownload,
   IconFiles,
+  IconHome,
   IconLayoutSidebarLeftCollapse,
   IconLayoutSidebarLeftExpand,
-  IconPlayerPlay,
   IconSettings,
+  IconTargetArrow,
   IconUserCircle,
 } from "@tabler/icons-react";
 import {
@@ -34,7 +35,7 @@ import { useAppUpdate } from "@/utils/useAppUpdate";
 import { CookieBoardLogo } from "./CookieBoardLogo";
 import { isManagingAccounts } from "./home/accountsView";
 import { IconBoard } from "./icons/IconBoard";
-import { useOpenNewTab } from "./tabs/useOpenNewTab";
+import { useOpenHome } from "./tabs/useOpenHome";
 import classes from "./Sidebar.module.css";
 
 type NavIcon = Icon | typeof IconBoard;
@@ -217,14 +218,16 @@ function UpdateButton({ collapsed }: { collapsed: boolean }) {
 }
 
 /** The area the open page or tab belongs to. */
-function useActiveArea(): "play" | "analyze" | "games" | "train" | null {
+function useActiveArea(): "home" | "analyze" | "games" | "train" | null {
   const match = useMatchRoute();
   const tab = useAtomValue(currentTabAtom);
   if (match({ to: "/games" }) || match({ to: "/databases", fuzzy: true })) return "games";
   if (!match({ to: "/" })) return null;
   switch (tab?.type) {
+    case "new":
+    // Games against the computer are started from Home.
     case "play":
-      return "play";
+      return "home";
     case "train":
       return "train";
     case "analysis":
@@ -243,7 +246,7 @@ export function SideBar({ brand }: { brand: boolean }) {
   const tabs = useAtomValue(tabsAtom);
   const setTabs = useSetAtom(tabsAtom);
   const [activeTab, setActiveTab] = useAtom(activeTabAtom);
-  const openNewTab = useOpenNewTab();
+  const openHome = useOpenHome();
   const area = useActiveArea();
   const match = useMatchRoute();
   // Both live at /accounts; the search says which one is open.
@@ -253,7 +256,7 @@ export function SideBar({ brand }: { brand: boolean }) {
   const onAccounts = match({ to: "/accounts" }) !== false;
 
   /** Goes to an open tab of this kind (the active one, else the last one) or opens a new one. */
-  const openTab = (type: "play" | "analysis" | "train", name: string) => {
+  const openTab = (type: "analysis" | "train", name: string) => {
     void navigate({ to: "/" });
     const fits = (tab: Tab) =>
       tab.type === type && (type !== "analysis" || tab.gameOrigin.kind !== "database");
@@ -268,7 +271,7 @@ export function SideBar({ brand }: { brand: boolean }) {
     <div className={cx(classes.root, { [classes.collapsed]: collapsed })}>
       {brand && (
         <AppShellSection>
-          <Link to="/" onClick={openNewTab} className={classes.brand} aria-label="CookieBoard">
+          <Link to="/" onClick={openHome} className={classes.brand} aria-label="CookieBoard">
             <CookieBoardLogo size={collapsed ? 34 : 32} />
             {!collapsed && <span className={classes.brandName}>CookieBoard</span>}
           </Link>
@@ -278,11 +281,11 @@ export function SideBar({ brand }: { brand: boolean }) {
       <AppShellSection grow className={classes.nav}>
         <HistoryButtons collapsed={collapsed} />
         <NavAction
-          icon={IconPlayerPlay}
-          label={t("SideBar.Play")}
+          icon={IconHome}
+          label={t("SideBar.Home")}
           collapsed={collapsed}
-          active={area === "play"}
-          onClick={() => openTab("play", t("Home.NewGame"))}
+          active={area === "home"}
+          onClick={openHome}
         />
         <NavAction
           icon={IconBoard}
@@ -304,6 +307,12 @@ export function SideBar({ brand }: { brand: boolean }) {
           collapsed={collapsed}
           active={area === "train"}
           onClick={() => openTab("train", t("Train.TabName"))}
+        />
+        <NavLink
+          url="/practice"
+          icon={IconTargetArrow}
+          label={t("SideBar.Mistakes")}
+          collapsed={collapsed}
         />
         <NavLink
           url="/accounts"

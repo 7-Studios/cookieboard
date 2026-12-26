@@ -1,0 +1,54 @@
+import { useAtomValue } from "jotai";
+import useSWR from "swr";
+import { commands } from "@/bindings";
+import { sessionsAtom } from "@/state/atoms";
+import { getDatabases } from "@/utils/db";
+import type { Session } from "@/utils/session";
+import { unwrap } from "@/utils/unwrap";
+
+export function getSessionUsername(session: Session): string {
+    const username = session.lichess?.account.username || session.chessCom?.username;
+    if (username === undefined) {
+        throw new Error("Session does not have a username");
+    }
+    return username;
+}
+
+export const sessionOwner = (session: Session) => session.player || getSessionUsername(session);
+
+/** The downloaded games of every account, or of `owner`'s accounts only. */
+export function useAccountGames(owner?: string) {
+    const sessions = useAtomValue(sessionsAtom);
+    const { data: databases, error: dbError, mutate } = useSWR("databases", getDatabases);
+    const sources = sessions
+        .filter((s) => owner === undefined || sessionOwner(s) === owner)
+        .flatMap((session) => {
+            const player = getSessionUsername(session);
+            const site = session.chessCom ? "Chess.com" : "Lichess";
+            const filename = player + (session.chessCom ? "_chesscom.duckdb" : "_lichess.duckdb");
+            const db = databases?.find((d) => d.filename.toLowerCase() === filename.toLowerCase());
+            return db?.type === "success"
+                ? [{ file: db.file, player, site, count: db.game_count }]
+                : [];
+        });
+    const { data, isLoading, error } = useSWR(
+        databases ? ["accountStats", sources] : null,
+        () =>
+            Promise.all(
+                sources.map(async (source) => {
+                    const info = unwrap(
+                        await commands.getPlayersGameInfo(source.file, source.player, true),
+                    );
+                    return { ...source, games: info.site_stats_data.flatMap((g) => g.data) };
+                }),
+            ),
+        { revalidateOnFocus: false },
+    );
+    return {
+        databases,
+        data,
+        isLoading: isLoading || (!databases && !dbError),
+        error: error || dbError,
+        mutate,
+    };
+}

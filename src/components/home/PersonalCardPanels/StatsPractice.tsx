@@ -1,22 +1,23 @@
 import type { Key } from "@lichess-org/chessground/types";
 import { Button, CloseButton, Modal } from "@mantine/core";
 import {
+  IconArrowBackUp,
   IconArrowRight,
   IconBulb,
   IconCheck,
+  IconChevronLeft,
   IconClock,
   IconExternalLink,
+  IconPlayerPlay,
   IconRefresh,
   IconX,
 } from "@tabler/icons-react";
-import { makeSquare, parseSquare, parseUci, type NormalMove } from "chessops";
-import { normalizeMove } from "chessops/chess";
+import { makeSquare, parseSquare, parseUci } from "chessops";
 import { chessgroundDests, chessgroundMove } from "chessops/compat";
-import { makeFen } from "chessops/fen";
-import { makeSan } from "chessops/san";
 import { useAtom, useAtomValue } from "jotai";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import useSWRImmutable from "swr/immutable";
 import { Chessground } from "@/chessground/Chessground";
 import { BoardBadge } from "@/components/boards/BoardBadge";
 import { formatClock } from "@/components/boards/Clock";
@@ -25,48 +26,35 @@ import { ClassificationIcon } from "@/components/icons/classification/Classifica
 import { moveHighlightAtom, showCoordinatesAtom, showDestsAtom } from "@/state/atoms";
 import boardClasses from "@/styles/Chessboard.module.css";
 import {
+  daysLeft,
   errorKey,
   PRACTICE_SIZE,
   practiceProgress,
-  solvedErrorsAtom,
+  type Review,
+  type Reviews,
+  reviewsAtom,
+  solve,
 } from "@/utils/accounts/practice";
+import {
+  afterBest,
+  afterMove,
+  errorReport,
+  type FollowUp,
+  followUps,
+  isBest,
+  type Step,
+  whyWrong,
+} from "@/utils/accounts/practiceLines";
 import type { Example } from "@/utils/accounts/weaknesses";
 import { positionFromFen } from "@/utils/chessops";
 import { CLASSIFICATIONS, type Classification } from "@/utils/classification/types";
 import { formatDayMonthYear } from "@/utils/format";
+import { explainMove } from "@/utils/reports/coach";
+import type { GameReport } from "@/utils/reports/format";
 import { playMoveSound } from "@/utils/sound";
+import { PracticeTrack } from "./PracticeTrack";
 import styles from "./StatsPractice.module.css";
-
-/** Whether `move` from `fen` is the engine's best move (compared as SAN, so castling notations agree). */
-export function isBest(fen: string, move: NormalMove, best: string | null) {
-  const [pos] = positionFromFen(fen);
-  const target = best ? parseUci(best) : undefined;
-  if (!pos || !target) return false;
-  const played = normalizeMove(pos, move);
-  if (!pos.isLegal(played)) return false;
-  return makeSan(pos.clone(), played) === makeSan(pos.clone(), normalizeMove(pos, target));
-}
-
-/** The position after `move`, with the move's name and squares for the board to mark. */
-export function afterMove(fen: string, move: NormalMove) {
-  const [pos] = positionFromFen(fen);
-  if (!pos) return null;
-  const played = normalizeMove(pos, move) as NormalMove;
-  if (!pos.isLegal(played)) return null;
-  // Castling is a king-to-rook move in chessops; the badge belongs where the king lands.
-  const san = makeSan(pos.clone(), played);
-  const rank = played.to & ~7;
-  const to = san.startsWith("O-O-O") ? rank + 2 : san.startsWith("O-O") ? rank + 6 : played.to;
-  const from = played.from;
-  pos.play(played);
-  return { fen: makeFen(pos.toSetup()), turn: pos.turn, check: pos.isCheck(), san, from, to };
-}
-
-/** The position after the engine's best move, with that move for the board to mark. */
-export function afterBest(fen: string, best: string | null) {
-  const move = best ? parseUci(best) : undefined;
-  return move && "from" in move ? afterMove(fen, move) : null;
-}
+import { useReviewText, useWhyText } from "./practiceText";
 
 /** The player's clock at the error, in seconds: clocks[k] is read after their move k + 1. */
 export function clockAt({ game, ply }: Pick<Example, "game" | "ply">) {
@@ -75,6 +63,9 @@ export function clockAt({ game, ply }: Pick<Example, "game" | "ply">) {
 
 /** How long a wrong move stays on the board before the piece goes back. */
 const WRONG_MOVE_MS = 700;
+/** Before the opponent's reply, and between the moves of a line played on the board. */
+const REPLY_MS = 700;
+const LINE_MS = 900;
 
 type Mark = "solved" | "shown";
 interface Run {
@@ -84,43 +75,74 @@ interface Run {
 }
 
 /** The next errors to train, or the last ones solved when none is left (or on request). */
-function startRun(pool: Example[], solved: Record<string, number>, review = false): Run {
-  const { pending, done } = practiceProgress(pool, solved);
+function startRun(pool: Example[], reviews: Reviews, review = false): Run {
+  const { pending, done } = practiceProgress(pool, reviews);
   return {
     items: (review || !pending.length ? done : pending).slice(0, PRACTICE_SIZE),
     known: new Set([...pending, ...done].map(errorKey)),
   };
 }
 
-/**
- * Replays the player's own errors: find the move the engine preferred. Solved errors are
- * remembered and leave the next runs. `pool` may grow while games are analysed; the run on
- * screen stays as it is and the new errors join the next one.
- */
-export function StatsPractice({
-  pool,
-  onClose,
-  onOpen,
-}: {
+interface PracticeProps {
   pool: Example[];
   onClose: () => void;
   onOpen: (e: Example) => void;
+}
+
+/** The practice over the page it was started from. */
+export function StatsPractice({ pool, onClose, onOpen }: PracticeProps) {
+  const { t } = useTranslation();
+  const reviews = useAtomValue(reviewsAtom);
+  if (!practiceProgress(pool, reviews).total) return null;
+  return (
+    <Modal
+      opened
+      onClose={onClose}
+      size="auto"
+      radius="lg"
+      padding="lg"
+      withCloseButton={false}
+      aria-label={t("Weak.Practice.Heading")}
+    >
+      <PracticeRun pool={pool} onClose={onClose} onOpen={onOpen} />
+    </Modal>
+  );
+}
+
+/**
+ * Replays the player's own errors: find the move the engine preferred. Solved errors come
+ * back for review some days later until they are learned (see `solve`). `pool` may grow while
+ * games are analysed; the run on screen stays as it is and the new errors join the next one.
+ */
+export function PracticeRun({
+  pool,
+  onClose,
+  onOpen,
+  page = false,
+}: PracticeProps & {
+  /** Fills a page of its own, with a way back instead of a close button. */
+  page?: boolean;
 }) {
   const { t } = useTranslation();
-  const [solved, setSolved] = useAtom(solvedErrorsAtom);
-  const [run, setRun] = useState(() => startRun(pool, solved));
+  const reviewText = useReviewText();
+  const [reviews, setReviews] = useAtom(reviewsAtom);
+  const [run, setRun] = useState(() => startRun(pool, reviews));
   const [marks, setMarks] = useState<Record<string, Mark>>({});
+  /** Positions with a wrong move in this run: solving them starts their reviews over. */
+  const [missed, setMissed] = useState<Record<string, true>>({});
   // One past the last position shows the summary.
   const [index, setIndex] = useState(0);
   const { items } = run;
   const item = items[index] as Example | undefined;
-  const { pending, done, total } = practiceProgress(pool, solved);
+  const progress = practiceProgress(pool, reviews);
+  const { pending, done, learned, total } = progress;
   const count = items.filter((e) => marks[errorKey(e)] === "solved").length;
   const fresh = pending.filter((e) => !run.known.has(errorKey(e))).length;
 
   const start = (review = false) => {
-    setRun(startRun(pool, solved, review));
+    setRun(startRun(pool, reviews, review));
     setMarks({});
+    setMissed({});
     setIndex(0);
   };
   const next = () => {
@@ -131,8 +153,14 @@ export function StatsPractice({
   const mark = (e: Example, value: Mark) => {
     const key = errorKey(e);
     // Trying a solved position again, or seeing its answer, leaves it solved.
-    setMarks((m) => (m[key] === "solved" ? m : { ...m, [key]: value }));
-    if (value === "solved") setSolved((s) => ({ ...s, [key]: s[key] ?? Date.now() }));
+    if (marks[key] === "solved") return;
+    const clean = !missed[key] && marks[key] !== "shown";
+    setMarks((m) => ({ ...m, [key]: value }));
+    setReviews((all) => {
+      if (value === "solved") return { ...all, [key]: solve(all[key], clean) };
+      const { [key]: _, ...others } = all;
+      return others;
+    });
   };
 
   if (!items.length) return null;
@@ -173,26 +201,33 @@ export function StatsPractice({
       </div>
     </div>
   );
+  const totals = t("Weak.Practice.LearnedOf", { n: learned, total });
   return (
-    <Modal
-      opened
-      onClose={onClose}
-      size="auto"
-      radius="lg"
-      padding="lg"
-      withCloseButton={false}
-      aria-label={t("Weak.Practice.Heading")}
-    >
+    <>
       <div className={styles.header}>
+        {page && (
+          <Button
+            variant="default"
+            radius="xl"
+            leftSection={<IconChevronLeft size={18} />}
+            onClick={onClose}
+          >
+            {t("Common.Back")}
+          </Button>
+        )}
         <h2>{t("Weak.Practice.Heading")}</h2>
-        <span>{t("Weak.Practice.TotalDone", { n: done.length, total })}</span>
-        <CloseButton size="lg" radius="xl" aria-label={t("Common.Close")} onClick={onClose} />
+        <span>{totals}</span>
+        {!page && (
+          <CloseButton size="lg" radius="xl" aria-label={t("Common.Close")} onClick={onClose} />
+        )}
       </div>
       {item ? (
         <Position
           key={errorKey(item)}
           item={item}
           mark={marks[errorKey(item)]}
+          review={reviews[errorKey(item)]}
+          onMiss={() => setMissed((m) => ({ ...m, [errorKey(item)]: true }))}
           onMark={(value) => mark(item, value)}
           onNext={next}
           onOpen={() => onOpen(item)}
@@ -205,12 +240,14 @@ export function StatsPractice({
             <div className={styles.result}>
               <strong>{t("Weak.Practice.Summary", { n: count, total: items.length })}</strong>
               {count < items.length && <span>{t("Weak.Practice.ShownReturn")}</span>}
-              <div className={styles.track}>
-                <div style={{ width: `${total ? (done.length / total) * 100 : 0}%` }} />
-              </div>
+              <PracticeTrack progress={progress} />
               <div className={styles.between}>
-                <span>{t("Weak.Practice.TotalDone", { n: done.length, total })}</span>
-                <span>{t("Weak.Practice.Left", { n: pending.length })}</span>
+                <span>{totals}</span>
+                <span>
+                  {pending.length
+                    ? t("Weak.Practice.Left", { n: pending.length })
+                    : reviewText.next(progress.nextReview)}
+                </span>
               </div>
             </div>
           </div>
@@ -247,26 +284,31 @@ export function StatsPractice({
           </div>
         </div>
       )}
-    </Modal>
+    </>
   );
 }
 
 function Position({
   item,
   mark,
+  review,
   onMark,
+  onMiss,
   onNext,
   onOpen,
   list,
 }: {
   item: Example;
   mark: Mark | undefined;
+  review: Review | undefined;
   onMark: (mark: Mark) => void;
+  onMiss: () => void;
   onNext: () => void;
   onOpen: () => void;
   list: ReactNode;
 }) {
   const { t } = useTranslation();
+  const reviewText = useReviewText();
   const showCoordinates = useAtomValue(showCoordinatesAtom);
   const showDests = useAtomValue(showDestsAtom);
   const moveHighlight = useAtomValue(moveHighlightAtom);
@@ -274,29 +316,76 @@ function Position({
   const [view, setView] = useState(mark);
   const boardRef = useRef<HTMLDivElement>(null);
   /** The last wrong move; `onBoard` until its piece goes back. */
-  const [wrong, setWrong] = useState<{
-    move: NonNullable<ReturnType<typeof afterMove>>;
-    onBoard: boolean;
-  } | null>(null);
+  const [wrong, setWrong] = useState<{ move: Step; onBoard: boolean } | null>(null);
+  /** The rest of the line, while its next move is asked for; `replied` once the opponent moved. */
+  const [chain, setChain] = useState<{ plan: FollowUp[]; at: number; replied: boolean } | null>(
+    null,
+  );
+  /** The last right move of the line, `given` when the player asked for it. */
+  const [landed, setLanded] = useState<{ step: Step; at: number; given: boolean } | null>(null);
+  /** The move of the explanation on the board. */
+  const [shown, setShown] = useState<{ index: number; playing: boolean } | null>(null);
+  // Without the saved report the position can still be solved, only not explained.
+  const { data: report } = useSWRImmutable(["error-report", errorKey(item), item.best], () =>
+    errorReport(item),
+  );
+  const why = useMemo(() => (report ? whyWrong(report, item) : null), [report, item]);
+
   useEffect(() => {
     if (!wrong?.onBoard) return;
     const timer = setTimeout(() => setWrong({ ...wrong, onBoard: false }), WRONG_MOVE_MS);
     return () => clearTimeout(timer);
   }, [wrong]);
+  useEffect(() => {
+    if (!chain || chain.replied) return;
+    const timer = setTimeout(() => {
+      playMoveSound(chain.plan[chain.at].reply.san, { live: true });
+      setChain({ ...chain, replied: true });
+    }, REPLY_MS);
+    return () => clearTimeout(timer);
+  }, [chain]);
+  useEffect(() => {
+    if (!shown?.playing || !why) return;
+    const index = shown.index + 1;
+    const timer = setTimeout(() => {
+      if (index < why.steps.length) playMoveSound(why.steps[index].san, { live: true });
+      setShown({
+        index: Math.min(index, why.steps.length - 1),
+        playing: index < why.steps.length - 1,
+      });
+    }, LINE_MS);
+    return () => clearTimeout(timer);
+  }, [shown, why]);
+
   const pos = useMemo(() => positionFromFen(item.fen)[0], [item]);
   if (!pos) return null;
-
   const color = pos.turn;
-  const best = item.best ? parseUci(item.best) : undefined;
+  const due = review && daysLeft(review) === 0;
+
+  // What to solve now: the error itself or, once found, the next move of its line.
+  const ask = chain?.replied ? chain.plan[chain.at] : null;
+  const fen = ask ? ask.reply.fen : item.fen;
+  const best = ask ? ask.best : item.best;
+  const asking = ask || !view;
+  const square = best ? parseUci(best) : undefined;
   const arrow =
-    view === "shown" && best && "from" in best
-      ? [{ orig: makeSquare(best.from) as Key, dest: makeSquare(best.to) as Key, brush: "green" }]
+    view === "shown" && !shown && square && "from" in square
+      ? [
+          {
+            orig: makeSquare(square.from) as Key,
+            dest: makeSquare(square.to) as Key,
+            brush: "green",
+          },
+        ]
       : [];
+  const explained = shown ? why?.steps[shown.index] : undefined;
   // Once found, the best move stays on the board with its badge.
-  const played =
-    view === "solved" ? afterBest(item.fen, item.best) : wrong?.onBoard ? wrong.move : null;
+  const right = view === "solved" && !ask ? (landed?.step ?? afterBest(item.fen, item.best)) : null;
+  const played = explained ?? (wrong?.onBoard ? wrong.move : (right ?? ask?.reply ?? null));
+  const tone =
+    explained || !played ? null : played === right ? "best" : wrong?.onBoard && "blunder";
   const squares = played ? chessgroundMove({ from: played.from, to: played.to }) : undefined;
-  const marked = view === "solved" ? "cb-cls-best" : "cb-cls-blunder";
+  const board = positionFromFen(fen)[0] ?? pos;
   const clock = clockAt(item);
   const kind = CLASSIFICATIONS.includes(item.kind as Classification)
     ? (item.kind as Classification)
@@ -308,28 +397,84 @@ function Position({
   };
   const retry = () => {
     setWrong(null);
+    setChain(null);
+    setLanded(null);
+    setShown(null);
     setView(undefined);
   };
   const play = (orig: Key, dest: Key) => {
     const from = parseSquare(orig)!;
     const to = parseSquare(dest)!;
     const rank = Math.floor(to / 8);
-    const promotes = pos.board.get(from)?.role === "pawn" && (rank === 0 || rank === 7);
+    const promotes = board.board.get(from)?.role === "pawn" && (rank === 0 || rank === 7);
     // The board can't ask for a piece here: the engine's choice counts, or else a queen.
     const promotion = !promotes
       ? undefined
-      : best && "from" in best && best.from === from && best.to === to
-        ? best.promotion
+      : square && "from" in square && square.from === from && square.to === to
+        ? square.promotion
         : "queen";
     const move = { from, to, promotion };
-    const result = afterMove(item.fen, move);
-    if (!result) return;
-    playMoveSound(result.san, { live: true });
-    if (isBest(item.fen, move, item.best)) {
-      setWrong(null);
-      finish("solved");
-    } else setWrong({ move: result, onBoard: true });
+    const step = afterMove(fen, move);
+    if (!step) return;
+    playMoveSound(step.san, { live: true });
+    // Any checkmate is as good as the engine's.
+    if (!isBest(fen, move, best) && !step.san.endsWith("#")) {
+      setWrong({ move: step, onBoard: true });
+      if (!ask) onMiss();
+      return;
+    }
+    setWrong(null);
+    const plan = chain?.plan ?? (report ? followUps(report, item) : []);
+    const at = ask && chain ? chain.at + 1 : 0;
+    setLanded({ step, at, given: false });
+    setChain(at < plan.length && !step.san.endsWith("#") ? { plan, at, replied: false } : null);
+    if (!ask) finish("solved");
   };
+  const showAnswer = () => {
+    setWrong(null);
+    if (ask && chain) {
+      playMoveSound(ask.own.san, { live: true });
+      setLanded({ step: ask.own, at: chain.at + 1, given: true });
+      setChain(null);
+    } else finish("shown");
+  };
+
+  const status = (): [string, string] => {
+    if (wrong && asking)
+      return [
+        t(ask ? "Weak.Practice.NotLine" : "Weak.Practice.NotBest", { move: wrong.move.san }),
+        t("Weak.Practice.TryAgain"),
+      ];
+    if (chain)
+      return [
+        t("Weak.Practice.KeepGoing"),
+        chain.replied
+          ? t("Weak.Practice.FindNext", { move: chain.plan[chain.at].reply.san })
+          : t("Weak.Practice.Replying"),
+      ];
+    if (view === "solved")
+      return [
+        landed?.given
+          ? t("Weak.Practice.LineAnswer", { move: landed.step.san })
+          : landed?.at
+            ? t("Weak.Practice.LineDone")
+            : t("Weak.Practice.Right", { move: landed?.step.san ?? item.bestSan }),
+        reviewText.after(review),
+      ];
+    if (view === "shown")
+      return [t("Weak.Practice.Answer", { move: item.bestSan }), t("Weak.Practice.ComesBack")];
+    return [
+      t(color === "white" ? "Weak.Practice.White" : "Weak.Practice.Black"),
+      due ? t("Weak.Practice.FindAgain") : t("Weak.Practice.Find"),
+    ];
+  };
+  const [title, detail] = status();
+  const failed = wrong && asking;
+  // Playing the game's own error again shows its punishment, which doesn't give the answer away.
+  const repeated =
+    !view &&
+    wrong?.move.san === item.san &&
+    (why?.reason.kind === "loses" || why?.reason.kind === "allowsMate");
 
   return (
     <div className={styles.layout}>
@@ -346,20 +491,21 @@ function Position({
               highlight={{
                 lastMove: true,
                 check: true,
-                custom: new Map(squares?.map((key) => [key, marked])),
+                custom: new Map(tone ? squares?.map((key) => [key, `cb-cls-${tone}`]) : []),
               }}
               drawable={{ enabled: true, visible: true, autoShapes: arrow }}
               movable={{
                 free: false,
-                color: view || wrong?.onBoard ? undefined : color,
-                dests: chessgroundDests(pos),
+                color:
+                  asking && !chainWaiting(chain) && !wrong?.onBoard && !shown ? color : undefined,
+                dests: chessgroundDests(board),
                 showDests,
                 events: { after: play },
               }}
             />
           </div>
           <BoardBadge
-            classification={view === "solved" ? "best" : null}
+            classification={tone === "best" ? "best" : null}
             square={played?.to}
             orientation={color}
             containerRef={boardRef}
@@ -370,37 +516,21 @@ function Position({
         {list}
         <div
           className={styles.status}
-          data-result={view === "solved" ? "right" : !view && wrong ? "wrong" : undefined}
+          data-result={failed ? "wrong" : view === "solved" ? "right" : undefined}
           aria-live="polite"
         >
-          {view === "solved" ? (
+          {failed ? (
+            <IconX size={40} stroke={2} />
+          ) : view === "solved" ? (
             <ClassificationIcon classification="best" size={44} title={false} />
           ) : view === "shown" ? (
             <IconBulb size={40} stroke={1.6} />
-          ) : wrong ? (
-            <IconX size={40} stroke={2} />
           ) : (
             <PieceComponent piece={{ role: "king", color }} size={48} />
           )}
           <div>
-            <strong>
-              {view === "solved"
-                ? t("Weak.Practice.Right", { move: item.bestSan })
-                : view === "shown"
-                  ? t("Weak.Practice.Answer", { move: item.bestSan })
-                  : wrong
-                    ? t("Weak.Practice.NotBest", { move: wrong.move.san })
-                    : t(color === "white" ? "Weak.Practice.White" : "Weak.Practice.Black")}
-            </strong>
-            <span>
-              {view === "solved"
-                ? t("Weak.Practice.PositionDone")
-                : view === "shown"
-                  ? t("Weak.Practice.ComesBack")
-                  : wrong
-                    ? t("Weak.Practice.TryAgain")
-                    : t("Weak.Practice.Find")}
-            </span>
+            <strong>{title}</strong>
+            <span>{detail}</span>
           </div>
         </div>
         <div className={styles.game}>
@@ -424,9 +554,25 @@ function Position({
               ? t("Weak.Practice.NoClock")
               : t("Weak.Practice.Clock", { time: formatClock(clock) })}
           </span>
-          {view && item.winBefore !== null && item.winAfter !== null && (
-            <div className={styles.chances}>
-              <span>{t("Weak.Practice.Chances")}</span>
+        </div>
+        {why && !chain && (view || repeated) && (
+          <Why
+            item={item}
+            why={why}
+            report={report!}
+            shown={shown?.index ?? null}
+            onShow={(index, playing) => {
+              if (index === null) return setShown(null);
+              setWrong(wrong && { ...wrong, onBoard: false });
+              playMoveSound(why.steps[index].san, { live: true });
+              setShown({ index, playing });
+            }}
+          />
+        )}
+        {view && !chain && item.winBefore !== null && item.winAfter !== null && (
+          <div className={styles.chances}>
+            <span>{t("Weak.Practice.Chances")}</span>
+            <div>
               <div className={styles.between}>
                 {t("Weak.Practice.With", { move: item.bestSan })}
                 <b data-tone="good">{Math.round(item.winBefore)}%</b>
@@ -436,10 +582,10 @@ function Position({
                 <b data-tone="bad">{Math.round(item.winAfter)}%</b>
               </div>
             </div>
-          )}
-        </div>
+          </div>
+        )}
         <div className={styles.actions}>
-          {mark && (
+          {mark && !chain && (
             <Button
               size="md"
               radius="xl"
@@ -450,7 +596,7 @@ function Position({
               {t("Weak.Practice.Next")}
             </Button>
           )}
-          {!view && wrong && (
+          {failed && !ask && (
             <Button
               variant="light"
               size="md"
@@ -462,7 +608,7 @@ function Position({
             </Button>
           )}
           <div className={styles.secondary}>
-            {view && (
+            {view && !chain && (
               <Button
                 variant="default"
                 radius="xl"
@@ -472,15 +618,13 @@ function Position({
                 {t("Weak.Practice.Retry")}
               </Button>
             )}
-            {!view && (
+            {(!view || chain) && (
               <Button
                 variant="default"
                 radius="xl"
+                disabled={chainWaiting(chain)}
                 leftSection={<IconBulb size={17} />}
-                onClick={() => {
-                  setWrong(null);
-                  finish("shown");
-                }}
+                onClick={showAnswer}
               >
                 {t("Weak.Practice.Show")}
               </Button>
@@ -496,6 +640,55 @@ function Position({
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Whether the opponent is about to reply, so there is nothing to play yet. */
+const chainWaiting = (chain: { replied: boolean } | null) => !!chain && !chain.replied;
+
+/** Why the game's move was an error: a sentence and the line behind it, to follow on the board. */
+function Why({
+  item,
+  why,
+  report,
+  shown,
+  onShow,
+}: {
+  item: Example;
+  why: NonNullable<ReturnType<typeof whyWrong>>;
+  report: GameReport;
+  shown: number | null;
+  onShow: (index: number | null, playing: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  const whyText = useWhyText();
+  const move = why.missed ? why.steps[0].san : item.san;
+  return (
+    <div className={styles.why}>
+      <b>{t("Weak.Why.Title", { move: item.san })}</b>
+      <p>{whyText(why.reason, move) ?? explainMove(report, report.classified[item.ply - 1], t)}</p>
+      <div className={styles.line}>
+        {why.steps.map((step, i) => (
+          <button
+            key={i}
+            type="button"
+            data-reply={i % 2 === 1 || undefined}
+            aria-current={i === shown || undefined}
+            onClick={() => onShow(i, false)}
+          >
+            {step.san}
+          </button>
+        ))}
+      </div>
+      <Button
+        variant="light"
+        radius="xl"
+        leftSection={shown === null ? <IconPlayerPlay size={17} /> : <IconArrowBackUp size={17} />}
+        onClick={() => (shown === null ? onShow(0, why.steps.length > 1) : onShow(null, false))}
+      >
+        {shown === null ? t("Weak.Why.Watch") : t("Weak.Why.Back")}
+      </Button>
     </div>
   );
 }

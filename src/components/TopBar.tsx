@@ -4,7 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CookieBoardLogo } from "./CookieBoardLogo";
-import { useOpenNewTab } from "./tabs/useOpenNewTab";
+import { useOpenHome } from "./tabs/useOpenHome";
 import classes from "./TopBar.module.css";
 
 const appWindow = getCurrentWebviewWindow();
@@ -82,7 +82,7 @@ type MenuGroup = {
 
 function TopBar({ menuActions }: { menuActions: MenuGroup[] }) {
   const { t } = useTranslation();
-  const openNewTab = useOpenNewTab();
+  const openHome = useOpenHome();
   const [isMaximized, setIsMaximized] = useState(false);
 
   useEffect(() => {
@@ -106,7 +106,7 @@ function TopBar({ menuActions }: { menuActions: MenuGroup[] }) {
     <Group className={classes.bar} gap={0}>
       <Box style={{ flexGrow: 1 }}>
         <Group data-tauri-drag-region gap="xs" px="sm">
-          <Link to="/" onClick={openNewTab} className={classes.brand} aria-label="CookieBoard">
+          <Link to="/" onClick={openHome} className={classes.brand} aria-label="CookieBoard">
             <CookieBoardLogo size={24} />
             CookieBoard
           </Link>

@@ -5,13 +5,14 @@ import {
   IconCopy,
   IconDatabase,
   IconEdit,
+  IconHome,
   IconBarbell,
   IconX,
   IconZoomCheck,
 } from "@tabler/icons-react";
 import cx from "clsx";
 import { useEffect } from "react";
-import type { Tab } from "@/utils/tabs";
+import { HOME_TAB, type Tab } from "@/utils/tabs";
 import { InlineInput } from "../common/InlineInput";
 import classes from "./BoardTab.module.css";
 import { FileIcon } from "../files/FileIcon";
@@ -35,6 +36,8 @@ export function BoardTab({
   selected: boolean;
 }) {
   const { t } = useTranslation();
+  // Home stays open, first and with its own name.
+  const home = tab.value === HOME_TAB.value;
   const [open, toggleOpen] = useToggle();
   const [renaming, toggleRenaming] = useToggle();
 
@@ -47,7 +50,7 @@ export function BoardTab({
     [
       "F2",
       () => {
-        if (selected) toggleRenaming();
+        if (selected && !home) toggleRenaming();
       },
     ],
   ]);
@@ -67,27 +70,29 @@ export function BoardTab({
           radius="xl"
           leftSection={<TabIcon tab={tab} tabType={tabType} />}
           rightSection={
-            <ActionIcon
-              component="div"
-              className={classes.closeTabBtn}
-              onClick={(e) => {
-                closeTab(tab.value);
-                e.stopPropagation();
-              }}
-              size="0.875rem"
-            >
-              <IconX />
-            </ActionIcon>
+            !home && (
+              <ActionIcon
+                component="div"
+                className={classes.closeTabBtn}
+                onClick={(e) => {
+                  closeTab(tab.value);
+                  e.stopPropagation();
+                }}
+                size="0.875rem"
+              >
+                <IconX />
+              </ActionIcon>
+            )
           }
           onPointerDown={(e) => {
             if (e.button === 0) setActiveTab(tab.value);
           }}
-          onDoubleClick={() => toggleRenaming(true)}
+          onDoubleClick={() => !home && toggleRenaming(true)}
           onAuxClick={(e) => {
-            if (e.button === 1) closeTab(tab.value);
+            if (e.button === 1 && !home) closeTab(tab.value);
           }}
           onContextMenu={(e) => {
-            toggleOpen();
+            if (!home) toggleOpen();
             e.preventDefault();
           }}
         >
@@ -132,6 +137,9 @@ export function BoardTab({
 function TabIcon({ tab, tabType }: { tab: Tab; tabType: string }) {
   if (tabType === "train") {
     return <IconBarbell size="0.875rem" />;
+  }
+  if (tabType === "new") {
+    return <IconHome size="0.875rem" />;
   }
   if (tabType === "play") {
     return <IconChess size="0.875rem" />;

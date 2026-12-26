@@ -12,7 +12,7 @@ import { activeTabAtom, isCompactLayoutAtom, showTabBarAtom, tabsAtom } from "@/
 import { keyMapAtom } from "@/state/keybinds";
 import { createDebouncedSessionStorage } from "@/state/store/debouncedStorage";
 import { createTreeStore } from "@/state/store/tree";
-import { createTab, genID, isPersistentGameOrigin, type Tab } from "@/utils/tabs";
+import { genID, HOME_TAB, isPersistentGameOrigin, type Tab } from "@/utils/tabs";
 import type { TreeState } from "@/utils/treeReducer";
 import { unwrap } from "@/utils/unwrap";
 import BoardAnalysis from "../boards/BoardAnalysis";
@@ -41,20 +41,16 @@ export default function BoardsPage() {
   const [pendingClose, setPendingClose] = useState<string | null>(null);
   const pendingTab = tabs.find((tab) => tab.value === pendingClose);
 
+  // The tab last open may be gone, as New tab screens from before Home are.
+  const lost = !tabs.some((tab) => tab.value === activeTab);
   useEffect(() => {
-    if (tabs.length === 0) {
-      createTab({
-        tab: { name: t("Tab.NewTab"), type: "new" },
-        setTabs,
-        setActiveTab,
-      });
-    }
-  }, [tabs, setActiveTab, setTabs, t]);
+    if (lost) setActiveTab(HOME_TAB.value);
+  }, [lost, setActiveTab]);
 
   const closeTab = useCallback(
     async (value: string | null, forced?: boolean) => {
       if (pendingClose && !forced) return;
-      if (value !== null) {
+      if (value !== null && value !== HOME_TAB.value) {
         const tabs = atomStore.get(tabsAtom);
         const activeTab = atomStore.get(activeTabAtom);
         const closedTab = tabs.find((tab) => tab.value === value);
@@ -67,15 +63,8 @@ export default function BoardsPage() {
         }
         if (value === activeTab) {
           const index = tabs.findIndex((tab) => tab.value === value);
-          if (tabs.length > 1) {
-            if (index === tabs.length - 1) {
-              startTransition(() => setActiveTab(tabs[index - 1].value));
-            } else {
-              startTransition(() => setActiveTab(tabs[index + 1].value));
-            }
-          } else {
-            startTransition(() => setActiveTab(null));
-          }
+          // Home always comes before it.
+          startTransition(() => setActiveTab((tabs[index + 1] ?? tabs[index - 1]).value));
         }
         startTransition(() => setTabs((prev) => prev.filter((tab) => tab.value !== value)));
         unwrap(await commands.killEngines(value));
@@ -233,7 +222,12 @@ export default function BoardsPage() {
                   className={classes.tabsRow}
                 >
                   {tabs.map((tab, i) => (
-                    <Draggable key={tab.value} draggableId={tab.value} index={i}>
+                    <Draggable
+                      key={tab.value}
+                      draggableId={tab.value}
+                      index={i}
+                      isDragDisabled={tab.value === HOME_TAB.value}
+                    >
                       {(provided) => (
                         <div
                           ref={provided.innerRef}
@@ -257,16 +251,8 @@ export default function BoardsPage() {
                   <ActionIcon
                     variant="default"
                     radius="xl"
-                    onClick={() =>
-                      createTab({
-                        tab: {
-                          name: t("Tab.NewTab"),
-                          type: "new",
-                        },
-                        setTabs,
-                        setActiveTab,
-                      })
-                    }
+                    aria-label={t("Menu.File.NewTab")}
+                    onClick={() => setActiveTab(HOME_TAB.value)}
                     classNames={{
                       root: classes.newTab,
                     }}
@@ -352,7 +338,7 @@ function TabSwitch({ tab }: { tab: Tab }) {
   return (
     <Box ref={containerRef} w="100%" h="100%">
       {match(tab.type)
-        .with("new", () => <NewTabHome id={tab.value} />)
+        .with("new", () => <NewTabHome />)
         .with("play", () => (
           <TreeStateProvider id={tab.value}>
             <Mosaic<ViewId>

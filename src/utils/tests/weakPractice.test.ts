@@ -1,7 +1,8 @@
 import { expect, test, vi } from "vitest";
 import { parseSquare } from "chessops";
 vi.mock("@/chessground/Chessground", () => ({ Chessground: () => null }));
-import { afterBest, clockAt, isBest } from "@/components/home/PersonalCardPanels/StatsPractice";
+import { clockAt } from "@/components/home/PersonalCardPanels/StatsPractice";
+import { afterBest, isBest } from "@/utils/accounts/practiceLines";
 import { matchGame } from "@/utils/accounts/openGame";
 import type { Game } from "@/utils/accounts/stats";
 import type { NormalizedGame } from "@/bindings";
