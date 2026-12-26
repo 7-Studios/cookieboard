@@ -476,6 +476,14 @@ async deletePuzzleDatabase(file: string) : Promise<Result<null, string>> {
     else return { status: "error", error: e  as any };
 }
 },
+async buildPlayerProfile(samples: ProfileSample[]) : Promise<Result<PlayerProfile, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("build_player_profile", { samples }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async startGame(gameId: string, config: GameConfig) : Promise<Result<GameState, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("start_game", { gameId, config }) };
@@ -595,6 +603,8 @@ export type DatabaseProgress = { id: string; progress: number }
 export type DrawReason = "stalemate" | "insufficientMaterial" | "threefoldRepetition" | "fiftyMoveRule" | "agreement"
 export type EngineConfig = { name: string; options: UciOptionConfig[] }
 export type EngineLog = { type: "gui"; value: string } | { type: "engine"; value: string }
+export type EngineOption = { name: string; value: string }
+export type EngineOptions = { fen: string; moves: string[]; extraOptions: EngineOption[] }
 /**
  * CPU priority of an engine process. Reports the user starts run at `High`; the
  * account analysis queue uses the priority chosen in its settings.
@@ -613,13 +623,11 @@ export type EnginePriority =
  * an M4 ~20% slower per game and ~6 plies shallower); idle priority on Windows.
  */
 "low"
-export type EngineOption = { name: string; value: string }
-export type EngineOptions = { fen: string; moves: string[]; extraOptions: EngineOption[] }
 export type ErrorCounts = { blunder: number; mistake: number; miss: number | null; inaccuracy: number | null }
 export type ErrorMove = { ply: number; fen: string; uci: string; san: string; best: string | null; bestSan: string | null; kind: string; theme: string; phase: string; winBefore: number | null; winAfter: number | null }
 export type Event = { name: string | null; games_count: number }
 export type FileMetadata = { last_modified: number }
-export type GameConfig = { white: PlayerConfig; black: PlayerConfig; whiteTimeControl: TimeControl | null; blackTimeControl: TimeControl | null; initialFen: string | null; initialMoves?: string[]; openingBook: OpeningBookConfig | null }
+export type GameConfig = { white: PlayerConfig; black: PlayerConfig; whiteTimeControl: TimeControl | null; blackTimeControl: TimeControl | null; initialFen: string | null; initialMoves?: string[]; openingBook: OpeningBookConfig | null; profile?: PlayerProfile | null }
 export type GameEndReason = "checkmate" | "timeout" | "resignation" | "abandonment"
 export type GameMove = { uci: string; san: string; fenAfter: string; clock: bigint | null; whiteTime: bigint | null; blackTime: bigint | null }
 export type GameMoveEvent = { gameId: string; moves: GameMove[]; fen: string; whiteTime: bigint | null; blackTime: bigint | null }
@@ -647,11 +655,14 @@ export type PhaseAccuracies = { opening: SideAccuracy; middlegame: SideAccuracy;
 export type Player = { name: string | null; elo: number | null }
 export type PlayerConfig = { type: "human"; name: string } | { type: "engine"; name: string; path: string; options?: EngineOption[]; go: GoMode | null; mistake_chance?: number | null }
 export type PlayerGameInfo = { site_stats_data: SiteStatsData[] }
+export type PlayerProfile = { whiteGames: number; blackGames: number; rating: number; reports: number; phases: [ProfilePhase, ProfilePhase, ProfilePhase]; book: Partial<{ [key in string]: Partial<{ [key in string]: number }> }>; testGames: number; tested: number; known: number; hits: number; pressureMoves: number; pressureErrors: number; afterErrorMoves: number; afterErrorErrors: number }
 export type PlayerQuery = { options: QueryOptions<PlayerSort>; name?: string | null; range?: [number, number] | null }
 export type PlayerSort = "name" | "elo"
 export type PlayersTime = { white: number; black: number; winc: number; binc: number }
 export type PositionQueryJs = { fen: string; type_: string }
 export type PositionStats = { move: string; total: number; white: number; draw: number; black: number }
+export type ProfilePhase = { moves: number; captures: number; checks: number; evaluated: number; mistakes: number; medianSeconds: number | null; weights: [number, number, number, number, number, number, number, number, number, number, number, number] }
+export type ProfileSample = { line: string; white: boolean; rating: number; errors: (boolean | null)[]; seconds: (number | null)[]; pressure: boolean[] }
 export type ProgressEvent = { id: string; progress: number; finished: boolean }
 export type ProgressItem = { id: string; progress: number; finished: boolean }
 export type Puzzle = { id: number; fen: string; moves: string; rating: number; rating_deviation: number; popularity: number; nb_plays: number }

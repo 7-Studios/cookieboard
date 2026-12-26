@@ -72,6 +72,8 @@ pub struct GameConfig {
     #[serde(default)]
     pub initial_moves: Vec<String>,
     pub opening_book: Option<OpeningBookConfig>,
+    #[serde(default)]
+    pub profile: Option<crate::profile::PlayerProfile>,
 }
 
 #[derive(Clone, Debug, Deserialize, Type)]
@@ -181,7 +183,14 @@ struct ClockState {
     last_tick: Instant,
 }
 
+pub(crate) fn position_key(position: &Chess) -> String {
+    let fen = Fen::from_position(position, EnPassantMode::Legal).to_string();
+    fen.split_whitespace().take(4).collect::<Vec<_>>().join(" ")
+}
+
 struct GameController {
+    profile: Option<Arc<crate::profile::PlayerProfile>>,
+    profile_error_ply: Option<usize>,
     game_id: GameId,
     config: GameConfig,
     initial_fen: String,
@@ -200,7 +209,7 @@ struct GameController {
 }
 
 impl GameController {
-    fn new(game_id: GameId, config: GameConfig) -> Result<Self, Error> {
+    fn new(game_id: GameId, mut config: GameConfig) -> Result<Self, Error> {
         let initial_fen = config.initial_fen.clone().unwrap_or_else(|| {
             "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1".to_string()
         });
@@ -228,12 +237,14 @@ impl GameController {
         };
 
         let mut position_history = HashMap::new();
-        let initial_key = Self::position_key(&position);
+        let initial_key = position_key(&position);
         position_history.insert(initial_key, 1);
 
         let initial_moves = config.initial_moves.clone();
 
         let mut controller = Self {
+            profile: config.profile.take().map(Arc::new),
+            profile_error_ply: None,
             game_id,
             config,
             initial_fen,
@@ -292,11 +303,6 @@ impl GameController {
         }
     }
 
-    fn position_key(position: &Chess) -> String {
-        let fen = Fen::from_position(position, EnPassantMode::Legal).to_string();
-        fen.split_whitespace().take(4).collect::<Vec<_>>().join(" ")
-    }
-
     fn current_turn_player(&self) -> &PlayerConfig {
         if self.position.turn() == Color::White {
             &self.config.white
@@ -329,7 +335,7 @@ impl GameController {
 
         self.position.play_unchecked(mv);
 
-        let pos_key = Self::position_key(&self.position);
+        let pos_key = position_key(&self.position);
         *self.position_history.entry(pos_key).or_insert(0) += 1;
 
         if let Some(ref mut clock_state) = self.clock {
@@ -383,7 +389,7 @@ impl GameController {
 
         self.position.play_unchecked(mv);
 
-        let pos_key = Self::position_key(&self.position);
+        let pos_key = position_key(&self.position);
         *self.position_history.entry(pos_key).or_insert(0) += 1;
 
         let (white_time, black_time) = self
@@ -436,6 +442,7 @@ impl GameController {
 
         self.status = GameStatus::Playing;
         self.engine_thinking = false;
+        self.profile_error_ply = None;
         self.rebuild_position_from_moves()?;
         self.check_game_end();
         Ok(())
@@ -445,14 +452,14 @@ impl GameController {
         self.position = parse_fen_to_position(&self.initial_fen)?;
 
         self.position_history.clear();
-        let initial_key = Self::position_key(&self.position);
+        let initial_key = position_key(&self.position);
         self.position_history.insert(initial_key, 1);
 
         for m in &self.moves {
             let uci = UciMove::from_ascii(m.uci.as_bytes())?;
             let mv = uci.to_move(&self.position)?;
             self.position.play_unchecked(mv);
-            let pos_key = Self::position_key(&self.position);
+            let pos_key = position_key(&self.position);
             *self.position_history.entry(pos_key).or_insert(0) += 1;
         }
 
@@ -523,7 +530,7 @@ impl GameController {
             return;
         }
 
-        let pos_key = Self::position_key(&self.position);
+        let pos_key = position_key(&self.position);
         if let Some(&count) = self.position_history.get(&pos_key) {
             if count >= 3 {
                 self.status = GameStatus::Finished {
@@ -655,6 +662,9 @@ impl GameManager {
             } else {
                 engine.set_option("UCI_Chess960", "false").await?;
             }
+            if controller.profile.is_some() {
+                engine.set_option("MultiPV", 10).await?;
+            }
             controller.white_engine = Some(Arc::new(Mutex::new(engine)));
         }
 
@@ -671,6 +681,9 @@ impl GameManager {
                 engine.set_option("UCI_Chess960", "true").await?;
             } else {
                 engine.set_option("UCI_Chess960", "false").await?;
+            }
+            if controller.profile.is_some() {
+                engine.set_option("MultiPV", 10).await?;
             }
             controller.black_engine = Some(Arc::new(Mutex::new(engine)));
         }
@@ -1464,7 +1477,7 @@ async fn request_engine_move(
         }
     }
 
-    let (engine_arc, go_mode, initial_fen, moves, turn, slip, pause) = {
+    let (engine_arc, go_mode, initial_fen, moves, turn, slip, pause, profile_turn) = {
         let ctrl = controller.read().await;
 
         if ctrl.status != GameStatus::Playing {
@@ -1519,14 +1532,64 @@ async fn request_engine_move(
             go.unwrap_or(GoMode::Depth(20))
         };
 
-        (engine, go_mode, initial_fen, moves, turn, slip, pause)
+        let profile_turn = ctrl.profile.as_ref().map(|profile| {
+            let tc = if turn == Color::White {
+                &ctrl.config.white_time_control
+            } else {
+                &ctrl.config.black_time_control
+            };
+            let pressure = current_time
+                .zip(tc.as_ref())
+                .is_some_and(|(left, tc)| left <= (tc.initial_time / 10).max(10000));
+            let after_error = ctrl
+                .profile_error_ply
+                .is_some_and(|ply| ply + 1 == moves.len());
+            (
+                profile.clone(),
+                ctrl.position.clone(),
+                current_time,
+                pressure,
+                after_error,
+            )
+        });
+        (
+            engine,
+            go_mode,
+            initial_fen,
+            moves,
+            turn,
+            slip,
+            pause,
+            profile_turn,
+        )
     };
 
     if let Some(pause) = pause {
         tokio::time::sleep(pause).await;
     }
 
-    let best_move = if let Some(slip) = slip {
+    let mut profile_error = false;
+    let best_move = if let Some((profile, pos, left, pressure, after_error)) = profile_turn {
+        let started = Instant::now();
+        let delay = Duration::from_millis(profile.delay_ms(&pos, moves.len(), left));
+        let chosen = if let Some(uci) = profile.recalled(&pos) {
+            uci
+        } else {
+            let mut engine = engine_arc.lock().await;
+            engine.set_position(&initial_fen, &moves).await?;
+            let budget = left.map_or(220, |ms| (ms / 65).clamp(5, 220));
+            engine.go(&GoMode::Time(budget as u32)).await?;
+            let mut candidates = Vec::new();
+            let best = engine.read_bestmove(Some(&mut candidates)).await?;
+            let (uci, error) = profile
+                .choose(&pos, &moves, &candidates, pressure, after_error)
+                .unwrap_or((best, false));
+            profile_error = error;
+            uci
+        };
+        tokio::time::sleep(delay.saturating_sub(started.elapsed())).await;
+        chosen
+    } else if let Some(slip) = slip {
         slip
     } else {
         let mut engine = engine_arc.lock().await;
@@ -1546,7 +1609,11 @@ async fn request_engine_move(
         return Ok(());
     }
 
+    if ctrl.moves.len() != moves.len() || ctrl.moves.iter().zip(&moves).any(|(m, u)| &m.uci != u) {
+        return Ok(());
+    }
     let game_move = ctrl.apply_move(&best_move, false)?;
+    ctrl.profile_error_ply = profile_error.then_some(ctrl.moves.len());
     let (white_time, black_time) = ctrl.get_current_times();
 
     GameMoveEvent {
@@ -1710,6 +1777,7 @@ mod premove_tests {
                 initial_fen: None,
                 initial_moves: vec![],
                 opening_book: None,
+                profile: None,
             },
         )
         .unwrap();

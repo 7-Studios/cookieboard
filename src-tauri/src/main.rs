@@ -9,6 +9,7 @@ mod db;
 mod engine;
 mod error;
 mod game;
+mod profile;
 mod vision;
 
 mod fs;
@@ -198,6 +199,7 @@ fn main() {
             get_puzzle_themes,
             get_themes_for_puzzle,
             delete_puzzle_database,
+            profile::build_player_profile,
             start_game,
             get_game_state,
             make_game_move,

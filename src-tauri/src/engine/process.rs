@@ -203,11 +203,55 @@ impl BaseEngine {
     }
 
     pub async fn wait_for_bestmove(&mut self) -> Result<String, Error> {
+        self.read_bestmove(None).await
+    }
+
+    pub async fn read_bestmove(
+        &mut self,
+        mut candidates: Option<&mut Vec<(String, i32)>>,
+    ) -> Result<String, Error> {
+        use vampirc_uci::{uci::ScoreValue, UciInfoAttribute};
+        let mut depth = 0;
+        let mut previous = Vec::new();
         let reader = self.reader.as_mut().ok_or(Error::EngineDisconnected)?;
         while let Some(line) = reader.next_line().await? {
             self.logs.push(EngineLog::Engine(line.clone()));
-            if let UciMessage::BestMove { best_move, .. } = vampirc_uci::parse_one(&line) {
+            let message = vampirc_uci::parse_one(&line);
+            if let UciMessage::BestMove { best_move, .. } = message {
+                if let Some(rows) = candidates {
+                    // A timed search can finish partway through an iteration.
+                    if rows.len() < previous.len() {
+                        *rows = previous;
+                    }
+                }
                 return Ok(best_move.to_string());
+            }
+            if let (Some(rows), UciMessage::Info(attrs)) = (candidates.as_deref_mut(), message) {
+                let (mut d, mut first, mut value) = (0, None, None);
+                for attr in attrs {
+                    match attr {
+                        UciInfoAttribute::Depth(n) => d = n,
+                        UciInfoAttribute::Pv(pv) => first = pv.first().map(ToString::to_string),
+                        UciInfoAttribute::Score(score) => {
+                            value = Some(match score.value {
+                                ScoreValue::Cp(cp) => cp.clamp(-9000, 9000),
+                                ScoreValue::Mate(n) => n.signum() * 10000 - n,
+                            })
+                        }
+                        _ => {}
+                    }
+                }
+                if let (Some(uci), Some(score)) = (first, value) {
+                    if d < depth {
+                        continue;
+                    }
+                    if d > depth {
+                        previous = std::mem::take(rows);
+                        depth = d;
+                    }
+                    rows.retain(|(m, _)| *m != uci);
+                    rows.push((uci, score));
+                }
             }
         }
         Err(Error::EngineDisconnected)
