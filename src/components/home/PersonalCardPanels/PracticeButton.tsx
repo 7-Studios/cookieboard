@@ -15,7 +15,7 @@ export function PracticeButton({
   onStart,
 }: {
   pool: Example[];
-  /** Replaces "Train N positions". */
+  /** Replaces "Solve N puzzles". */
   label?: string;
   onStart: () => void;
 }) {

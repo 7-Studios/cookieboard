@@ -19,21 +19,6 @@
   padding: 6px 8px;
 }
 
-.newTab {
-  height: 2rem;
-  width: 2rem;
-  min-width: 2rem;
-  padding: 0.4em;
-  border: 1px solid var(--cb-divider);
-  background-color: var(--cb-surface);
-  color: var(--cb-text-secondary);
-}
-
-.newTab:hover {
-  background-color: var(--cb-surface-high);
-  color: var(--cb-caramel);
-}
-
 .tabsFiller {
   flex-grow: 1;
 }

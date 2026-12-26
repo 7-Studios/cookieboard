@@ -1,10 +1,8 @@
 import { DragDropContext, Draggable, Droppable } from "@hello-pangea/dnd";
-import { ActionIcon, Box, ScrollArea, Tabs } from "@mantine/core";
+import { Box, ScrollArea, Tabs } from "@mantine/core";
 import { useElementSize, useHotkeys } from "@mantine/hooks";
-import { IconPlus } from "@tabler/icons-react";
 import { useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
 import { type ReactNode, startTransition, useCallback, useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
 import { Mosaic, type MosaicNode } from "react-mosaic-component";
 import { match } from "ts-pattern";
 import { commands } from "@/bindings";
@@ -33,8 +31,6 @@ import classes from "./BoardsPage.module.css";
 const treeStorage = createDebouncedSessionStorage<TreeState>();
 
 export default function BoardsPage() {
-  const { t } = useTranslation();
-
   const [tabs, setTabs] = useAtom(tabsAtom);
   const [activeTab, setActiveTab] = useAtom(activeTabAtom);
   const atomStore = useStore();
@@ -248,17 +244,6 @@ export default function BoardsPage() {
                     </Draggable>
                   ))}
                   {provided.placeholder}
-                  <ActionIcon
-                    variant="default"
-                    radius="xl"
-                    aria-label={t("Menu.File.NewTab")}
-                    onClick={() => setActiveTab(HOME_TAB.value)}
-                    classNames={{
-                      root: classes.newTab,
-                    }}
-                  >
-                    <IconPlus />
-                  </ActionIcon>
                   <div className={classes.tabsFiller} />
                 </div>
               )}

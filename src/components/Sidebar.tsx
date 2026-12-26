@@ -13,8 +13,8 @@ import {
   IconHome,
   IconLayoutSidebarLeftCollapse,
   IconLayoutSidebarLeftExpand,
+  IconPuzzle,
   IconSettings,
-  IconTargetArrow,
   IconUserCircle,
 } from "@tabler/icons-react";
 import {
@@ -310,8 +310,8 @@ export function SideBar({ brand }: { brand: boolean }) {
         />
         <NavLink
           url="/practice"
-          icon={IconTargetArrow}
-          label={t("SideBar.Mistakes")}
+          icon={IconPuzzle}
+          label={t("SideBar.Puzzles")}
           collapsed={collapsed}
         />
         <NavLink
