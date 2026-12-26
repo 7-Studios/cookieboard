@@ -33,10 +33,10 @@ const BRUSH_COLORS: Record<string, string> = {
 };
 
 // Right-drag annotations use the native brush slots. Keep these separate from
-// hints, engine analysis and tactics. Tones estimated from the Chess.com demo
-// over both square colors, before applying the shared alpha.
+// hints, engine analysis and tactics. The default orange at 64% opacity
+// blends to #F9BA3F and #E59E23 on the two wood squares.
 const DRAWN_COLORS = {
-    green: "#F7A935",
+    green: "#FFAB00",
     red: "#E3604A",
     blue: "#6BBCF1",
     yellow: "#A8CD53",
@@ -54,7 +54,7 @@ const GEOMETRY: Record<
         overshoot: number;
     }
 > = {
-    drawn: { body: 20, head: 50, headLength: 36, opacity: 0.64, start: 36, overshoot: 0 },
+    drawn: { body: 22, head: 52, headLength: 36, opacity: 0.64, start: 36, overshoot: 0 },
     primary: { body: 20, head: 46, headLength: 36, opacity: 0.8, start: 22, overshoot: 14 },
     secondary: { body: 12, head: 30, headLength: 24, opacity: 0.5, start: 22, overshoot: 14 },
 };

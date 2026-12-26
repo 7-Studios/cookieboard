@@ -103,10 +103,10 @@ test("a board that does not manage arrows keeps, toggles and clears the user's",
     await draw([0, 7], [0, 3], true);
     expect(arrows()).toBe(1);
     const polygon = () => host.querySelector(".cg-custom-svgs polygon")!;
-    expect(polygon().getAttribute("fill")).toBe("#F7A935");
+    expect(polygon().getAttribute("fill")).toBe("#FFAB00");
     expect(polygon().getAttribute("fill-opacity")).toBe("0.64");
     expect(polygon().getAttribute("points")).toBe(
-      "40,14 40,-314 25,-314 50,-350 75,-314 60,-314 60,14",
+      "39,14 39,-314 24,-314 50,-350 76,-314 61,-314 61,14",
     );
     // A modifier held at press time recolors the same arrow without stacking it.
     for (const [key, color] of [

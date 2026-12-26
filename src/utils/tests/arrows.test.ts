@@ -34,6 +34,13 @@ describe("chess.com-style arrows", () => {
         expect(arrowSvg(0, -200, "#FFAA00").match(/<polygon/g)).toHaveLength(1);
     });
 
+    test("the right-drag knight has the same shaft and arrowhead as a straight arrow", () => {
+        const [arrow] = stylizeShapes([{ orig: "c2", dest: "a1", brush: "green" }], "white", true);
+        expect(arrow.customSvg?.html).toContain(
+            'points="14,39 -161,39 -161,114 -176,114 -150,150 -124,114 -139,114 -139,61 14,61"',
+        );
+    });
+
     test("manual tips reach the exact center, including short arrows and knight jumps", () => {
         for (const orientation of ["white", "black"] as const) {
             for (const dest of ["e5", "d5", "f6", "c5", "f2", "g3"] as const) {
