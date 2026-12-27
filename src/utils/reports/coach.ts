@@ -103,6 +103,26 @@ function exchange(fen: string, line: string[], t: TFunction) {
     });
 }
 
+/** What the engine's first move does, or null when it has no single concrete effect. */
+export function describeBest(fen: string, line: string[], ply: number, t: TFunction) {
+    const move = inspect(fen, line[0], t);
+    if (!move) return null;
+    if (move.mate) return t("Coach.Checkmate");
+    if (move.promotion) return t("Coach.Promotion", { square: move.square });
+    if (move.castle) return t("Coach.Castle");
+    if (move.fork) return t("Coach.Double", move.fork);
+    if (move.capture)
+        return (
+            exchange(fen, line, t) ??
+            t("Coach.Capture", { piece: pieceName(t, move.capture), square: move.square })
+        );
+    if (move.checked) return t("Coach.Escape");
+    if (move.check) return t("Coach.Check");
+    if (move.develops && ply <= 20)
+        return t("Coach.Develop", { piece: pieceName(t, move.role!), square: move.square });
+    return null;
+}
+
 export function describeTactic(tactic: Tactic, best: string, t: TFunction) {
     const [first, second] = tactic.targets.map(({ role, square }) =>
         t("Coach.Target", { piece: pieceName(t, role), square }),

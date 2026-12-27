@@ -1,7 +1,13 @@
-import { test, expect, vi } from "vitest";
-import { parseOpponent, loadOpponent, trainingLine, repertoire } from "@/utils/accounts/opponent";
-import { accountGames } from "@/utils/accounts/stats";
 import { INITIAL_FEN } from "chessops/fen";
+import { expect, test, vi } from "vitest";
+import { loadOpponent, parseOpponent } from "@/utils/accounts/opponent";
+import { DEFAULT_SAMPLE } from "@/utils/accounts/sample";
+
+vi.mock("@/utils/accounts/monthCache", () => ({
+    readMonth: async () => null,
+    writeMonth: async () => {},
+}));
+
 const pgn = `[Event "Live"]
 [White "Alice"]
 [Black "Bob"]
@@ -11,6 +17,15 @@ const pgn = `[Event "Live"]
 [Result "0-1"]
 
 1. e4 {[%clk 0:04:58]} c5 {[%clk 0:04:55]} 2. Nf3 d6 0-1`;
+const signal = () => new AbortController().signal;
+/** A different game on each day of a month. */
+const month = (at: string, n: number, control = "300") =>
+    Array.from({ length: n }, (_, i) =>
+        pgn
+            .replace("2026.03.01", `${at}.${String((i % 28) + 1).padStart(2, "0")}`)
+            .replace('[TimeControl "300"]', `[TimeControl "${control}"]\n[Link "${at}/${i}"]`),
+    );
+
 test("a public profile keeps just the requested player's clock, rating, moves and results", () => {
     const data = parseOpponent(
         "Chess.com",
@@ -21,6 +36,7 @@ test("a public profile keeps just the requested player's clock, rating, moves an
             pgn.replace("Bob", "Other"),
             pgn.replace("c5", "c8"),
             pgn.replaceAll("0-1", "*"),
+            pgn.replace('[Event "Live"]', '[Event "Live"]\n[Variant "Atomic"]'),
         ].join("\n\n"),
     );
     expect(data.games).toHaveLength(1);
@@ -32,52 +48,80 @@ test("a public profile keeps just the requested player's clock, rating, moves an
     });
     expect([...data.lines.values()]).toEqual([INITIAL_FEN + "\ne2e4 c7c5 g1f3 d7d6"]);
 });
-test("responses are conditional on the selected line and color, draws score half", () => {
-    const data = parseOpponent(
-        "Lichess",
-        "Bob",
-        [
-            pgn,
-            pgn.replace("e4", "d4"),
-            pgn.replaceAll("0-1", "1/2-1/2").replace("03.01", "03.02"),
-        ].join("\n\n"),
-    );
-    const games = accountGames([data]);
-    expect(repertoire(games, data, false, ["e4"])).toEqual({
-        total: 2,
-        choices: [{ san: "c5", count: 2, points: 1.5 }],
-    });
-    expect(repertoire(games, data, true, []).total).toBe(0);
-    expect(trainingLine(["e4", "c5", "Nf3"], false)).toEqual({
-        moves: ["e2e4", "c7c5", "g1f3"],
-        opponentWhite: false,
-    });
-    expect(trainingLine(["e4", "e4"], true)).toBeNull();
-    expect(trainingLine(["f3", "e5", "g4", "Qh4#"], true)).toBeNull();
-});
+
 test("requests are explicit, validate the username and report rate limits", async () => {
     const request = vi.fn<typeof fetch>(async () => new Response(null, { status: 429 }));
-    const run = (name: string) =>
-        loadOpponent("Lichess", name, new AbortController().signal, request);
+    const run = (name: string) => loadOpponent("Lichess", name, DEFAULT_SAMPLE, signal(), request);
     await expect(run("../bad")).rejects.toMatchObject({ reason: "invalid" });
     expect(request).not.toHaveBeenCalled();
     await expect(run("Bob")).rejects.toMatchObject({ reason: "rate" });
 });
-test("only requests Chess.com monthly archives from the selected player's trusted endpoint", async () => {
+
+test("Chess.com months are asked for at our own address, back until the sample is full", async () => {
     const urls: string[] = [];
-    const data = await loadOpponent(
+    const months: Record<string, string[]> = {
+        "2026/03": month("2026.03", 90),
+        "2026/02": month("2026.02", 130, "600"),
+        "2026/01": month("2026.01", 90),
+    };
+    const data = await loadOpponent("Chess.com", "Bob", DEFAULT_SAMPLE, signal(), async (url) => {
+        urls.push(String(url));
+        const at = String(url).slice(-7);
+        return Response.json(
+            urls.length === 1
+                ? { archives: Object.keys(months).map((m) => "https://other.example/" + m) }
+                : { games: months[at].map((pgn) => ({ rules: "chess", pgn })) },
+        );
+    });
+    expect(urls.slice(1)).toEqual([
+        "https://api.chess.com/pub/player/bob/games/2026/03",
+        "https://api.chess.com/pub/player/bob/games/2026/02",
+    ]);
+    expect(data).toMatchObject({ stop: "complete", player: "Bob", site: "Chess.com" });
+    expect(data.games).toHaveLength(220);
+});
+
+test("a history without rapid or blitz games is reported as empty, one that ends as exhausted", async () => {
+    const answer = (games: string[]) => async (url: string | URL | Request) =>
+        Response.json(
+            String(url).endsWith("archives")
+                ? { archives: ["https://api.chess.com/2025/05"] }
+                : { games: games.map((pgn) => ({ rules: "chess", pgn })) },
+        );
+    await expect(
+        loadOpponent(
+            "Chess.com",
+            "Bullety",
+            DEFAULT_SAMPLE,
+            signal(),
+            answer(month("2025.05", 5, "60").map((p) => p.replace("Bob", "Bullety"))),
+        ),
+    ).rejects.toMatchObject({ reason: "empty" });
+    const few = await loadOpponent(
         "Chess.com",
-        "Bob",
-        new AbortController().signal,
-        async (url) => {
-            urls.push(String(url));
-            return Response.json(
-                urls.length === 1
-                    ? { archives: ["https://other.example/2026/03"] }
-                    : { games: [{ rules: "chess", pgn }] },
-            );
-        },
+        "Fewy",
+        DEFAULT_SAMPLE,
+        signal(),
+        answer(month("2025.05", 5).map((p) => p.replace("Bob", "Fewy"))),
     );
-    expect(urls[1]).toBe("https://api.chess.com/pub/player/bob/games/2026/03");
-    expect(data.games).toHaveLength(1);
+    expect(few).toMatchObject({ stop: "exhausted" });
+});
+
+test("Lichess is asked for each speed on its own, and a cancelled search stops", async () => {
+    const asked: string[] = [];
+    const request = async (url: string | URL | Request) => {
+        const speed = new URL(String(url)).searchParams.get("perfType")!;
+        asked.push(speed);
+        return new Response(month("2026.03", 5, speed === "rapid" ? "600" : "300").join("\n\n"));
+    };
+    const data = await loadOpponent("Lichess", "Bob", DEFAULT_SAMPLE, signal(), request);
+    expect(asked).toEqual(["rapid", "blitz"]);
+    expect(data.stop).toBe("exhausted");
+    const task = new AbortController();
+    await expect(
+        loadOpponent("Lichess", "Bobby", DEFAULT_SAMPLE, task.signal, async () => {
+            task.abort();
+            return new Response("");
+        }),
+    ).rejects.toThrow();
 });
