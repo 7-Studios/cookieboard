@@ -9,7 +9,9 @@ mod db;
 mod engine;
 mod error;
 mod game;
+mod memory;
 mod profile;
+mod profile_test;
 mod vision;
 
 mod fs;
@@ -89,9 +91,12 @@ pub struct AppState {
     pgn_offsets: DashMap<String, Vec<u64>>,
 
     engine_processes: DashMap<(String, String), Arc<tokio::sync::Mutex<EngineProcess>>>,
+    /// Held while an engine starts, so nothing asks for a second one or misses it.
+    engine_starts: DashMap<(String, String), Arc<tokio::sync::Mutex<()>>>,
     analysis_cancel_flags: DashMap<String, Arc<AtomicBool>>,
     auth: AuthState,
     game_manager: GameManager,
+    position_memories: memory::Memories,
     progress_state: ProgressStore,
 }
 
@@ -200,6 +205,8 @@ fn main() {
             get_themes_for_puzzle,
             delete_puzzle_database,
             profile::build_player_profile,
+            profile_test::test_player_profile,
+            memory::position_history,
             start_game,
             get_game_state,
             make_game_move,

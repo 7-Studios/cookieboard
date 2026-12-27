@@ -476,9 +476,36 @@ async deletePuzzleDatabase(file: string) : Promise<Result<null, string>> {
     else return { status: "error", error: e  as any };
 }
 },
-async buildPlayerProfile(samples: ProfileSample[]) : Promise<Result<PlayerProfile, string>> {
+/**
+ * Builds the profile and, under `memory`, the positions of the same games for
+ * `position_history`.
+ */
+async buildPlayerProfile(samples: ProfileSample[], memory: string) : Promise<Result<PlayerProfile, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("build_player_profile", { samples }) };
+    return { status: "ok", data: await TAURI_INVOKE("build_player_profile", { samples, memory }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Null when cancelled with `cancel_analysis(id)`.
+ */
+async testPlayerProfile(id: string, samples: ProfileSample[], engine: string) : Promise<Result<ProfileTest | null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("test_player_profile", { id, samples, engine }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The history of a position in the games of `build_player_profile(.., memory)`. Null when
+ * that memory is gone and the profile has to be built again.
+ */
+async positionHistory(memory: string, fen: string, white: boolean) : Promise<Result<PositionHistory | null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("position_history", { memory, fen, white }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -590,7 +617,7 @@ earlyStop?: boolean;
 /**
  * Lines per position (default 2). The opening trainer asks for more.
  */
-multipv?: number | null;
+multipv?: number | null; 
 /**
  * CPU priority of the engine (default high, the OS default).
  */
@@ -609,15 +636,15 @@ export type EngineOptions = { fen: string; moves: string[]; extraOptions: Engine
  * CPU priority of an engine process. Reports the user starts run at `High`; the
  * account analysis queue uses the priority chosen in its settings.
  */
-export type EnginePriority =
+export type EnginePriority = 
 /**
  * The OS default, like any other app: fastest, competes with what the user is doing.
  */
-"high" |
+"high" | 
 /**
  * Lowest nice / below normal: still on the fast cores, yields the CPU to the user.
  */
-"normal" |
+"normal" | 
 /**
  * Background: macOS keeps it on the efficiency cores (cooler, less battery, but on
  * an M4 ~20% slower per game and ~6 plies shallower); idle priority on Windows.
@@ -627,7 +654,11 @@ export type ErrorCounts = { blunder: number; mistake: number; miss: number | nul
 export type ErrorMove = { ply: number; fen: string; uci: string; san: string; best: string | null; bestSan: string | null; kind: string; theme: string; phase: string; winBefore: number | null; winAfter: number | null }
 export type Event = { name: string | null; games_count: number }
 export type FileMetadata = { last_modified: number }
-export type GameConfig = { white: PlayerConfig; black: PlayerConfig; whiteTimeControl: TimeControl | null; blackTimeControl: TimeControl | null; initialFen: string | null; initialMoves?: string[]; openingBook: OpeningBookConfig | null; profile?: PlayerProfile | null }
+export type GameConfig = { white: PlayerConfig; black: PlayerConfig; whiteTimeControl: TimeControl | null; blackTimeControl: TimeControl | null; initialFen: string | null; initialMoves?: string[]; 
+/**
+ * Moves cannot be taken back past this ply (default: the end of `initial_moves`).
+ */
+firstPly?: number | null; openingBook: OpeningBookConfig | null; profile?: PlayerProfile | null }
 export type GameEndReason = "checkmate" | "timeout" | "resignation" | "abandonment"
 export type GameMove = { uci: string; san: string; fenAfter: string; clock: bigint | null; whiteTime: bigint | null; blackTime: bigint | null }
 export type GameMoveEvent = { gameId: string; moves: GameMove[]; fen: string; whiteTime: bigint | null; blackTime: bigint | null }
@@ -639,9 +670,14 @@ export type GameSort = "id" | "date" | "whiteElo" | "blackElo" | "averageElo" | 
 export type GameState = { gameId: string; status: GameStatus; initialFen: string; moves: GameMove[]; currentFen: string; ply: number; turn: string; whiteTime: bigint | null; blackTime: bigint | null; whitePlayer: string; blackPlayer: string }
 export type GameStatus = "playing" | { finished: { result: GameResult } }
 export type GoMode = { t: "PlayersTime"; c: PlayersTime } | { t: "Depth"; c: number } | { t: "Time"; c: number } | { t: "Nodes"; c: number } | { t: "Infinite" }
+/**
+ * Share of the tested positions: what the player did and what the profile would do.
+ */
+export type Habit = { player: number; profile: number }
+export type HistoryMove = { uci: string; san: string; tally: Tally }
 export type IndexedScore = { score: ReportScore; patterns: Patterns | null }
 export type MoveAnalysis = { best: BestMoves[]; novelty: boolean; is_sacrifice: boolean }
-export type MovePattern = { moves: number; meanLoss: number | null; averageCpLoss: number; counts: ErrorCounts; errors: number[] | null; final_win: number | null; missedTactics: number | null; hadWinningPosition: boolean | null; hadLosingPosition: boolean | null; mistakes: ErrorMove[] | null;
+export type MovePattern = { moves: number; meanLoss: number | null; averageCpLoss: number; counts: ErrorCounts; errors: number[] | null; final_win: number | null; missedTactics: number | null; hadWinningPosition: boolean | null; hadLosingPosition: boolean | null; mistakes: ErrorMove[] | null; 
 /**
  * One character per own move, in order: the index in CLASSIFICATIONS, or '-'.
  */
@@ -652,17 +688,71 @@ export type OutOpening = { name: string; fen: string }
 export type Outcome = "1-0" | "0-1" | "1/2-1/2" | "*"
 export type Patterns = { white: MovePattern; black: MovePattern; phases: PhaseAccuracies | null }
 export type PhaseAccuracies = { opening: SideAccuracy; middlegame: SideAccuracy; endgame: SideAccuracy }
+/**
+ * Matching moves are counted for each way of guessing the player's move.
+ */
+export type PhaseTest = { positions: number; 
+/**
+ * The move the profile finds most likely.
+ */
+profile: number; 
+/**
+ * The most frequent move of the repertoire; an unknown position is a miss.
+ */
+repertoire: number; 
+/**
+ * The best move of the engine, which is also the likeliest for the rating alone.
+ */
+engine: number; 
+/**
+ * Chance given to the move played, added up: by the profile and by the rating alone.
+ */
+profileChance: number; ratingChance: number }
 export type Player = { name: string | null; elo: number | null }
 export type PlayerConfig = { type: "human"; name: string } | { type: "engine"; name: string; path: string; options?: EngineOption[]; go: GoMode | null; mistake_chance?: number | null }
 export type PlayerGameInfo = { site_stats_data: SiteStatsData[] }
-export type PlayerProfile = { whiteGames: number; blackGames: number; rating: number; reports: number; phases: [ProfilePhase, ProfilePhase, ProfilePhase]; book: Partial<{ [key in string]: Partial<{ [key in string]: number }> }>; testGames: number; tested: number; known: number; hits: number; pressureMoves: number; pressureErrors: number; afterErrorMoves: number; afterErrorErrors: number }
+export type PlayerProfile = { whiteGames: number; blackGames: number; rapidGames: number; blitzGames: number; 
+/**
+ * The rating of the time control with enough games, rapid first.
+ */
+rating: number; rapidRating: number; blitzRating: number; reports: number; phases: [ProfilePhase, ProfilePhase, ProfilePhase]; style: ProfileStyle; book: Partial<{ [key in string]: Partial<{ [key in string]: number }> }>; testGames: number; tested: number; known: number; hits: number; pressureMoves: number; pressureErrors: number; afterErrorMoves: number; afterErrorErrors: number }
 export type PlayerQuery = { options: QueryOptions<PlayerSort>; name?: string | null; range?: [number, number] | null }
 export type PlayerSort = "name" | "elo"
 export type PlayersTime = { white: number; black: number; winc: number; binc: number }
+export type PositionHistory = { tally: Tally; 
+/**
+ * Most played first. A game can end in the position, so they may add up to less.
+ */
+moves: HistoryMove[] }
 export type PositionQueryJs = { fen: string; type_: string }
 export type PositionStats = { move: string; total: number; white: number; draw: number; black: number }
-export type ProfilePhase = { moves: number; captures: number; checks: number; evaluated: number; mistakes: number; medianSeconds: number | null; weights: [number, number, number, number, number, number, number, number, number, number, number, number] }
-export type ProfileSample = { line: string; white: boolean; rating: number; errors: (boolean | null)[]; seconds: (number | null)[]; pressure: boolean[] }
+export type ProfilePhase = { moves: number; evaluated: number; mistakes: number; medianSeconds: number | null; weights: [number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number] }
+export type ProfileSample = { line: string; white: boolean; result: SampleResult; 
+/**
+ * The day of the game, as YYYY.MM.DD.
+ */
+date: string; rapid: boolean; rating: number; errors: (boolean | null)[]; seconds: (number | null)[]; pressure: boolean[] }
+/**
+ * Habits observed in the games. A move only counts where the player had a choice.
+ */
+export type ProfileStyle = { captures: Share; checks: Share; pawnMoves: Share; 
+/**
+ * Castled by move 12, in the games that lasted as long.
+ */
+castled: Share; 
+/**
+ * Queens off the board by move 20, in the games that lasted as long.
+ */
+queensOff: Share; 
+/**
+ * Won after being a piece up.
+ */
+converted: Share; 
+/**
+ * Did not lose after being a piece down.
+ */
+saved: Share }
+export type ProfileTest = { games: number; phases: [PhaseTest, PhaseTest, PhaseTest]; captures: Habit; checks: Habit; pawnMoves: Habit }
 export type ProgressEvent = { id: string; progress: number; finished: boolean }
 export type ProgressItem = { id: string; progress: number; finished: boolean }
 export type Puzzle = { id: number; fen: string; moves: string; rating: number; rating_deviation: number; popularity: number; nb_plays: number }
@@ -671,6 +761,7 @@ export type QueryOptions<SortT> = { skipCount: boolean; page?: number | null; pa
 export type QueryResponse<T> = { data: T; count: number | null }
 export type ReportFile = { hash: string; name: string; bytes: number }
 export type ReportScore = { hash: string; id: string; created: string; white: number | null; black: number | null }
+export type SampleResult = "won" | "drawn" | "lost"
 export type Score = { value: ScoreValue; 
 /**
  * The probability of each result (win, draw, loss).
@@ -685,11 +776,28 @@ export type ScoreValue =
  * Mate coming up in this many moves. Negative value means the engine is getting mated.
  */
 { type: "mate"; value: number }
+/**
+ * `n` of `total`, counted in the player's games.
+ */
+export type Share = { n: number; total: number }
 export type SideAccuracy = { white: number | null; black: number | null }
 export type Sides = "BlackWhite" | "WhiteBlack" | "Any"
 export type SiteStatsData = { site: string; player: string; data: StatsData[] }
 export type SortDirection = "asc" | "desc"
 export type StatsData = { opponent: string; clocks: (number | null)[]; elapsed: number | null; report_hash: string | null; utc_time: string | null; opening: string | null; opponent_elo: number | null; date: string; is_player_white: boolean; player_elo: number; result: GameOutcome; time_control: string }
+export type Tally = { 
+/**
+ * From the point of view of the player the games belong to.
+ */
+wins: number; draws: number; losses: number; 
+/**
+ * The most recent day, as YYYY.MM.DD.
+ */
+last: string; 
+/**
+ * Median thinking time, for the player's own moves with enough clock readings.
+ */
+seconds: number | null }
 export type TimeControl = { initialTime: bigint; increment: bigint }
 export type Token = { type: "ParenOpen" } | { type: "ParenClose" } | { type: "Comment"; value: string } | { type: "San"; value: string } | { type: "Header"; value: { tag: string; value: string } } | { type: "Nag"; value: string } | { type: "Outcome"; value: string }
 export type TournamentQuery = { options: QueryOptions<TournamentSort>; name: string | null }

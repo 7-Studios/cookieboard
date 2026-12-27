@@ -71,6 +71,9 @@ pub struct GameConfig {
     pub initial_fen: Option<String>,
     #[serde(default)]
     pub initial_moves: Vec<String>,
+    /// Moves cannot be taken back past this ply (default: the end of `initial_moves`).
+    #[serde(default)]
+    pub first_ply: Option<u32>,
     pub opening_book: Option<OpeningBookConfig>,
     #[serde(default)]
     pub profile: Option<crate::profile::PlayerProfile>,
@@ -204,6 +207,10 @@ struct GameController {
     shutdown_tx: Option<watch::Sender<bool>>,
     move_notify_tx: Option<tokio::sync::mpsc::Sender<()>>,
     engine_thinking: bool,
+    /// Moves already on the board when the game started: they cannot be taken back.
+    first_ply: usize,
+    /// Changes when a move is taken back, which cancels the reply being prepared.
+    revision: watch::Sender<u64>,
     polyglot_book: Option<PolyglotBook>,
     polyglot_max_ply: usize,
 }
@@ -258,6 +265,8 @@ impl GameController {
             shutdown_tx: None,
             move_notify_tx: None,
             engine_thinking: false,
+            first_ply: 0,
+            revision: watch::channel(0).0,
             polyglot_book: None,
             polyglot_max_ply: 0,
         };
@@ -265,6 +274,11 @@ impl GameController {
         for uci_str in &initial_moves {
             controller.apply_move_no_clock(uci_str)?;
         }
+        let played = controller.moves.len();
+        controller.first_ply = controller
+            .config
+            .first_ply
+            .map_or(played, |ply| (ply as usize).min(played));
 
         Ok(controller)
     }
@@ -416,32 +430,26 @@ impl GameController {
     }
 
     fn take_back_move(&mut self, ply: Option<usize>) -> Result<(), Error> {
-        if self.moves.is_empty() {
-            return Err(Error::NoMovesFound);
+        // The engines of a finished game are closed: it can only be started again.
+        if self.status != GameStatus::Playing {
+            return Err(Error::GameNotInProgress);
         }
-
-        if let Some(ply) = ply {
-            if ply >= self.moves.len() {
-                return Err(Error::NoMovesFound);
-            }
-            self.moves.truncate(ply);
-        } else {
+        let played = self.moves.len();
+        let target = ply.or_else(|| {
             let human_color = match (&self.config.white, &self.config.black) {
                 (PlayerConfig::Human { .. }, PlayerConfig::Engine { .. }) => Some(Color::White),
                 (PlayerConfig::Engine { .. }, PlayerConfig::Human { .. }) => Some(Color::Black),
                 _ => None,
             };
-            let should_pop_two = human_color
-                .map(|c| self.position.turn() == c)
-                .unwrap_or(false);
-            self.moves.pop();
-            if should_pop_two {
-                self.moves.pop();
-            }
-        }
-
-        self.status = GameStatus::Playing;
-        self.engine_thinking = false;
+            // Back to the player's own decision: with the reply on the board, two moves.
+            let own_turn = human_color == Some(self.position.turn());
+            played.checked_sub(if own_turn { 2 } else { 1 })
+        });
+        let target = target
+            .filter(|ply| *ply < played && *ply >= self.first_ply)
+            .ok_or(Error::NoMovesFound)?;
+        self.moves.truncate(target);
+        self.revision.send_modify(|n| *n += 1);
         self.profile_error_ply = None;
         self.rebuild_position_from_moves()?;
         self.check_game_end();
@@ -883,12 +891,14 @@ impl GameManager {
             .get(game_id)
             .ok_or_else(|| Error::GameNotFound(game_id.to_string()))?;
 
-        let controller = game.read().await;
-
-        let engine = match color {
-            "white" => &controller.white_engine,
-            "black" => &controller.black_engine,
-            _ => return Err(Error::InvalidColor(color.to_string())),
+        // The engine may be busy: wait for it without holding the game.
+        let engine = {
+            let controller = game.read().await;
+            match color {
+                "white" => controller.white_engine.clone(),
+                "black" => controller.black_engine.clone(),
+                _ => return Err(Error::InvalidColor(color.to_string())),
+            }
         };
 
         if let Some(engine_arc) = engine {
@@ -1307,6 +1317,8 @@ async fn game_loop(
 
                 match result {
                     Some(Ok(Ok(()))) => {
+                        // Also after a cancelled reply, which leaves the board as it is.
+                        controller.write().await.engine_thinking = false;
                         if maybe_start_engine(&controller, &engine_task).await {
                             engine_task = Some(spawn_engine_task(&game_id, &controller, &app));
                         }
@@ -1441,14 +1453,18 @@ async fn request_engine_move(
     {
         let ctrl = controller.read().await;
         let book_move = try_polyglot_book_move(&ctrl);
-        let turn = ctrl.position.turn();
+        let played = ctrl.moves.len();
+        let turn_rx = ctrl.revision.subscribe();
         drop(ctrl);
 
         if let Some(book_uci) = book_move {
             let mut ctrl = controller.write().await;
             ctrl.engine_thinking = false;
 
-            if ctrl.status != GameStatus::Playing || ctrl.position.turn() != turn {
+            if ctrl.status != GameStatus::Playing
+                || ctrl.moves.len() != played
+                || turn_rx.has_changed().unwrap_or(true)
+            {
                 return Ok(());
             }
 
@@ -1477,8 +1493,9 @@ async fn request_engine_move(
         }
     }
 
-    let (engine_arc, go_mode, initial_fen, moves, turn, slip, pause, profile_turn) = {
+    let (engine_arc, go_mode, initial_fen, moves, slip, pause, profile_turn, mut turn_rx) = {
         let ctrl = controller.read().await;
+        let turn_rx = ctrl.revision.subscribe();
 
         if ctrl.status != GameStatus::Playing {
             return Ok(());
@@ -1557,15 +1574,17 @@ async fn request_engine_move(
             go_mode,
             initial_fen,
             moves,
-            turn,
             slip,
             pause,
             profile_turn,
+            turn_rx,
         )
     };
 
     if let Some(pause) = pause {
-        tokio::time::sleep(pause).await;
+        if taken_back_within(&mut turn_rx, pause).await {
+            return Ok(());
+        }
     }
 
     let mut profile_error = false;
@@ -1578,38 +1597,39 @@ async fn request_engine_move(
             let mut engine = engine_arc.lock().await;
             engine.set_position(&initial_fen, &moves).await?;
             let budget = left.map_or(220, |ms| (ms / 65).clamp(5, 220));
-            engine.go(&GoMode::Time(budget as u32)).await?;
             let mut candidates = Vec::new();
-            let best = engine.read_bestmove(Some(&mut candidates)).await?;
+            let mode = GoMode::Time(budget as u32);
+            let Some(best) =
+                search(&mut engine, &mode, Some(&mut candidates), &mut turn_rx).await?
+            else {
+                return Ok(());
+            };
             let (uci, error) = profile
                 .choose(&pos, &moves, &candidates, pressure, after_error)
                 .unwrap_or((best, false));
             profile_error = error;
             uci
         };
-        tokio::time::sleep(delay.saturating_sub(started.elapsed())).await;
+        if taken_back_within(&mut turn_rx, delay.saturating_sub(started.elapsed())).await {
+            return Ok(());
+        }
         chosen
     } else if let Some(slip) = slip {
         slip
     } else {
         let mut engine = engine_arc.lock().await;
         engine.set_position(&initial_fen, &moves).await?;
-        engine.go(&go_mode).await?;
-        engine.wait_for_bestmove().await?
+        let Some(best) = search(&mut engine, &go_mode, None, &mut turn_rx).await? else {
+            return Ok(());
+        };
+        best
     };
 
     let mut ctrl = controller.write().await;
     ctrl.engine_thinking = false;
 
-    if ctrl.status != GameStatus::Playing {
-        return Ok(());
-    }
-
-    if ctrl.position.turn() != turn {
-        return Ok(());
-    }
-
-    if ctrl.moves.len() != moves.len() || ctrl.moves.iter().zip(&moves).any(|(m, u)| &m.uci != u) {
+    // Taken back between the search and this lock: the reply belongs to another position.
+    if ctrl.status != GameStatus::Playing || turn_rx.has_changed().unwrap_or(true) {
         return Ok(());
     }
     let game_move = ctrl.apply_move(&best_move, false)?;
@@ -1635,6 +1655,30 @@ async fn request_engine_move(
     }
 
     Ok(())
+}
+
+/// Waits for `pause`, or less when a move is taken back (true).
+async fn taken_back_within(turn_rx: &mut watch::Receiver<u64>, pause: Duration) -> bool {
+    tokio::time::timeout(pause, turn_rx.changed()).await.is_ok()
+}
+
+/// The engine's move, or `None` when a move is taken back meanwhile. A stopped search still
+/// answers: that line is read here, so the next search does not mistake it for its own.
+async fn search(
+    engine: &mut BaseEngine,
+    mode: &GoMode,
+    candidates: Option<&mut Vec<(String, i32)>>,
+    turn_rx: &mut watch::Receiver<u64>,
+) -> Result<Option<String>, Error> {
+    engine.go(mode).await?;
+    tokio::select! {
+        biased;
+        best = engine.read_bestmove(candidates) => return best.map(Some),
+        _ = turn_rx.changed() => {}
+    }
+    engine.stop().await?;
+    engine.wait_for_bestmove().await?;
+    Ok(None)
 }
 
 /// A random legal move, `chance` of the time.
@@ -1756,16 +1800,15 @@ mod premove_tests {
         assert!(thinking_pause(None) >= Duration::from_millis(350));
     }
 
-    #[tokio::test]
-    async fn prepared_line_starts_on_the_correct_turn_with_a_playable_profile() {
+    #[test]
+    fn prepared_line_starts_on_the_correct_turn_with_a_playable_profile() {
         let sample = serde_json::json!({
             "line": format!("{}\ne2e4 c7c5 g1f3 d7d6", Fen::default()),
-            "white": false, "rating": 1300, "errors": [], "seconds": [], "pressure": []
+            "white": false, "result": "won", "date": "2026.01.01", "rapid": true,
+            "rating": 1300, "errors": [], "seconds": [], "pressure": []
         });
         let profile =
-            crate::profile::build_player_profile(vec![serde_json::from_value(sample).unwrap()])
-                .await
-                .unwrap();
+            crate::profile::PlayerProfile::fit(&[serde_json::from_value(sample).unwrap()]);
         let config = serde_json::from_value(serde_json::json!({
             "white": {"type": "human", "name": "Player"},
             "black": {"type": "engine", "name": "Opponent", "path": "stockfish"},
@@ -1809,6 +1852,7 @@ mod premove_tests {
                 }),
                 initial_fen: None,
                 initial_moves: vec![],
+                first_ply: None,
                 opening_book: None,
                 profile: None,
             },
@@ -1824,5 +1868,127 @@ mod premove_tests {
                 reason: GameEndReason::Timeout,
             })
         );
+    }
+
+    fn training(moves: &str, first_ply: Option<u32>, black: bool) -> GameController {
+        let human = serde_json::json!({"type": "human", "name": "Player"});
+        let engine = serde_json::json!({"type": "engine", "name": "Rival", "path": "stockfish"});
+        let config = serde_json::from_value(serde_json::json!({
+            "white": if black { &engine } else { &human },
+            "black": if black { &human } else { &engine },
+            "whiteTimeControl": {"initialTime": 60000, "increment": 1000},
+            "blackTimeControl": {"initialTime": 60000, "increment": 1000},
+            "initialMoves": moves.split_whitespace().collect::<Vec<_>>(),
+            "firstPly": first_ply,
+        }))
+        .unwrap();
+        GameController::new("training".into(), config).unwrap()
+    }
+
+    #[test]
+    fn a_takeback_returns_to_the_players_decision_and_never_passes_the_start() {
+        let mut game = training("e2e4 c7c5", None, false);
+        assert!(game.take_back_move(None).is_err());
+        let start = position_key(&game.position);
+        // While the reply is being prepared only the own move goes back.
+        game.apply_move("g1f3", false).unwrap();
+        assert!(game.is_engine_turn());
+        let revision = *game.revision.borrow();
+        game.take_back_move(None).unwrap();
+        assert_ne!(*game.revision.borrow(), revision);
+        assert_eq!(position_key(&game.position), start);
+        for uci in ["g1f3", "d7d6", "d2d4", "c5d4"] {
+            game.apply_move(uci, false).unwrap();
+        }
+        game.take_back_move(None).unwrap();
+        assert_eq!(game.moves.len(), 4);
+        game.take_back_move(None).unwrap();
+        assert_eq!(game.moves.len(), 2);
+        assert_eq!(position_key(&game.position), start);
+        assert!(game.take_back_move(None).is_err());
+        assert!(game.take_back_move(Some(1)).is_err());
+        assert_eq!(game.position_history[&start], 1);
+        assert_eq!(game.clock.as_ref().unwrap().white_time, Some(60000));
+    }
+
+    #[test]
+    fn a_reply_before_the_first_own_move_stays() {
+        let mut game = training("e2e4", None, true);
+        game.apply_move("c7c5", false).unwrap();
+        game.apply_move("g1f3", false).unwrap();
+        game.take_back_move(None).unwrap();
+        assert_eq!(game.moves.len(), 1);
+        let mut game = training("", None, true);
+        game.apply_move("e2e4", false).unwrap();
+        assert!(game.take_back_move(None).is_err());
+        // A game resumed after its end keeps the original start of the training.
+        let mut game = training("e2e4 e7e5 g1f3 b8c6", Some(2), false);
+        game.take_back_move(None).unwrap();
+        assert_eq!(game.moves.len(), 2);
+        assert!(game.take_back_move(None).is_err());
+    }
+
+    #[test]
+    fn a_takeback_restores_castling_en_passant_and_promotions() {
+        let mut game = training("e2e4 a7a6 e4e5 d7d5", None, false);
+        let before = Fen::from_position(&game.position, EnPassantMode::Legal).to_string();
+        assert!(before.contains(" d6 "));
+        game.apply_move("e5d6", false).unwrap();
+        game.take_back_move(None).unwrap();
+        let after = Fen::from_position(&game.position, EnPassantMode::Legal).to_string();
+        assert_eq!(before, after);
+
+        let mut game = training("e2e4 e7e5 g1f3 b8c6 f1c4 g8f6", None, false);
+        game.apply_move("e1g1", false).unwrap();
+        game.apply_move("f6e4", false).unwrap();
+        game.take_back_move(None).unwrap();
+        assert!(position_key(&game.position).ends_with("KQkq -"));
+
+        let mut game = training("a2a4 b7b5 a4b5 a7a6 b5a6 c8b7 a6b7 h7h6", None, false);
+        game.apply_move("b7a8q", false).unwrap();
+        assert_eq!(game.position.board().queens().count(), 3);
+        game.take_back_move(None).unwrap();
+        assert_eq!(game.position.board().queens().count(), 2);
+    }
+
+    #[cfg(target_os = "windows")]
+    #[tokio::test]
+    async fn a_cancelled_search_leaves_nothing_for_the_next_one() {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("binaries/stockfish-x86_64-pc-windows-msvc.exe");
+        if !path.exists() {
+            return;
+        }
+        let mut engine = BaseEngine::spawn(path).await.unwrap();
+        engine.init_uci().await.unwrap();
+        let (tx, mut rx) = watch::channel(0u64);
+        rx.mark_unchanged();
+        engine
+            .set_position(&Fen::default().to_string(), &[])
+            .await
+            .unwrap();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(80)).await;
+            tx.send_modify(|n| *n += 1);
+            tokio::time::sleep(Duration::from_secs(20)).await;
+        });
+        let started = Instant::now();
+        let first = search(&mut engine, &GoMode::Infinite, None, &mut rx).await;
+        assert_eq!(first.unwrap(), None);
+        assert!(started.elapsed() < Duration::from_secs(3));
+        // Only one legal move here, which is not a move of the first position.
+        engine
+            .set_position("7k/8/6Q1/8/8/8/8/K7 b - - 0 1", &[])
+            .await
+            .unwrap();
+        engine
+            .set_position("k7/8/1Q6/8/8/8/8/7K w - - 0 1", &[])
+            .await
+            .unwrap();
+        let next = search(&mut engine, &GoMode::Depth(6), None, &mut rx).await;
+        let next: UciMove = next.unwrap().unwrap().parse().unwrap();
+        let position = parse_fen_to_position("k7/8/1Q6/8/8/8/8/7K w - - 0 1").unwrap();
+        assert!(next.to_move(&position).is_ok());
+        engine.quit().await.unwrap();
     }
 }

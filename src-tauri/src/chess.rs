@@ -288,12 +288,19 @@ pub async fn kill_engine(
     state: tauri::State<'_, AppState>,
 ) -> Result<(), Error> {
     let key = (tab, engine);
-    if let Some(process) = state.engine_processes.get(&key) {
-        let mut process = process.lock().await;
-        process.kill().await?;
+    let start = engine_start(&state, &key);
+    let _starting = start.lock().await;
+    // Out of the list at once: a search asked for right after gets a new process.
+    if let Some((_, process)) = state.engine_processes.remove(&key) {
+        process.lock().await.kill().await?;
     }
     Ok(())
 }
+
+fn engine_start(state: &AppState, key: &(String, String)) -> Arc<Mutex<()>> {
+    state.engine_starts.entry(key.clone()).or_default().clone()
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn stop_engine(
@@ -302,6 +309,8 @@ pub async fn stop_engine(
     state: tauri::State<'_, AppState>,
 ) -> Result<(), Error> {
     let key = (tab, engine);
+    let start = engine_start(&state, &key);
+    let _starting = start.lock().await;
     if let Some(process) = state.engine_processes.get(&key) {
         let mut process = process.lock().await;
         process.stop().await?;
@@ -339,6 +348,8 @@ pub async fn get_best_moves(
     let path = PathBuf::from(&engine);
 
     let key = (tab.clone(), id.clone());
+    let start = engine_start(&state, &key);
+    let starting = start.lock().await;
 
     let setup_validation = parse_fen_and_apply_moves(&options.fen, &options.moves);
     if let Err(e) = setup_validation {
@@ -349,9 +360,9 @@ pub async fn get_best_moves(
         return Ok(None);
     }
 
-    if state.engine_processes.contains_key(&key) {
+    let running = state.engine_processes.get(&key).map(|p| p.clone());
+    if let Some(process) = running {
         {
-            let process = state.engine_processes.get_mut(&key).unwrap();
             let mut process = process.lock().await;
             if options == process.options && go_mode == process.go_mode && process.running {
                 return Ok(Some((
@@ -363,12 +374,9 @@ pub async fn get_best_moves(
         }
         // give time for engine to stop and process previous lines
         tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-        {
-            let process = state.engine_processes.get_mut(&key).unwrap();
-            let mut process = process.lock().await;
-            process.set_options(options.clone()).await?;
-            process.go(&go_mode).await?;
-        }
+        let mut process = process.lock().await;
+        process.set_options(options.clone()).await?;
+        process.go(&go_mode).await?;
         return Ok(None);
     }
 
@@ -379,6 +387,7 @@ pub async fn get_best_moves(
     let process = Arc::new(Mutex::new(process));
 
     state.engine_processes.insert(key.clone(), process.clone());
+    drop(starting);
 
     let lim = RateLimiter::direct(Quota::per_second(nonzero!(5u32)));
 
@@ -461,7 +470,9 @@ pub async fn get_best_moves(
         proc.base.log_engine(&line);
     }
     info!("Engine process finished: tab: {}, engine: {}", tab, engine);
-    state.engine_processes.remove(&key);
+    state
+        .engine_processes
+        .remove_if(&key, |_, current| Arc::ptr_eq(current, &process));
     Ok(None)
 }
 
