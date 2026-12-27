@@ -1756,6 +1756,39 @@ mod premove_tests {
         assert!(thinking_pause(None) >= Duration::from_millis(350));
     }
 
+    #[tokio::test]
+    async fn prepared_line_starts_on_the_correct_turn_with_a_playable_profile() {
+        let sample = serde_json::json!({
+            "line": format!("{}\ne2e4 c7c5 g1f3 d7d6", Fen::default()),
+            "white": false, "rating": 1300, "errors": [], "seconds": [], "pressure": []
+        });
+        let profile =
+            crate::profile::build_player_profile(vec![serde_json::from_value(sample).unwrap()])
+                .await
+                .unwrap();
+        let config = serde_json::from_value(serde_json::json!({
+            "white": {"type": "human", "name": "Player"},
+            "black": {"type": "engine", "name": "Opponent", "path": "stockfish"},
+            "initialMoves": ["e2e4", "c7c5", "g1f3"],
+            "profile": profile
+        }))
+        .unwrap();
+        let mut game = GameController::new("prep".into(), config).unwrap();
+        assert_eq!(game.get_state().turn, "black");
+        assert!(game.is_engine_turn());
+        let moves = game.moves.iter().map(|m| m.uci.clone()).collect::<Vec<_>>();
+        let (reply, _) = game
+            .profile
+            .as_ref()
+            .unwrap()
+            .choose(&game.position, &moves, &[("d7d6".into(), 0)], false, false)
+            .unwrap();
+        game.apply_move(&reply, false).unwrap();
+        assert!(!game.is_engine_turn());
+        game.apply_move("d2d4", false).unwrap();
+        assert_eq!(game.get_state().ply, 5);
+    }
+
     #[test]
     fn premoves_charge_one_tenth_before_increment_and_flag_at_the_limit() {
         let human = PlayerConfig::Human {
