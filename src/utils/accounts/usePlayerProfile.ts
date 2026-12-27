@@ -1,4 +1,13 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, useRef, useEffect } from "react";
+import { fetch as http } from "@tauri-apps/plugin-http";
+import {
+    ImportFailure,
+    loadOpponent,
+    type Failure,
+    type Opponent,
+    type Site,
+    type TrainingLine,
+} from "./opponent";
 import useSWR from "swr";
 import { commands } from "@/bindings";
 import { profileSample, selectProfileGames, type ProfileLimit } from "./profile";
@@ -12,14 +21,46 @@ export function usePlayerProfile(enabled: boolean) {
     const [speed, setSpeed] = useState("all");
     const [limit, setLimit] = useState<ProfileLimit>("year");
     const [until, setUntil] = useState("");
-    const sources = useAccountGames(undefined, enabled, true);
-    const source = sources.data?.find((s) => s.file === file) ?? sources.data?.[0];
+    const [preparing, setPreparing] = useState(false);
+    const [site, changeSite] = useState<Site>("Chess.com");
+    const [name, changeName] = useState("");
+    const [opponent, setOpponent] = useState<Opponent>();
+    const [failure, setFailure] = useState<Failure>();
+    const [searching, setSearching] = useState(false);
+    const active = useRef<AbortController | null>(null);
+    useEffect(() => () => active.current?.abort(), []);
+    function reset() {
+        active.current?.abort();
+        setFailure(undefined);
+        setOpponent(undefined);
+        setSearching(false);
+        setSpeed("all");
+        setUntil("");
+    }
+    async function search() {
+        reset();
+        const task = new AbortController();
+        active.current = task;
+        setSearching(true);
+        try {
+            const found = await loadOpponent(site, name, task.signal, http);
+            if (!task.signal.aborted) setOpponent(found);
+        } catch (e) {
+            if (!task.signal.aborted) setFailure(e instanceof ImportFailure ? e.reason : "network");
+        } finally {
+            if (!task.signal.aborted) setSearching(false);
+        }
+    }
+    const sources = useAccountGames(undefined, enabled && !preparing, true);
+    const source = preparing
+        ? opponent
+        : (sources.data?.find((s) => s.file === file) ?? sources.data?.[0]);
     const games = useMemo(
         () => (source ? accountGames([source]).filter((g) => g.report_hash) : []),
         [source],
     );
     const speeds = useMemo(() => [...new Set(games.map((g) => g.speed))], [games]);
-    const year = new Date().getFullYear();
+    const [year] = useState(() => new Date().getFullYear());
     const selected = useMemo(
         () => selectProfileGames(games, speed, until, limit, year),
         [games, speed, limit, until, year],
@@ -27,7 +68,7 @@ export function usePlayerProfile(enabled: boolean) {
 
     // Load move text only on the profile screen. Reuse the same lines across filters.
     const lines = useSWR(
-        enabled && source && games.length
+        enabled && !preparing && source && games.length
             ? ([
                   "profileLines",
                   source.file,
@@ -46,21 +87,23 @@ export function usePlayerProfile(enabled: boolean) {
             ),
         { revalidateOnFocus: false },
     );
+    const moveLines = preparing ? opponent?.lines : lines.data;
     const model = useSWR(
-        enabled && source && selected.length && lines.data
+        enabled && source && selected.length && moveLines
             ? [
                   "playerProfile",
+                  preparing ? opponent?.lines : null,
                   source.file,
                   selected.map((g) => [g.report_hash, g.is_player_white, g.at]),
                   source.player,
               ]
             : null,
         async () => {
-            const scores = await reportAccuracies(selected).catch(
-                () => new Map<string, Accuracy>(),
-            );
+            const scores = preparing
+                ? new Map<string, Accuracy>()
+                : await reportAccuracies(selected).catch(() => new Map<string, Accuracy>());
             const samples = selected.flatMap((game) => {
-                const line = lines.data!.get(game.report_hash!);
+                const line = moveLines!.get(game.report_hash!);
                 return line ? [profileSample(game, line, scores.get(game.report_hash!))] : [];
             });
             return checked(await commands.buildPlayerProfile(samples));
@@ -78,12 +121,37 @@ export function usePlayerProfile(enabled: boolean) {
             ),
         [selected],
     );
-    const error = sources.error || lines.error || model.error;
-    const loading = sources.isLoading || lines.isLoading || model.isLoading;
+    const error = (!preparing && (sources.error || lines.error)) || model.error;
+    const loading =
+        (preparing ? searching : sources.isLoading || lines.isLoading) || model.isLoading;
     const profile = !error && !loading ? model.data : undefined;
     return {
         source,
         sources: sources.data ?? [],
+        preparing,
+        opponent,
+        site,
+        name,
+        search,
+        failure,
+        searching,
+        selected,
+        setName: (next: string) => {
+            reset();
+            changeName(next);
+        },
+        setSite: (next: Site) => {
+            reset();
+            changeSite(next);
+        },
+        prepare: (next: boolean) => {
+            if (next === preparing) return;
+            if (!next && searching) reset();
+            setPreparing(next);
+            setLimit(next ? 500 : "year");
+            setSpeed("all");
+            setUntil("");
+        },
         speed,
         speeds,
         setSpeed,
@@ -116,4 +184,6 @@ export function usePlayerProfile(enabled: boolean) {
     };
 }
 
-export type ProfileSetup = ReturnType<typeof usePlayerProfile>;
+export type ProfileSetup = ReturnType<typeof usePlayerProfile> & {
+    trainLine?: (line: TrainingLine) => void;
+};

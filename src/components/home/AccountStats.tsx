@@ -44,6 +44,7 @@ import { Ratings, Performance } from "./PersonalCardPanels/StatsRatings";
 import { Results, Ranking, TimeControls } from "./PersonalCardPanels/StatsResults";
 import { StatsOverview } from "./PersonalCardPanels/StatsOverview";
 import { StatsWeaknesses } from "./PersonalCardPanels/StatsWeaknesses";
+import { StatsDNA } from "./PersonalCardPanels/StatsDNA";
 import { StatsTime } from "./PersonalCardPanels/StatsTime";
 import OpeningsPanel from "./PersonalCardPanels/OpeningsPanel";
 import { AnalysisCoverage } from "./AnalysisCoverage";
@@ -54,7 +55,7 @@ const SECTIONS = [
   { id: "overview", views: ["overview"] },
   { id: "progress", views: ["ratings", "activity"] },
   { id: "openings", views: ["openings"] },
-  { id: "play", views: ["weak", "time", "tilt"] },
+  { id: "play", views: ["weak", "dna", "time", "tilt"] },
 ];
 const VIEWS = SECTIONS.flatMap((s) => s.views);
 
@@ -96,6 +97,7 @@ export default function AccountStats({
     activity: t("Home.Personal.Activity"),
     openings: t("Home.Personal.Openings"),
     weak: t("Weak.Tab"),
+    dna: t("DNA.Title"),
     time: t("Time.Tab"),
     tilt: t("Tilt.Tab"),
   };
@@ -433,6 +435,7 @@ export default function AccountStats({
         </Paper>
       ) : (
         <Stack gap="md" key={tab}>
+          {tab === "dna" && <StatsDNA games={games} scores={scores} />}
           {tab === "overview" && (
             <StatsOverview
               games={games}

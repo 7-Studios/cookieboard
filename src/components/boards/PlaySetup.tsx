@@ -121,18 +121,25 @@ export function PlaySetup({
     <Stack gap="lg">
       <Stack gap="sm">
         <h2 className={classes.title}>
-          {profileMode ? t("Profile.Title") : t(manual ? "Play.TitleManual" : "Play.Title")}
+          {profileMode
+            ? setup.preparing
+              ? t("Scout.Title")
+              : t("Profile.Title")
+            : t(manual ? "Play.TitleManual" : "Play.Title")}
         </h2>
         <SegmentedControl
           fullWidth
-          value={profileMode ? "profile" : "normal"}
+          className={classes.mode}
+          value={profileMode ? (setup.preparing ? "scout" : "profile") : "normal"}
           onChange={(value) => {
-            onProfile(value === "profile");
-            if (value === "profile") setManual(false);
+            onProfile(value !== "normal");
+            setup.prepare(value === "scout");
+            if (value !== "normal") setManual(false);
           }}
           data={[
             { value: "normal", label: t("Play.NewGame") },
             { value: "profile", label: t("Profile.Mode") },
+            { value: "scout", label: t("Scout.Tab") },
           ]}
         />
       </Stack>

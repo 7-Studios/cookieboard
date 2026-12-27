@@ -63,6 +63,7 @@ import type { OpponentSettings } from "./OpponentForm";
 import { PlaySetup } from "./PlaySetup";
 import { botConfig, botEngine, TIME_PRESETS } from "@/utils/botLevels";
 import type { LocalEngine } from "@/utils/engines";
+import type { TrainingLine } from "@/utils/accounts/opponent";
 import { usePlayerProfile } from "@/utils/accounts/usePlayerProfile";
 import { playSoundEvent } from "@/utils/sound";
 
@@ -187,8 +188,12 @@ function BoardGame() {
     };
   }
 
-  function getPlayers() {
-    const isPlayer1White = inputColor === "random" ? Math.random() > 0.5 : inputColor === "white";
+  function getPlayers(line?: TrainingLine) {
+    const isPlayer1White = line
+      ? !line.opponentWhite
+      : inputColor === "random"
+        ? Math.random() > 0.5
+        : inputColor === "white";
     const { me, computer } = levelPlayers();
     const [first, second] = manual ? [player1Settings, player2Settings] : [me, computer];
     return isPlayer1White ? { white: first, black: second } : { white: second, black: first };
@@ -367,10 +372,10 @@ function BoardGame() {
   const unavailable = profileMode
     ? !stockfish || !profile || !setup.total || setup.updating
     : !manual && !bot;
-  async function startGame() {
+  async function startGame(line?: TrainingLine) {
     if (starting || unavailable) return;
     setStarting(true);
-    const playerSettings = getPlayers();
+    const playerSettings = getPlayers(line);
     setPlayers(playerSettings);
 
     const boardOrientation =
@@ -381,7 +386,7 @@ function BoardGame() {
     const newGameId = `${activeTab}-game`;
     setGameId(newGameId);
 
-    const initialMoves = getTreeMoves();
+    const initialMoves = line?.moves ?? getTreeMoves();
 
     const config: GameConfig = {
       white: toPlayerConfig(playerSettings.white),
@@ -768,7 +773,16 @@ function BoardGame() {
                     onColor={previewColor}
                     profileMode={profileMode}
                     onProfile={setUseProfile}
-                    setup={setup}
+                    setup={{
+                      ...setup,
+                      trainLine:
+                        root.fen === INITIAL_FEN &&
+                        !root.children.length &&
+                        !unavailable &&
+                        !starting
+                          ? startGame
+                          : undefined,
+                    }}
                     stockfish={stockfish}
                   />
                 )}
@@ -777,7 +791,7 @@ function BoardGame() {
                 mt="auto"
                 size="lg"
                 style={{ flexShrink: 0 }}
-                onClick={startGame}
+                onClick={() => void startGame()}
                 loading={starting}
                 disabled={error !== null || unavailable}
                 leftSection={<IconPlayerPlay size={20} />}

@@ -97,3 +97,11 @@
   grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
   gap: var(--cb-space-4);
 }
+
+.mode :global(.mantine-SegmentedControl-label) {
+  white-space: normal;
+  display: grid;
+  place-items: center;
+  height: 100%;
+  line-height: 1.25;
+}

@@ -18,6 +18,7 @@ import type { PlayerProfile } from "@/bindings";
 import type { GameInputColor } from "@/state/atoms";
 import type { ProfileSetup } from "@/utils/accounts/usePlayerProfile";
 import type { LocalEngine } from "@/utils/engines";
+import { OpponentSearch, OpeningScout } from "./OpponentPrep";
 import css from "./PlayerProfilePanel.module.css";
 
 function rate(n: number, total: number) {
@@ -89,7 +90,7 @@ function ProfileSummary({
       )}
       {profile.reports === 0 && (
         <Text size="sm" c="dimmed">
-          {t("Profile.NoReports")}
+          {setup.preparing ? t("Scout.NoReports") : t("Profile.NoReports")}
         </Text>
       )}
       <div className={css.test}>
@@ -226,32 +227,41 @@ export function PlayerProfilePanel({
           {t("Profile.NeedEngine")} <Link to="/engines">{t("Train.NoEngine.Link")}</Link>
         </Alert>
       )}
-      <Text size="sm" c="dimmed">
-        {t("Profile.Intro")}
-      </Text>
+      {setup.preparing ? (
+        <OpponentSearch setup={setup} />
+      ) : (
+        <Text size="sm" c="dimmed">
+          {t("Profile.Intro")}
+        </Text>
+      )}
       {setup.source && (
         <>
-          <Group align="end" gap="xs" wrap="nowrap">
-            <Select
-              style={{ flex: 1, minWidth: 0 }}
-              label={t("Profile.Player")}
-              allowDeselect={false}
-              value={setup.source.file}
-              data={setup.sources.map((s) => ({ value: s.file, label: s.player + " · " + s.site }))}
-              onChange={(v) => v && setup.setFile(v)}
-            />
-            <Tooltip label={t("Profile.Refresh")}>
-              <ActionIcon
-                size="lg"
-                variant="default"
-                aria-label={t("Profile.Refresh")}
-                loading={setup.updating}
-                onClick={() => void setup.refresh()}
-              >
-                <IconRefresh size={17} />
-              </ActionIcon>
-            </Tooltip>
-          </Group>
+          {!setup.preparing && (
+            <Group align="end" gap="xs" wrap="nowrap">
+              <Select
+                style={{ flex: 1, minWidth: 0 }}
+                label={t("Profile.Player")}
+                allowDeselect={false}
+                value={setup.source.file}
+                data={setup.sources.map((s) => ({
+                  value: s.file,
+                  label: s.player + " · " + s.site,
+                }))}
+                onChange={(v) => v && setup.setFile(v)}
+              />
+              <Tooltip label={t("Profile.Refresh")}>
+                <ActionIcon
+                  size="lg"
+                  variant="default"
+                  aria-label={t("Profile.Refresh")}
+                  loading={setup.updating}
+                  onClick={() => void setup.refresh()}
+                >
+                  <IconRefresh size={17} />
+                </ActionIcon>
+              </Tooltip>
+            </Group>
+          )}
           <div className={css.filters}>
             <Select
               label={t("Profile.Speed")}
@@ -269,7 +279,12 @@ export function PlayerProfilePanel({
               allowDeselect={false}
               onChange={(v) => v && setup.setLimit(v === "year" ? v : Number(v))}
               data={[
-                { value: "year", label: t("Profile.Year", { year: setup.year }) },
+                {
+                  value: "year",
+                  label: setup.preparing
+                    ? t("Scout.Year", { year: setup.year })
+                    : t("Profile.Year", { year: setup.year }),
+                },
                 ...["50", "100", "200", "500"].map((value) => ({
                   value,
                   label: t("Profile.Last", { n: value }),
@@ -291,9 +306,9 @@ export function PlayerProfilePanel({
       ) : setup.loading ? (
         <Group gap="xs" role="status">
           <Loader size="sm" />
-          <Text size="sm">{t("Profile.Loading")}</Text>
+          <Text size="sm">{setup.searching ? t("Scout.Searching") : t("Profile.Loading")}</Text>
         </Group>
-      ) : !setup.source ? (
+      ) : !setup.source && setup.preparing ? null : !setup.source ? (
         <Alert>
           {t("Profile.Empty")}{" "}
           <Link to="/accounts" search={{ view: "manage" }}>
@@ -303,7 +318,22 @@ export function PlayerProfilePanel({
       ) : !setup.profile || !setup.total ? (
         <Alert>{t("Profile.NoGames")}</Alert>
       ) : (
-        <ProfileSummary setup={setup} profile={setup.profile} color={color} />
+        <>
+          {setup.preparing && (
+            <OpeningScout
+              key={JSON.stringify([
+                setup.source.file,
+                setup.speed,
+                setup.limit,
+                setup.until,
+                color,
+              ])}
+              setup={setup}
+              color={color}
+            />
+          )}
+          <ProfileSummary setup={setup} profile={setup.profile} color={color} />
+        </>
       )}
     </Stack>
   );
