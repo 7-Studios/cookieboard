@@ -6,7 +6,6 @@ import {
   IconChevronRight,
   IconBarbell,
   IconChartBar,
-  IconChess,
   IconCpu,
   IconDownload,
   IconFiles,
@@ -219,10 +218,9 @@ function UpdateButton({ collapsed }: { collapsed: boolean }) {
 }
 
 /** The area the open page or tab belongs to. */
-function useActiveArea(): "home" | "analyze" | "play" | "games" | "train" | null {
+function useActiveArea(): "home" | "analyze" | "play" | "train" | null {
   const match = useMatchRoute();
   const tab = useAtomValue(currentTabAtom);
-  if (match({ to: "/games" }) || match({ to: "/databases", fuzzy: true })) return "games";
   if (!match({ to: "/" })) return null;
   switch (tab?.type) {
     case "new":
@@ -232,8 +230,7 @@ function useActiveArea(): "home" | "analyze" | "play" | "games" | "train" | null
     case "train":
       return "train";
     case "analysis":
-      // A game opened from the list stays under Games.
-      return tab.gameOrigin.kind === "database" ? "games" : "analyze";
+      return tab.gameOrigin.kind === "database" ? null : "analyze";
     default:
       return null;
   }
@@ -327,13 +324,6 @@ export function SideBar({ brand }: { brand: boolean }) {
 
       <AppShellSection className={classes.library}>
         {!collapsed && <span className={classes.heading}>{t("SideBar.Library")}</span>}
-        <NavLink
-          url="/games"
-          icon={IconChess}
-          label={t("SideBar.Games")}
-          collapsed={collapsed}
-          active={area === "games"}
-        />
         <NavLink url="/files" icon={IconFiles} label={t("SideBar.Files")} collapsed={collapsed} />
         <NavLink url="/engines" icon={IconCpu} label={t("SideBar.Engines")} collapsed={collapsed} />
       </AppShellSection>

@@ -9,7 +9,7 @@ vi.mock("@/utils/packs/classificationAnimations", () => ({
 }));
 vi.mock("@/utils/sound", () => ({ playSoundEvent: vi.fn() }));
 vi.mock("@/components/boards/BoardBadge", () => ({
-  useBoardBox: () => ({ x: 0, y: 0, size: 800 }),
+  useBoardBox: () => ({ x: 0.25, y: 0.4, size: 800 }),
 }));
 
 import { BadgeAnimation } from "@/components/boards/BadgeAnimation";
@@ -73,4 +73,32 @@ test.each([
 test("elsewhere the clip goes on, with a hole over its own badge", () => {
   const video = playPastSwitch(35, "white");
   expect(video).not.toBeNull();
+});
+
+// A fractional board origin used to round the scaled video down a row of pixels.
+test.each([
+  ["great", "white", 300.25, 300.4],
+  ["brilliant", "black", 400.25, 400.4],
+] as const)("%s anchors its native frame to d5 for %s", (classification, orientation, x, y) => {
+  const boardRef = createRef<HTMLDivElement>();
+  act(() => {
+    root.render(
+      <div ref={boardRef}>
+        <BadgeAnimation
+          classification={classification}
+          square={35}
+          orientation={orientation}
+          nodeKey="d5"
+          onPlayingChange={vi.fn()}
+          boardRef={boardRef}
+        />
+      </div>,
+    );
+  });
+  const { style } = host.querySelector("video")!;
+  expect(style.left).toBe(`${x}px`);
+  expect(style.top).toBe(`${y}px`);
+  expect(style.width).toBe("512px");
+  expect(style.height).toBe("384px");
+  expect(style.transform).toBe("scale(0.390625) translate(-76px, -76px)");
 });

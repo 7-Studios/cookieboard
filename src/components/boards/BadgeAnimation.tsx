@@ -96,18 +96,17 @@ export function BadgeAnimation({
   if (!playing || !cellAt || !board || !classification) return null;
   const { file, rank } = cellAt;
   const cell = board.size / 8;
-  const scale = cell / ANIMATION_FRAME.square; // board px per video px
-  const left = board.x + (file - 1) * cell - ANIMATION_FRAME.squareX * scale;
-  const top = board.y + (8 - rank) * cell - ANIMATION_FRAME.squareY * scale;
-  // Static badge geometry (glyphs.ts: centre and size in % of the square).
-  const badgeSize = (BOARD_BADGE_SIZE / 100) * cell;
+  // Anchor the video at the square, then scale its native frame in one transform.
+  // WebView2 rounds a resized video's position and dimensions independently.
+  const frame = ANIMATION_FRAME;
+  const scale = cell / frame.square;
+  const left = board.x + (file - 1) * cell;
+  const top = board.y + (8 - rank) * cell;
+  // The mask is applied before the transform, in native video pixels.
   const center = boardBadgeCenter(file - 1, 8 - rank);
-  const badgeX = board.x + (file - 1) * cell + (center.x / 100) * cell;
-  const badgeY = board.y + (8 - rank) * cell + (center.y / 100) * cell;
-  // Hole in the video around its corner badge, in the video element's pixels.
-  const holeX = badgeX - left;
-  const holeY = badgeY - top;
-  const holeR = badgeSize / 2 + 10 * scale;
+  const holeX = frame.squareX + (center.x / 100) * frame.square;
+  const holeY = frame.squareY + (center.y / 100) * frame.square;
+  const holeR = (BOARD_BADGE_SIZE / 200) * frame.square + 10;
   const mask = `radial-gradient(circle ${holeR}px at ${holeX}px ${holeY}px, transparent 98%, #000 100%)`;
   return (
     <>
@@ -124,8 +123,10 @@ export function BadgeAnimation({
           position: "absolute",
           left,
           top,
-          width: ANIMATION_FRAME.width * scale,
-          height: ANIMATION_FRAME.height * scale,
+          width: frame.width,
+          height: frame.height,
+          transformOrigin: "0 0",
+          transform: `scale(${scale}) translate(${-frame.squareX}px, ${-frame.squareY}px)`,
           objectFit: "fill",
           maxWidth: "none",
           pointerEvents: "none",
