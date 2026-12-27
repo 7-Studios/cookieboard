@@ -61,6 +61,8 @@ export default defineConfig({
             "Common.Piece.*",
             // Weak points: phase, theme and severity labels are built from data.
             "Weak.*",
+            // The first hint is picked from the position (src/utils/hints.ts).
+            "Prep.Hint.*",
         ],
         sort: true,
     },

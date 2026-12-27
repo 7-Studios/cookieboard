@@ -21,6 +21,7 @@ import { useHotkeys } from "react-hotkeys-hook";
 import { useTranslation } from "react-i18next";
 import { match } from "ts-pattern";
 import { useStore } from "zustand";
+import type { Score } from "@/bindings";
 import { useShallow } from "zustand/react/shallow";
 import { Chessground, type ChessgroundRef } from "@/chessground/Chessground";
 import {
@@ -131,6 +132,15 @@ interface ChessboardProps {
   enablePremoves?: boolean;
   /** Row of buttons under the board. */
   controls?: ReactNode;
+  /**
+   * The evaluation of a game being trained, in place of the one saved in the moves. While it
+   * is not `shown` its column stays empty, so the board keeps its size.
+   */
+  evaluation?: { shown: boolean; score: Score | null };
+  /** Marks of the screen around the board: hints, the move pointed at in a list. */
+  marks?: DrawShape[];
+  /** The board is only being explored: no move decides a result. */
+  exploring?: boolean;
 }
 
 function Board({
@@ -148,6 +158,9 @@ function Board({
   cgRef,
   enablePremoves = false,
   controls,
+  evaluation,
+  marks,
+  exploring,
 }: ChessboardProps) {
   const { t } = useTranslation();
 
@@ -289,6 +302,7 @@ function Board({
         payload: move,
         exploratory: analysisBoard && !practicing,
         clock: pos.turn === "white" ? whiteTime : blackTime,
+        changeHeaders: !exploring,
       });
       setPendingMove(null);
 
@@ -330,7 +344,9 @@ function Board({
     ? hover.score
     : tactic && reportMove
       ? reportState.active?.analysis[reportMove.ply - 1]?.best[0]?.score
-      : (currentNode.score ?? reportScore(reportState.active, reportMove, currentNode));
+      : (evaluation?.score ??
+        currentNode.score ??
+        reportScore(reportState.active, reportMove, currentNode));
   // After a blunder, show the opponent's reply alongside the missed best move.
   const blunderReply =
     !(practicing && practiceState.phase === "waiting") &&
@@ -435,7 +451,7 @@ function Board({
   });
 
   // Variation arrows: show all children moves when there are alternatives
-  if (showVariationArrows && !practicing && currentNode.children.length > 1) {
+  if (showVariationArrows && !practicing && !exploring && currentNode.children.length > 1) {
     for (const child of currentNode.children) {
       if (child.move) {
         const m = child.move as NormalMove;
@@ -477,6 +493,8 @@ function Board({
         draw: t("Board.Outcome.Draw"),
       }[kind]
     }`;
+  // chessground changes the shapes it is given, so it gets copies.
+  if (marks) shapes = shapes.concat(marks.map((shape) => ({ ...shape })));
   // Keep right-drag annotations independent of engine and variation styling.
   shapes = stylizeShapes(shapes, orientation);
   if (!awaitingMove && currentNode.shapes.length > 0) {
@@ -720,7 +738,7 @@ function Board({
                 width: 25,
               }}
             >
-              {!evalOpen && (
+              {!evalOpen && evaluation?.shown !== false && (
                 <Center h="100%" w="100%">
                   <ActionIcon
                     size="1rem"
@@ -734,7 +752,9 @@ function Board({
                   </ActionIcon>
                 </Center>
               )}
-              {evalOpen && <EvalBar score={boardScore ?? null} orientation={orientation} />}
+              {evalOpen && evaluation?.shown !== false && (
+                <EvalBar score={boardScore ?? null} orientation={orientation} />
+              )}
             </Box>
             <Box
               className={`${classes.chessboard} ${is3d ? "is3d" : ""}`}

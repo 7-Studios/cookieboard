@@ -1,4 +1,4 @@
-import { ActionIcon, Button, Group, Portal, SegmentedControl } from "@mantine/core";
+import { ActionIcon, Alert, Button, Group, Portal, SegmentedControl } from "@mantine/core";
 import { useToggle } from "@mantine/hooks";
 import {
   IconFileText,
@@ -11,8 +11,9 @@ import {
 import type { Piece } from "chessops";
 import { makeUci, parseUci } from "chessops";
 import { INITIAL_FEN } from "chessops/fen";
-import { useAtom, useAtomValue } from "jotai";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useHotkeys } from "react-hotkeys-hook";
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
 import type { Outcome } from "@/bindings";
@@ -47,8 +48,12 @@ import {
   sessionsAtom,
   tabsAtom,
 } from "@/state/atoms";
+import { keyMapAtom } from "@/state/keybinds";
+import { type PlayKind, trainingAtom } from "@/state/training";
+import { getMainLine, getPGN } from "@/utils/chess";
 import { positionFromFen } from "@/utils/chessops";
-import type { GameHeaders } from "@/utils/treeReducer";
+import { createTab } from "@/utils/tabs";
+import { defaultTree, type GameHeaders } from "@/utils/treeReducer";
 import { unwrap } from "@/utils/unwrap";
 import EngineLogsView from "../common/EngineLogsView";
 import GameInfo from "../common/GameInfo";
@@ -60,10 +65,14 @@ import BoardControls from "./BoardControls";
 import { BoardPanel, PanelContent, PanelMoves, PanelScroll } from "./BoardPanel";
 import EditingCard from "./EditingCard";
 import type { OpponentSettings } from "./OpponentForm";
-import { PlaySetup } from "./PlaySetup";
+import { PlayKindSwitch, PlaySetup } from "./PlaySetup";
+import prepClasses from "./prep/prep.module.css";
+import { PrepPanel } from "./prep/PrepPanel";
+import { TrainingPanel } from "./prep/TrainingPanel";
+import { TrainingSummary } from "./prep/TrainingSummary";
+import { type GameStart, useTraining } from "./prep/useTraining";
 import { botConfig, botEngine, TIME_PRESETS } from "@/utils/botLevels";
 import type { LocalEngine } from "@/utils/engines";
-import type { TrainingLine } from "@/utils/accounts/opponent";
 import { usePlayerProfile } from "@/utils/accounts/usePlayerProfile";
 import { playSoundEvent } from "@/utils/sound";
 
@@ -84,7 +93,7 @@ function mapBackendMoves(moves: { uci: string; clock: bigint | null }[]): Backen
 
 function BoardGame() {
   const { t } = useTranslation();
-  const activeTab = useAtomValue(activeTabAtom);
+  const [activeTab, setActiveTab] = useAtom(activeTabAtom);
 
   const [editingMode, toggleEditingMode] = useToggle();
   const [selectedPiece, setSelectedPiece] = useState<Piece | null>(null);
@@ -92,7 +101,7 @@ function BoardGame() {
   const inputColor = useAtomValue(gameInputColorAtom);
   const player1Settings = useAtomValue(gamePlayer1SettingsAtom);
   const player2Settings = useAtomValue(gamePlayer2SettingsAtom);
-  const manual = useAtomValue(gameManualAtom);
+  const [manual, setManual] = useAtom(gameManualAtom);
   const level = useAtomValue(gameBotLevelAtom);
   const botEngineId = useAtomValue(gameBotEngineAtom);
   const timeChoice = useAtomValue(gameTimeChoiceAtom);
@@ -105,18 +114,17 @@ function BoardGame() {
   );
 
   const [gameState, setGameState] = useAtom(currentGameStateAtom);
-  const [useProfile, setUseProfile] = useState(false);
   const [starting, setStarting] = useState(false);
-  const profileMode = useProfile && !manual;
-  const setup = usePlayerProfile(profileMode && gameState === "settingUp");
-  const profile = profileMode ? setup.profile : undefined;
+  const setTraining = useSetAtom(trainingAtom);
+  const setup = usePlayerProfile(gameState === "settingUp");
+  const profileMode = setup.kind !== "normal";
   const stockfish =
     engines?.find(
       (e): e is LocalEngine => e.type === "local" && (e.bundled || /stockfish/i.test(e.name)),
     ) ?? null;
 
-  /** The person against the computer, from the level and time picked in the setup. */
-  function levelPlayers(): { me: OpponentSettings; computer: OpponentSettings } {
+  /** The person, with the time picked in the setup. */
+  function person(): OpponentSettings {
     const preset = TIME_PRESETS.find((p) => p.id === timeChoice);
     const timeControl =
       timeChoice === "none"
@@ -125,7 +133,7 @@ function BoardGame() {
           ? { seconds: preset.seconds, increment: preset.increment }
           : customTime;
     const account = sessions[0];
-    const me: OpponentSettings = {
+    return {
       type: "human",
       name:
         account?.player ||
@@ -134,26 +142,26 @@ function BoardGame() {
         t("Board.Opponent.DefaultName"),
       timeControl,
     };
-    if (profile && setup.source) {
-      return {
-        me,
-        computer: {
-          type: "engine",
-          engine: stockfish,
-          go: { t: "Time", c: 220 },
-          engineSettings: [
-            { name: "Threads", value: 1 },
-            { name: "Hash", value: 32 },
-          ],
-          timeControl,
-          bot: {
-            name: t("Profile.Opponent", { player: setup.source.player }),
-            elo: profile.rating || null,
-            mistakeChance: null,
-          },
-        },
-      };
-    }
+  }
+
+  /** The engine that plays as the player of a profile. */
+  function profilePlayer(player: string, rating: number | null): OpponentSettings {
+    return {
+      type: "engine",
+      engine: stockfish,
+      go: { t: "Time", c: 220 },
+      engineSettings: [
+        { name: "Threads", value: 1 },
+        { name: "Hash", value: 32 },
+      ],
+      bot: { name: t("Profile.Opponent", { player }), elo: rating, mistakeChance: null },
+    };
+  }
+
+  /** The person against the computer, from the level picked in the setup. */
+  function levelPlayers(): { me: OpponentSettings; computer: OpponentSettings } {
+    const me = person();
+    const { timeControl } = me;
     if (level === "max") {
       return {
         me,
@@ -188,12 +196,8 @@ function BoardGame() {
     };
   }
 
-  function getPlayers(line?: TrainingLine) {
-    const isPlayer1White = line
-      ? !line.opponentWhite
-      : inputColor === "random"
-        ? Math.random() > 0.5
-        : inputColor === "white";
+  function getPlayers() {
+    const isPlayer1White = inputColor === "random" ? Math.random() > 0.5 : inputColor === "white";
     const { me, computer } = levelPlayers();
     const [first, second] = manual ? [player1Settings, player2Settings] : [me, computer];
     return isPlayer1White ? { white: first, black: second } : { white: second, black: first };
@@ -272,6 +276,15 @@ function BoardGame() {
           needsReset = true;
           break;
         }
+      }
+
+      // Moves taken back leave the rest of the game as it is, with its arrows and clocks.
+      const kept = backendMoves.length;
+      if (kept < treeMoves.length && backendMoves.every((move, i) => move.uci === treeMoves[i])) {
+        const { deleteMove, goToMove } = store.getState();
+        deleteMove(Array<number>(kept + 1).fill(0));
+        goToMove(Array<number>(kept).fill(0));
+        return true;
       }
 
       if (needsReset) {
@@ -357,25 +370,13 @@ function BoardGame() {
     };
   }
 
-  function getTreeMoves(): string[] {
-    const moves: string[] = [];
-    let node = root;
-    while (node.children.length > 0) {
-      node = node.children[0];
-      if (node.move) {
-        moves.push(makeUci(node.move));
-      }
-    }
-    return moves;
-  }
-
-  const unavailable = profileMode
-    ? !stockfish || !profile || !setup.total || setup.updating
-    : !manual && !bot;
-  async function startGame(line?: TrainingLine) {
-    if (starting || unavailable) return;
+  const unavailable = !manual && !bot;
+  /** Starts a game from the setup, or one against a profile. False when it could not start. */
+  async function startGame(game?: GameStart): Promise<boolean> {
+    if (starting || (!game && unavailable)) return false;
     setStarting(true);
-    const playerSettings = getPlayers(line);
+    if (!game) setTraining(null);
+    const playerSettings = game?.players ?? getPlayers();
     setPlayers(playerSettings);
 
     const boardOrientation =
@@ -386,7 +387,7 @@ function BoardGame() {
     const newGameId = `${activeTab}-game`;
     setGameId(newGameId);
 
-    const initialMoves = line?.moves ?? getTreeMoves();
+    const initialMoves = game?.moves ?? getMainLine(root);
 
     const config: GameConfig = {
       white: toPlayerConfig(playerSettings.white),
@@ -405,9 +406,10 @@ function BoardGame() {
         : null,
       initialFen: root.fen === INITIAL_FEN ? null : root.fen,
       initialMoves,
-      profile: profile ?? null,
+      firstPly: game?.firstPly ?? null,
+      profile: game?.profile ?? null,
       openingBook:
-        !profileMode && openingBookEnabled && openingBookPath
+        !game && openingBookEnabled && openingBookPath
           ? { path: openingBookPath, maxPly: Math.max(1, openingBookMaxPly) }
           : null,
     } as GameConfig;
@@ -423,6 +425,9 @@ function BoardGame() {
       playSoundEvent("game-start", { force: true });
 
       setFen(state.initialFen);
+      store.setState({ report: { inProgress: false } });
+      const fresh = store.getState().headers;
+      setHeaders({ ...fresh, result: "*", other: { ...fresh.other, Termination: "" } });
       for (const move of mapBackendMoves(state.moves)) {
         const parsed = parseUci(move.uci);
         if (parsed) {
@@ -440,7 +445,9 @@ function BoardGame() {
       const whiteIsEngine = playerSettings.white.type === "engine";
       const blackIsEngine = playerSettings.black.type === "engine";
       let eventStr = "Casual Game";
-      if (whiteIsEngine && blackIsEngine) {
+      if (game?.event) {
+        eventStr = game.event;
+      } else if (whiteIsEngine && blackIsEngine) {
         eventStr = "Engine Match";
       } else if (whiteIsEngine || blackIsEngine) {
         eventStr = "Player vs Engine";
@@ -490,7 +497,11 @@ function BoardGame() {
       }
 
       setHeaders({
-        ...headers,
+        ...store.getState().headers,
+        white_time_control: undefined,
+        black_time_control: undefined,
+        white_elo: undefined,
+        black_elo: undefined,
         ...newHeaders,
         fen: state.initialFen,
       });
@@ -502,8 +513,10 @@ function BoardGame() {
             : tab,
         ),
       );
+      return true;
     } catch (err) {
       console.error("Failed to start game:", err);
+      return false;
     } finally {
       setStarting(false);
     }
@@ -552,9 +565,10 @@ function BoardGame() {
   }, [applyPendingUpdates]);
 
   const onTakeBack = useCallback(async () => {
-    if (!gameId || gameState !== "playing") return;
+    if (!gameId || gameState !== "playing") return false;
     cgRef.current?.cancelPremove();
     const result = await commands.takeBackGameMove(gameId, null);
+    return result.status === "ok";
   }, [gameId, gameState]);
 
   useEffect(() => {
@@ -686,6 +700,98 @@ function BoardGame() {
     resetTree();
   }
 
+  const settingUp = gameState === "settingUp";
+  const editing = settingUp && editingMode;
+  const exploring = settingUp && profileMode && !editing && !!setup.memory;
+  const training = useTraining({
+    setup,
+    engine: stockfish,
+    phase: gameState,
+    exploring,
+    me: person(),
+    opponent: profilePlayer,
+    play: startGame,
+    takeBack: onTakeBack,
+    stop: handleAbort,
+  });
+
+  // The board takes the side and the names of the preparation.
+  const rival =
+    settingUp && profileMode
+      ? (setup.source?.player ?? t("Databases.Game.Filters.Opponent"))
+      : undefined;
+  const rivalRating = setup.profile?.rating;
+  const { rivalWhite } = setup;
+  const human = person();
+  const myName = human.type === "human" ? (human.name ?? "") : "";
+  useEffect(() => {
+    if (!rival) return;
+    const { headers, setHeaders } = store.getState();
+    const elo = rivalRating || undefined;
+    setHeaders({
+      ...headers,
+      result: "*",
+      white: rivalWhite ? rival : myName,
+      black: rivalWhite ? myName : rival,
+      white_elo: rivalWhite ? elo : undefined,
+      black_elo: rivalWhite ? undefined : elo,
+      orientation: rivalWhite ? "black" : "white",
+    });
+  }, [rival, rivalRating, rivalWhite, myName, store]);
+
+  // A position set up while preparing is played against the profile, not the computer.
+  const preparing = profileMode && !!setup.memory;
+  async function playEdited() {
+    if (!preparing) return void (await startGame());
+    toggleEditingMode(false);
+    await training.begin();
+  }
+
+  function changeKind(kind: PlayKind) {
+    setup.setKind(kind);
+    if (kind !== "normal") setManual(false);
+    if (kind === "normal") resetTree();
+  }
+
+  /** Back to the explorer, with the lines it had. */
+  async function backToPreparation() {
+    const { explored } = training;
+    await handleNewGame();
+    if (explored) {
+      const { headers, setState } = store.getState();
+      const { fen } = explored.root;
+      setState({ ...defaultTree(fen), ...explored, headers: { ...headers, fen } });
+    }
+  }
+
+  /** The game so far in a tab of its own, while this one goes on. */
+  async function analyzeCopy() {
+    const { headers, root, position } = store.getState();
+    const pgn = getPGN(root, {
+      headers: { ...headers, fen: root.fen },
+      variations: false,
+      comments: false,
+      glyphs: false,
+      extraMarkups: false,
+    });
+    await createTab({
+      tab: { name: `${headers.white} vs. ${headers.black}`, type: "analysis" },
+      setTabs,
+      setActiveTab,
+      pgn,
+      headers: { ...headers, fen: root.fen },
+      position,
+    });
+  }
+
+  const keyMap = useAtomValue(keyMapAtom);
+  const plainTakeBack = gameState === "playing" && onePlayerIsEngine && !training.training;
+  const takeBackMove = () => void (training.training ? training.undo() : onTakeBack());
+  useHotkeys(keyMap.TAKE_BACK.keys, takeBackMove, {
+    enabled: plainTakeBack || training.canTakeBack,
+    preventDefault: true,
+  });
+
   function previewColor(color: GameInputColor) {
     setHeaders({
       ...headers,
@@ -694,18 +800,27 @@ function BoardGame() {
     });
   }
 
-  const settingUp = gameState === "settingUp";
-  const editing = settingUp && editingMode;
+  const kindSwitch = (
+    <PlayKindSwitch value={manual ? "normal" : setup.kind} onChange={changeKind} />
+  );
+  const lost = training.failed && (
+    <Alert color="red" style={{ flexShrink: 0 }}>
+      {t("Prep.StartFailed")}
+    </Alert>
+  );
 
   return (
     <>
       <Portal target="#left" style={{ height: "100%" }}>
         <Board
           editingMode={gameState === "settingUp" && editingMode}
-          viewOnly={gameState !== "playing" && !editingMode}
-          disableVariations
+          viewOnly={gameState !== "playing" && !editingMode && !exploring}
+          disableVariations={!exploring}
+          exploring={exploring}
+          evaluation={training.evaluation}
+          marks={training.marks}
           boardRef={boardRef}
-          movable={gameState === "settingUp" && editingMode ? "none" : movable}
+          movable={editing ? "none" : exploring ? "turn" : movable}
           whiteTime={gameState === "playing" ? (whiteTime ?? undefined) : undefined}
           blackTime={gameState === "playing" ? (blackTime ?? undefined) : undefined}
           onMove={handleHumanMove}
@@ -717,8 +832,8 @@ function BoardGame() {
               editingMode={editing}
               toggleEditingMode={toggleEditingMode}
               dirty={false}
-              canTakeBack={gameState === "playing" && onePlayerIsEngine}
-              onTakeBack={onTakeBack}
+              canTakeBack={plainTakeBack}
+              onTakeBack={takeBackMove}
               disableVariations
               allowEditing={settingUp}
               hideModeSwitch
@@ -758,6 +873,60 @@ function BoardGame() {
                 }
               />
             </PanelContent>
+          ) : settingUp && profileMode && !editing ? (
+            <PanelContent only>
+              <div className={prepClasses.prep}>
+                {kindSwitch}
+                {lost}
+                <PrepPanel
+                  setup={setup}
+                  engine={stockfish}
+                  atStart={training.node.fen === INITIAL_FEN}
+                  finished={positionFromFen(training.node.fen)[0]?.isEnd() ?? true}
+                  starting={starting}
+                  onPlay={() => void training.begin()}
+                />
+              </div>
+            </PanelContent>
+          ) : training.training && gameState === "gameOver" ? (
+            <>
+              {lost}
+              <TrainingSummary
+                training={training.training}
+                moves={training.moves}
+                initialFen={root.fen}
+                report={training.report}
+                analysing={training.analysing}
+                actions={{
+                  repeat: () => void training.repeat(),
+                  playAgain: () => void training.playAgain(),
+                  playFrom: (ply) => void training.playFrom(ply),
+                  takeBack: training.canTakeBack ? takeBackMove : null,
+                  review: changeToAnalysisMode,
+                  back: () => void backToPreparation(),
+                }}
+              />
+            </>
+          ) : training.training ? (
+            <TrainingPanel
+              training={training.training}
+              hint={training.hint}
+              canHint={training.canHint}
+              canTakeBack={training.canTakeBack}
+              fen={training.node.fen}
+              before={training.parent?.fen ?? null}
+              san={training.node.san}
+              actions={{
+                hint: training.ask,
+                closeHint: training.closeHint,
+                takeBack: takeBackMove,
+                restart: () => void training.restart(),
+                toggleAids: training.toggleAids,
+                analyze: () => void analyzeCopy(),
+                end: () =>
+                  void (training.training?.mode === "simulation" ? handleResign() : handleAbort()),
+              }}
+            />
           ) : settingUp ? (
             <PanelContent only>
               <PanelScroll>
@@ -769,34 +938,19 @@ function BoardGame() {
                     setSelectedPiece={setSelectedPiece}
                   />
                 ) : (
-                  <PlaySetup
-                    onColor={previewColor}
-                    profileMode={profileMode}
-                    onProfile={setUseProfile}
-                    setup={{
-                      ...setup,
-                      trainLine:
-                        root.fen === INITIAL_FEN &&
-                        !root.children.length &&
-                        !unavailable &&
-                        !starting
-                          ? startGame
-                          : undefined,
-                    }}
-                    stockfish={stockfish}
-                  />
+                  <PlaySetup onColor={previewColor} kindSwitch={kindSwitch} />
                 )}
               </PanelScroll>
               <Button
                 mt="auto"
                 size="lg"
                 style={{ flexShrink: 0 }}
-                onClick={() => void startGame()}
+                onClick={() => void playEdited()}
                 loading={starting}
-                disabled={error !== null || unavailable}
+                disabled={error !== null || (preparing ? !stockfish : unavailable)}
                 leftSection={<IconPlayerPlay size={20} />}
               >
-                {t("SideBar.Play")}
+                {t(preparing ? "Prep.Play.Position" : "SideBar.Play")}
               </Button>
             </PanelContent>
           ) : (

@@ -12,7 +12,8 @@ const SEARCH_MS = 3000;
 /** Moves played in quick succession only search the last position. */
 const DELAY_MS = 100;
 
-function finalScore(fen: string): Score | null {
+/** The score of a finished position, which no engine has to look at. */
+export function finalScore(fen: string): Score | null {
     const [pos] = positionFromFen(fen);
     if (!pos?.isEnd()) return null;
     const value: Score["value"] = pos.isCheckmate()
