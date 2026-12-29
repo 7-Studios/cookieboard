@@ -6,6 +6,7 @@ import { useAtomValue, useSetAtom } from "jotai";
 import { useTranslation } from "react-i18next";
 import { activeTabAtom, sessionsAtom, tabsAtom } from "@/state/atoms";
 import {
+  LEVELS,
   offDay,
   STAGES,
   USUAL_AFTER,
@@ -25,11 +26,13 @@ export function WarmupSummary({
   missed,
   history,
   weakest,
+  onReset,
 }: {
   result: WarmupResult;
   missed: number;
   /** The warm-ups before this one. */
   history: WarmupResult[];
+  onReset: () => void;
   weakest: WarmupData["weakest"];
 }) {
   const { t } = useTranslation();
@@ -39,6 +42,7 @@ export function WarmupSummary({
   const setActiveTab = useSetAtom(activeTabAtom);
   const off = offDay(result, history);
   const compared = history.length >= USUAL_AFTER;
+  const enoughAnswers = LEVELS.reduce((n, level) => n + result.scores[level].total, 0) >= 10;
   // This warm-up is already one of those the next ones are compared with.
   const missing = USUAL_AFTER - history.length - 1;
   const site = sessions.some((s) => s.chessCom)
@@ -56,7 +60,7 @@ export function WarmupSummary({
         <div className={css.intro}>
           <h1>{t(off ? "Warmup.Done.OffTitle" : "Warmup.Done.Title")}</h1>
           <p>
-            {off ? t("Warmup.Done.Off") : compared ? t("Warmup.Done.Usual") : null}{" "}
+            {off ? t("Warmup.Done.Off") : compared && enoughAnswers ? t("Warmup.Done.Usual") : null}{" "}
             {weakest && t("Warmup.Done.Weakest", weakest)}
           </p>
         </div>
@@ -115,6 +119,16 @@ export function WarmupSummary({
                   ? t("Warmup.Done.OneUncompared")
                   : t("Warmup.Done.Uncompared", { n: missing })}
             </span>
+          )}
+        </div>
+        <div className={css.play}>
+          <Button variant="subtle" radius="xl" onClick={onReset}>
+            {t("Warmup.Home.Again")}
+          </Button>
+          {missed > 0 && (
+            <Button variant="light" radius="xl" onClick={() => void navigate({ to: "/practice" })}>
+              {t("Warmup.Review")}
+            </Button>
           )}
         </div>
       </section>

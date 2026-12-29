@@ -1,19 +1,9 @@
-.left {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  height: 100%;
-  padding: 8px;
-}
-.boardArea {
-  flex: 1;
-  min-height: 0;
-  container-type: size;
-  display: grid;
-  place-items: center;
+.shortcuts {
+  position: absolute;
+  top: calc(100% + 4px);
+  width: 100%;
 }
 .board {
-  width: min(100cqw, 100cqh);
   position: relative;
   touch-action: none;
 }

@@ -5,7 +5,8 @@
 }
 .training {
   height: 100%;
-  padding: 10px 12px 12px;
+  /* Match the tab strip and Mosaic tile insets on the board pages. */
+  padding: 8px 11px 15px;
   overflow: auto;
 }
 .header {

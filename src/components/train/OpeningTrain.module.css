@@ -1,39 +1,15 @@
-.frame {
-  --bar: 1.9rem;
-  --controls: 2.75rem;
-  width: 100%;
-  max-width: calc(100cqh - 2 * var(--bar) - var(--controls) + 25px + var(--cb-space-3));
-  margin: 0 auto;
-}
-
 .bar {
   display: flex;
   align-items: center;
   gap: var(--cb-space-2);
-  height: var(--bar);
-  margin-left: calc(25px + var(--cb-space-3));
+  height: var(--player-height);
   overflow: hidden;
   white-space: nowrap;
-}
-
-.board {
-  display: flex;
-  gap: var(--cb-space-3);
 }
 
 .eval {
   flex-shrink: 0;
   width: 25px;
-}
-
-.controls {
-  display: flex;
-  align-items: center;
-  height: var(--controls);
-}
-
-.controls > * {
-  flex: 1;
 }
 
 .header {

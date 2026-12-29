@@ -9,6 +9,7 @@ import {
   IconCpu,
   IconDownload,
   IconFiles,
+  IconFlame,
   IconHome,
   IconLayoutSidebarLeftCollapse,
   IconLayoutSidebarLeftExpand,
@@ -306,6 +307,7 @@ export function SideBar({ brand }: { brand: boolean }) {
           active={area === "train"}
           onClick={() => openTab("train", t("Train.TabName"))}
         />
+        <NavLink url="/warmup" icon={IconFlame} label={t("Warmup.Title")} collapsed={collapsed} />
         <NavLink
           url="/practice"
           icon={IconPuzzle}

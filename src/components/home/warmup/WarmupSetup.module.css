@@ -1,0 +1,231 @@
+.scroll {
+  height: 100%;
+  overflow: auto;
+  container-type: inline-size;
+}
+.content {
+  max-width: 1000px;
+  margin: auto;
+  padding: clamp(22px, 4cqw, 56px);
+}
+.content h1,
+.content h2,
+.content p {
+  margin: 0;
+}
+.content h1 {
+  font-size: 2rem;
+  letter-spacing: -0.03em;
+}
+.content h2 {
+  font-size: 1.18rem;
+  font-weight: 600;
+}
+.content p {
+  color: var(--cb-text-secondary);
+  margin-top: 6px;
+}
+.panel {
+  display: grid;
+  grid-template-columns: minmax(280px, 36%) 1fr;
+  background: var(--cb-surface);
+  border: 1px solid var(--cb-divider);
+  border-radius: var(--cb-radius-lg);
+  overflow: hidden;
+  margin-top: 24px;
+}
+.panel [data-stage="wake"] {
+  --tone: var(--cb-caramel);
+}
+.panel [data-stage="see"] {
+  --tone: var(--cb-success);
+}
+.panel [data-stage="decide"] {
+  --tone: #92b6eb;
+}
+.panel [data-stage="opening"] {
+  --tone: #c1a3e9;
+}
+.timer {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 28px;
+  justify-content: center;
+  background: radial-gradient(ellipse at 50% 30%, var(--cb-caramel-soft), transparent 70%);
+  border-right: 1px solid var(--cb-divider);
+}
+.dial {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  width: min(100%, 212px);
+  aspect-ratio: 1;
+  margin: 0 auto 6px;
+}
+.dial svg:first-child {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+}
+.dial strong {
+  font-size: 2.65rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+}
+.dial span {
+  font-size: 0.84rem;
+  color: var(--cb-text-secondary);
+}
+.list {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 22px clamp(20px, 3cqw, 38px);
+}
+.list h2 {
+  margin-bottom: 10px;
+}
+.row {
+  font: inherit;
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: 14px;
+  text-align: left;
+  cursor: pointer;
+  padding: 16px 8px;
+  margin: 0 -8px;
+  background: none;
+  color: var(--cb-text);
+  border: none;
+  border-radius: var(--cb-radius-xs);
+}
+.row:not(:disabled):hover {
+  background: var(--cb-surface-high);
+}
+.row:disabled {
+  cursor: default;
+}
+.row b,
+.row strong {
+  font-weight: 600;
+}
+.row strong {
+  font-variant-numeric: tabular-nums;
+}
+.row small {
+  display: block;
+  font-size: 0.875rem;
+  color: var(--cb-text-secondary);
+  line-height: 1.35;
+  margin-top: 2px;
+}
+.icon,
+.check {
+  display: grid;
+  place-items: center;
+}
+.icon {
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 12%, transparent);
+  width: 42px;
+  height: 42px;
+  border-radius: var(--cb-radius-sm);
+}
+.check {
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  background: var(--cb-caramel);
+  color: var(--cb-bg);
+}
+.row[aria-pressed="false"] {
+  --tone: var(--cb-text-secondary) !important;
+  color: var(--cb-text-secondary);
+}
+.row[aria-pressed="false"] .check {
+  background: none;
+  border: 1px solid var(--cb-text-muted);
+}
+.history {
+  margin-top: 26px;
+  overflow: auto;
+}
+.history table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 8px;
+  font-size: 0.92rem;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.history th,
+.history td {
+  text-align: right;
+  padding: 9px 8px;
+  border-bottom: 1px solid var(--cb-divider);
+}
+.history th {
+  font-weight: 400;
+  color: var(--cb-text-secondary);
+}
+.history th:first-child {
+  text-align: left;
+  padding-left: 0;
+}
+.history td[data-perfect] {
+  color: var(--cb-success);
+}
+@container (max-width:700px) {
+  .panel {
+    display: flex;
+    flex-direction: column;
+  }
+  .timer {
+    border-right: 0;
+    border-bottom: 1px solid var(--cb-divider);
+    display: grid;
+    grid-template-columns: 140px 1fr;
+    align-items: center;
+    padding: 18px;
+  }
+  .dial {
+    grid-row: span 2;
+    margin: 0;
+  }
+  .dial strong {
+    font-size: 1.75rem;
+  }
+  .dial span {
+    font-size: 0.73rem;
+  }
+  .dial svg:last-of-type {
+    width: 20px;
+    height: 20px;
+  }
+  .row {
+    gap: 9px;
+    padding-block: 10px;
+  }
+}
+@container (max-width:505px) {
+  .timer {
+    display: flex;
+    align-items: stretch;
+  }
+  .dial {
+    width: 148px;
+    margin: auto;
+  }
+  .icon {
+    display: none;
+  }
+  .row {
+    grid-template-columns: 1fr auto auto;
+  }
+}

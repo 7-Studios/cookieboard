@@ -29,11 +29,17 @@
 }
 
 .nav {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
+.nav > * {
+  flex-shrink: 0;
+}
 .footer {
   display: flex;
   flex-direction: column;

@@ -29,6 +29,32 @@ export const STAGE_SECONDS: Record<Stage, number> = {
     decide: 240,
     opening: 60,
 };
+export const DURATIONS = [3, 5, 10] as const;
+export type Duration = (typeof DURATIONS)[number];
+
+export interface WarmupPlan {
+    minutes: Duration;
+    stages: Stage[];
+    seconds: Record<Stage, number>;
+}
+
+/** Round cumulative boundaries so every selection adds up to the chosen time. */
+export function warmupPlan(minutes: Duration, selected: Stage[]): WarmupPlan {
+    const stages = STAGES.filter((stage) => selected.includes(stage));
+    if (!stages.length) throw new Error("Select at least one warm-up stage");
+    const total = stages.reduce((sum, stage) => sum + STAGE_SECONDS[stage], 0);
+    const seconds = { wake: 0, see: 0, decide: 0, opening: 0 };
+    let weight = 0;
+    let previous = 0;
+    for (const stage of stages) {
+        weight += STAGE_SECONDS[stage];
+        const boundary = Math.round((minutes * 60 * weight) / total);
+        seconds[stage] = boundary - previous;
+        previous = boundary;
+    }
+    return { minutes, stages, seconds };
+}
+
 /** Seconds to answer each position. */
 export const ANSWER_SECONDS: Record<Level, number> = { wake: 10, see: 25, decide: 20 };
 
@@ -51,23 +77,17 @@ const KINDS = {
 type Tactic = Exclude<(typeof KINDS)["see"][number], "punish">;
 export type Kind = (typeof KINDS)[Level][number];
 
-export interface WarmupPosition {
+export interface WarmupPosition extends Reference {
     key: string;
     level: Level;
     kind: Kind;
     fen: string;
     /** The side to move, which the player takes. */
     color: Color;
-    best: string;
-    bestSan: string;
-    /** Another move of the report that is good enough. */
-    alsoGood: string | null;
+    /** Principal variation, including the first move. */
+    line: string[];
     /** The move before the position. */
     last: string | null;
-    /** Moves to mate with the best line, or null. */
-    mate: number | null;
-    /** Winning chances of the side to move, with the best move. */
-    win: number;
     /** The player's move in the game: the one to avoid or, when `punish`, to punish. */
     played: ClassifiedMove;
     /** The position's key in Puzzles, when it comes from one of the player's errors. */
@@ -127,21 +147,36 @@ export function warmupPositions(report: GameReport, game: Game): WarmupPosition[
         const before = report.classified[ply - 1];
         const reflex = takesBack(before, first.uciMoves[0]);
         const clear = gap >= CLEAR_GAP || (mate !== null && mate <= 3);
+        // Keep tactics with two equally strong solutions, too.
+        const multiple =
+            !clear &&
+            !reflex &&
+            gap < CLASSIFICATION_CONFIG.excellent &&
+            !!tacticOf(fen, second, color);
+        const evaluation = reference(report.analysis[ply].best, color);
+        const actual = report.classified[ply];
+        if (
+            actual &&
+            actual.color === color &&
+            mate === null &&
+            actual.loss != null &&
+            actual.uci !== evaluation.best &&
+            !evaluation.alternatives.some((a) => a.uci === actual.uci)
+        ) {
+            evaluation.alternatives.push({
+                uci: actual.uci,
+                verdict: gradeLoss(actual.loss, true),
+            });
+        }
         return {
-            tactic: clear && !reflex ? tacticOf(fen, first, color) : null,
+            tactic: (clear || multiple) && !reflex ? tacticOf(fen, first, color) : null,
             single: gap >= GOOD_LOSS,
             base: {
                 fen,
                 color,
-                best: first.uciMoves[0],
-                bestSan: first.sanMoves[0],
-                alsoGood:
-                    gap < GOOD_LOSS && (mate === null || mateIn(second, color) === mate)
-                        ? second.uciMoves[0]
-                        : null,
+                ...evaluation,
+                line: first.uciMoves,
                 last: before?.uci ?? null,
-                mate,
-                win,
             },
         };
     };
@@ -174,7 +209,12 @@ export function warmupPositions(report: GameReport, game: Game): WarmupPosition[
             const found = played.uci === own.base.best || played.san.endsWith("#");
             const time = times[Math.ceil(ply / 2) - 1];
             if (!found) {
-                if (played.uci !== own.base.alsoGood) add("see", own.tactic, own.base);
+                if (
+                    !own.base.alternatives.some(
+                        (a) => a.uci === played.uci && a.verdict === "excellent",
+                    )
+                )
+                    add("see", own.tactic, own.base);
             } else if (
                 (own.tactic === "free" || own.tactic === "mate1") &&
                 (time == null || time <= QUICK_SECONDS)
@@ -287,6 +327,7 @@ export interface Score {
     total: number;
 }
 export interface WarmupResult {
+    minutes?: Duration;
     at: number;
     scores: Record<Stage, Score>;
 }
@@ -300,6 +341,17 @@ export const warmedUpToday = (history: WarmupResult[], now = Date.now()) => {
     const last = history.at(-1);
     return !!last && new Date(last.at).toDateString() === new Date(now).toDateString();
 };
+
+/** Older sessions used the ten-minute preset. Only compare equivalent drills. */
+export function comparableWarmups(result: WarmupResult, history: WarmupResult[]) {
+    return history.filter(
+        (previous) =>
+            (previous.minutes ?? 10) === (result.minutes ?? 10) &&
+            STAGES.every(
+                (stage) => previous.scores[stage].total > 0 === result.scores[stage].total > 0,
+            ),
+    );
+}
 
 /** Warm-ups needed before comparing one with the usual. */
 export const USUAL_AFTER = 5;
@@ -322,6 +374,7 @@ export function offDay(result: WarmupResult, history: WarmupResult[]) {
     let chances = [1];
     let right = 0;
     for (const level of LEVELS) {
+        if (!result.scores[level].total) continue;
         const share = usualShare(history, level);
         if (share === null) return false;
         const score = result.scores[level];
@@ -358,7 +411,7 @@ export interface OpeningLine {
     /** The most common name among the games that reached its end. */
     name: string | null;
     /** `good`: every sound move the player chose in that position, the line's own included. */
-    moves: { uci: string; good: string[] }[];
+    moves: { uci: string; good: string[]; evaluation?: Reference }[];
 }
 
 /** Full moves of an opening line, and the games that must have reached each position. */
@@ -399,7 +452,17 @@ export function openingLines(
             if (!uci) break;
             const reached = games.filter(({ report }) => report.moves[ply] === uci);
             if (reached.length < LINE_GAMES) break;
-            moves.push({ uci, good: mine ? options.map(([move]) => move) : [] });
+            const lines = mine
+                ? games
+                      .map(({ report }) => report.analysis?.[ply]?.best)
+                      .filter((lines) => lines?.[0]?.uciMoves[0])
+                      .sort((a, b) => b[0].depth - a[0].depth)[0]
+                : undefined;
+            moves.push({
+                uci,
+                good: mine ? options.map(([move]) => move) : [],
+                evaluation: lines ? reference(lines, color) : undefined,
+            });
             games = reached;
         }
         // The line ends on a move of the player's.
@@ -436,13 +499,52 @@ export function openingOrder(white: OpeningLine[], black: OpeningLine[]) {
     return [white[0], black[0], white[1], black[1]].filter((line) => line !== undefined);
 }
 
-/** What is known about an answer without an engine; null when only the engine can tell. */
-export function quickAnswer(p: WarmupPosition, uci: string, san: string): boolean | null {
-    if (san.endsWith("#") || same(p.fen, uci, p.best) || same(p.fen, uci, p.alsoGood)) return true;
-    // Where one move is clearly best, any other is wrong; other ways to mate may be as fast.
-    if (p.level !== "decide") return p.mate !== null && p.mate > 1 ? null : false;
-    if (same(p.fen, uci, p.played.uci) || p.kind === "single") return false;
-    return null;
+export type Verdict = "best" | "excellent" | "good" | "wrong" | "unverified";
+export interface Reference {
+    best: string;
+    bestSan: string;
+    mate: number | null;
+    alternatives: { uci: string; verdict: Verdict }[];
+}
+
+export function gradeLoss(loss: number, allowGood: boolean): Verdict {
+    if (loss < CLASSIFICATION_CONFIG.excellent) return "excellent";
+    return allowGood && loss < GOOD_LOSS ? "good" : "wrong";
+}
+
+/** MultiPV scores all refer to the position before the move. */
+export function reference(lines: BestMoves[], color: Color): Reference {
+    const [first, ...others] = lines;
+    const mate = mateIn(first, color);
+    const win = winPercent(first.score.value, color);
+    return {
+        best: first.uciMoves[0],
+        bestSan: first.sanMoves[0],
+        mate,
+        alternatives: others
+            .filter((line) => line.uciMoves[0])
+            .map((line) => ({
+                uci: line.uciMoves[0],
+                verdict:
+                    mate === null
+                        ? gradeLoss(win - winPercent(line.score.value, color), true)
+                        : (mateIn(line, color) ?? Infinity) <= mate
+                          ? "excellent"
+                          : "wrong",
+            })),
+    };
+}
+
+export type Question = Reference & { fen: string; color: Color; level: Level | "opening" };
+
+/** Never infer a refutation solely from the difficulty label. */
+export function quickAnswer(p: Question, uci: string, san: string): Verdict | null {
+    if (san.endsWith("#")) return same(p.fen, uci, p.best) || p.mate === 1 ? "best" : "excellent";
+    if (p.mate === 1) return "wrong";
+    if (same(p.fen, uci, p.best)) return "best";
+    const match = p.alternatives.find((a) => same(p.fen, uci, a.uci));
+    if (!match) return null;
+    return match.verdict === "good" && p.level !== "decide" ? "wrong" : match.verdict;
 }
 
 /** Whether two moves are the same one, however castling is written. */

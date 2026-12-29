@@ -35,6 +35,10 @@
 
 /* Narrow boards keep only the icons. */
 @container (max-width: 560px) {
+  .button {
+    padding-inline: 0 !important;
+    min-width: 32px;
+  }
   .button :global(.mantine-Button-label) {
     display: none;
   }

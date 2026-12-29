@@ -9,7 +9,7 @@ import { moveHighlightAtom, showCoordinatesAtom, showDestsAtom } from "@/state/a
 import boardClasses from "@/styles/Chessboard.module.css";
 import { positionFromFen } from "@/utils/chessops";
 import type { Classification } from "@/utils/classification/types";
-import css from "./Warmup.module.css";
+import layout from "@/components/boards/BoardFrame.module.css";
 
 export function WarmupBoard({
   fen,
@@ -60,7 +60,7 @@ export function WarmupBoard({
   };
 
   return (
-    <div className={css.board}>
+    <div className={layout.frame}>
       <div ref={boardRef} className={boardClasses.chessboard}>
         <Chessground
           fen={fen}

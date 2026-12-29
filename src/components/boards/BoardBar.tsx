@@ -12,12 +12,11 @@ interface BoardBarProps {
 export function BoardBar({ name, rating, onNameClick, height, children }: BoardBarProps) {
   return (
     <Group
-      ml="2.5rem"
-      mr="xs"
+      gap="xs"
       h={height}
       justify="space-between"
       wrap="nowrap"
-      align="flex-end"
+      align="center"
       style={{ flexShrink: 0 }}
     >
       <Group wrap="nowrap" miw={0} gap={6} align="baseline" style={{ minWidth: 0, flexShrink: 1 }}>
@@ -31,7 +30,7 @@ export function BoardBar({ name, rating, onNameClick, height, children }: BoardB
         )}
       </Group>
 
-      <Group align="flex-end" wrap="nowrap" style={{ flexShrink: 0 }}>
+      <Group align="center" wrap="nowrap" style={{ flexShrink: 0 }}>
         {children}
       </Group>
     </Group>

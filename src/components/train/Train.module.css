@@ -1,20 +1,3 @@
-.frame {
-  --controls: 2.75rem;
-  width: 100%;
-  max-width: calc(100cqh - var(--controls));
-  margin: 0 auto;
-}
-
-.controls {
-  display: flex;
-  align-items: center;
-  height: var(--controls);
-}
-
-.controls > * {
-  flex: 1;
-}
-
 .drills {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));

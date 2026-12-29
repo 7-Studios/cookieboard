@@ -1,3 +1,4 @@
+import layout from "@/components/boards/BoardFrame.module.css";
 import { GameOutcomeBadges } from "@/components/boards/GameOutcomeBadges";
 import { gameOutcomeBadges } from "@/utils/gameOutcome";
 import type { DrawShape } from "@lichess-org/chessground/draw";
@@ -301,8 +302,8 @@ function MateTrain({ id }: { id: string }) {
   return (
     <>
       <Portal target="#left" style={{ height: "100%" }}>
-        <Box w="100%" h="100%" style={{ containerType: "size" }}>
-          <div className={styles.frame}>
+        <Box className={layout.stage}>
+          <div className={layout.frame}>
             <Box className={classes.chessboard} data-board-frame="">
               <Chessground
                 ref={cgRef}
@@ -346,7 +347,7 @@ function MateTrain({ id }: { id: string }) {
                 />
               )}
             </Box>
-            <div className={styles.controls}>
+            <div className={layout.tools}>
               <div className={controls.row}>
                 <ControlButton
                   icon={<IconArrowBackUp size={17} />}

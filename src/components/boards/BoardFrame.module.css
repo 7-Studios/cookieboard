@@ -1,0 +1,70 @@
+/* All full-size boards share one square, including screens without clocks or an eval bar.
+   The resizable pane, rather than the viewport, determines the limiting dimension. */
+.stage {
+  container: board-stage / size;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  display: grid;
+  place-items: center;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.frame {
+  --player-height: 2rem;
+  --player-gap: 4px;
+  --players: calc(2 * (var(--player-height) + var(--player-gap)));
+  --eval-space: 37px;
+  --tools-space: 44px;
+  --board-side: max(0px, min(100cqw - 2 * var(--tools-space), 100cqh - var(--players)));
+  position: relative;
+  width: var(--board-side);
+}
+.row {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  margin-block: var(--player-gap);
+  margin-left: calc(-1 * var(--eval-space));
+  height: var(--board-side);
+}
+.tools {
+  position: absolute;
+  left: calc(100% + 8px);
+  width: 36px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.frame .tools > * {
+  flex-direction: column;
+  justify-content: safe center;
+  height: auto;
+  max-height: var(--board-side);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.tools > * > button {
+  flex-shrink: 0;
+}
+/* In tall panes use the space below the players and give the files more room. */
+@container board-stage (aspect-ratio < 0.96) {
+  .frame {
+    --board-side: max(
+      0px,
+      min(100cqw - var(--eval-space), 100cqh - var(--players) - var(--tools-space))
+    );
+    margin-left: var(--eval-space);
+    margin-bottom: var(--tools-space);
+  }
+  .tools {
+    top: calc(50% + var(--board-side) / 2 + var(--players) / 2 + 4px);
+    left: 0;
+    width: 100%;
+    transform: none;
+  }
+  .frame .tools > * {
+    flex-direction: row;
+    height: 2.25rem;
+    overflow: auto;
+  }
+}

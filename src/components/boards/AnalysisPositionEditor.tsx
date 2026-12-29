@@ -1,3 +1,4 @@
+import layout from "@/components/boards/BoardFrame.module.css";
 import {
   ActionIcon,
   Button,
@@ -364,8 +365,8 @@ export default function AnalysisPositionEditor() {
   return (
     <>
       <Portal target="#left" style={{ height: "100%" }}>
-        <div className={css.left}>
-          <div className={css.boardArea}>
+        <div className={layout.stage}>
+          <div className={layout.frame}>
             <div
               ref={board}
               className={css.board}
@@ -405,20 +406,20 @@ export default function AnalysisPositionEditor() {
                 setBoardFen={(placement) => commit(editBoard(fen, placement))}
               />
             </div>
+            <Group className={css.shortcuts} wrap="nowrap" justify="space-between">
+              <Text size="sm" c="dimmed" truncate>
+                {t("Editor.Shortcuts")}
+              </Text>
+              <Button
+                variant="subtle"
+                size="compact-sm"
+                leftSection={<IconArrowsExchange size={16} />}
+                onClick={() => setOrientation(orientation === "white" ? "black" : "white")}
+              >
+                {t("Editor.Flip")}
+              </Button>
+            </Group>
           </div>
-          <Group justify="space-between">
-            <Text size="sm" c="dimmed">
-              {t("Editor.Shortcuts")}
-            </Text>
-            <Button
-              variant="subtle"
-              size="compact-sm"
-              leftSection={<IconArrowsExchange size={16} />}
-              onClick={() => setOrientation(orientation === "white" ? "black" : "white")}
-            >
-              {t("Editor.Flip")}
-            </Button>
-          </Group>
         </div>
       </Portal>
       <Portal target="#topRight" style={{ height: "100%" }}>

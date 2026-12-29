@@ -1,3 +1,4 @@
+import layout from "@/components/boards/BoardFrame.module.css";
 import type { DrawBrushes, DrawShape } from "@lichess-org/chessground/draw";
 import type { Key } from "@lichess-org/chessground/types";
 import { ActionIcon, Alert, Box, Button, Group, Loader, Portal, Text } from "@mantine/core";
@@ -1146,8 +1147,8 @@ function OpeningTrain({ id }: { id: string }) {
   return (
     <>
       <Portal target="#left" style={{ height: "100%" }}>
-        <Box w="100%" h="100%" style={{ containerType: "size" }}>
-          <div className={own.frame}>
+        <Box className={layout.stage}>
+          <div className={layout.frame}>
             <div className={own.bar}>
               {playing ? (
                 <>
@@ -1165,7 +1166,7 @@ function OpeningTrain({ id }: { id: string }) {
                 </>
               )}
             </div>
-            <div className={own.board}>
+            <div className={layout.row}>
               <div className={own.eval} onClick={() => !evalOpen && setEvalOpen(true)}>
                 {playing && evalOpen && <EvalBar score={score} orientation={orientation} />}
               </div>
@@ -1241,7 +1242,7 @@ function OpeningTrain({ id }: { id: string }) {
                 </Text>
               )}
             </div>
-            <div className={own.controls}>
+            <div className={layout.tools}>
               <div className={controls.row}>
                 {playing ? (
                   <>

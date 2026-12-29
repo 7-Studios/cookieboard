@@ -3,7 +3,8 @@
   display: flex;
   flex-direction: column;
   height: 100%;
-  padding: 10px 12px 12px;
+  /* Match the tab strip and Mosaic tile insets on the board pages. */
+  padding: 8px 11px 15px;
   container: warmup / inline-size;
 }
 .header {
@@ -24,21 +25,11 @@
 .layout {
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 3fr) minmax(0, 2fr);
-  gap: 12px;
+  gap: 6px;
   flex: 1;
   min-height: 0;
 }
-.stage {
-  display: flex;
-  justify-content: center;
-  container-type: size;
-}
-.board {
-  flex-shrink: 0;
-  align-self: flex-start;
-  width: min(100cqw, 100cqh);
-}
-@container warmup (max-width: 850px) {
+@container warmup (width < 844px) {
   .layout {
     grid-template: repeat(2, minmax(0, 1fr)) / minmax(0, 1fr);
   }

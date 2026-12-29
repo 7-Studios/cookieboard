@@ -15,8 +15,7 @@ import {
   remember,
   type Score,
   type Stage,
-  STAGE_SECONDS,
-  STAGES,
+  type WarmupPlan,
   type WarmupPosition,
   type WarmupResult,
   warmupSeenAtom,
@@ -28,7 +27,7 @@ import { type Answer, WarmupExercise } from "./WarmupExercise";
 import { WarmupOpenings } from "./WarmupOpenings";
 
 /** Each stage says what comes and starts by itself after this. */
-const INTRO_MS = 5000;
+const INTRO_MS = 3000;
 /** Positions in a row left to run out of time before the session waits for the player. */
 const AWAY = 2;
 
@@ -48,13 +47,6 @@ interface Run {
   missed: number;
 }
 
-/** The stages that have something to show, in order. */
-function stagesOf(data: WarmupData): Stage[] {
-  return STAGES.filter((stage) =>
-    stage === "opening" ? data.openings.length > 0 : data.pool.some((p) => p.level === stage),
-  );
-}
-
 const scoreOf = (marks: boolean[]): Score => ({
   right: marks.filter(Boolean).length,
   total: marks.length,
@@ -62,42 +54,50 @@ const scoreOf = (marks: boolean[]): Score => ({
 
 export function WarmupSession({
   data,
+  plan,
   onClose,
   onDone,
 }: {
   data: WarmupData;
+  plan: WarmupPlan;
   onClose: () => void;
   onDone: (result: WarmupResult, missed: number) => void;
 }) {
   const { t } = useTranslation();
   const engine = usePuzzleEngine();
-  const [stages] = useState(() => stagesOf(data));
+  const { stages, seconds: budgets } = plan;
   const [seen, setSeen] = useAtom(warmupSeenAtom);
   const setReviews = useSetAtom(reviewsAtom);
-  const [run, setRun] = useState<Run>({
-    stage: 0,
-    started: null,
-    item: null,
-    used: [],
-    marks: { wake: [], see: [], decide: [] },
-    pace: { rung: 0, streak: 0 },
-    late: 0,
-    paused: null,
-    missed: 0,
+  const [run, setRun] = useState<Run>(() => {
+    const first = stages[0];
+    const pace = first === "opening" ? { rung: 0, streak: 0 } : firstPace(first);
+    const item = first === "opening" ? null : nextPosition(data.pool, first, pace, seen, []);
+    return {
+      stage: 0,
+      started: Date.now(),
+      item,
+      used: item ? [item] : [],
+      marks: { wake: [], see: [], decide: [] },
+      pace,
+      late: 0,
+      paused: null,
+      missed: 0,
+    };
   });
   const { started, item, marks, paused } = run;
   const stage = stages[run.stage];
   const now = useNow(started !== null && paused === null, 500);
-  const seconds = STAGE_SECONDS[stage];
+  const seconds = budgets[stage];
   const elapsed =
     started === null ? 0 : Math.min(seconds, Math.max(0, ((paused ?? now) - started) / 1000));
-  const total = stages.reduce((sum, s) => sum + STAGE_SECONDS[s], 0);
-  const remaining = stages.slice(run.stage).reduce((sum, s) => sum + STAGE_SECONDS[s], 0) - elapsed;
+  const total = stages.reduce((sum, s) => sum + budgets[s], 0);
+  const remaining = stages.slice(run.stage).reduce((sum, s) => sum + budgets[s], 0) - elapsed;
 
   const finish = (opening: Score) =>
     onDone(
       {
         at: Date.now(),
+        minutes: plan.minutes,
         scores: {
           wake: scoreOf(marks.wake),
           see: scoreOf(marks.see),
@@ -174,7 +174,7 @@ export function WarmupSession({
       </div>
       <div
         className={css.track}
-        style={{ gridTemplateColumns: stages.map((s) => `${STAGE_SECONDS[s] + 60}fr`).join(" ") }}
+        style={{ gridTemplateColumns: stages.map((s) => `${budgets[s] + 60}fr`).join(" ") }}
       >
         {stages.map((s, i) => (
           <div key={s} aria-current={i === run.stage ? "step" : undefined}>
@@ -219,7 +219,13 @@ export function WarmupSession({
           </section>
         </div>
       ) : stage === "opening" ? (
-        <WarmupOpenings lines={data.openings} started={started} onDone={finish}>
+        <WarmupOpenings
+          engine={engine}
+          lines={data.openings}
+          started={started}
+          seconds={seconds}
+          onDone={finish}
+        >
           {track}
         </WarmupOpenings>
       ) : (

@@ -1,3 +1,4 @@
+import layout from "@/components/boards/BoardFrame.module.css";
 import type { Key } from "@lichess-org/chessground/types";
 import { Button, CloseButton, Modal } from "@mantine/core";
 import {
@@ -616,46 +617,50 @@ function Position({
 
   return (
     <div className={styles.layout}>
-      <div className={styles.stage}>
-        <div className={styles.eval} onClick={() => !evalOpen && setEvalOpen(true)}>
-          {evalOpen && <EvalBar score={score} orientation={color} />}
-        </div>
-        <div className={styles.board}>
-          <div ref={boardRef} className={boardClasses.chessboard}>
-            <div className={styles.clip}>
-              <Chessground
-                fen={boardFen}
-                orientation={color}
-                turnColor={played?.turn ?? color}
-                coordinates={showCoordinates !== "no"}
-                check={played ? played.check && played.turn : pos.isCheck() && color}
-                lastMove={moveHighlight ? squares : undefined}
-                highlight={{
-                  lastMove: true,
-                  check: true,
-                  custom: new Map(tone ? squares?.map((key) => [key, `cb-cls-${tone}`]) : []),
-                }}
-                drawable={{ enabled: true, visible: true, autoShapes: arrow }}
-                movable={{
-                  free: false,
-                  color: exploring
-                    ? board.turn
-                    : asking && !chainWaiting(chain) && !wrong?.onBoard && !shown
-                      ? color
-                      : undefined,
-                  dests: chessgroundDests(board),
-                  showDests,
-                  events: { after: play },
-                }}
-              />
+      <div className={page ? layout.stage : styles.stage}>
+        <div className={page ? layout.frame : styles.unframed}>
+          <div className={page ? layout.row : styles.unframed}>
+            <div className={styles.eval} onClick={() => !evalOpen && setEvalOpen(true)}>
+              {evalOpen && <EvalBar score={score} orientation={color} />}
             </div>
-            <BoardBadge
-              classification={free ? grade.classification : tone === "best" ? "best" : null}
-              analysing={grade.pending}
-              square={played?.to}
-              orientation={color}
-              containerRef={boardRef}
-            />
+            <div className={styles.board}>
+              <div ref={boardRef} className={boardClasses.chessboard}>
+                <div className={styles.clip}>
+                  <Chessground
+                    fen={boardFen}
+                    orientation={color}
+                    turnColor={played?.turn ?? color}
+                    coordinates={showCoordinates !== "no"}
+                    check={played ? played.check && played.turn : pos.isCheck() && color}
+                    lastMove={moveHighlight ? squares : undefined}
+                    highlight={{
+                      lastMove: true,
+                      check: true,
+                      custom: new Map(tone ? squares?.map((key) => [key, `cb-cls-${tone}`]) : []),
+                    }}
+                    drawable={{ enabled: true, visible: true, autoShapes: arrow }}
+                    movable={{
+                      free: false,
+                      color: exploring
+                        ? board.turn
+                        : asking && !chainWaiting(chain) && !wrong?.onBoard && !shown
+                          ? color
+                          : undefined,
+                      dests: chessgroundDests(board),
+                      showDests,
+                      events: { after: play },
+                    }}
+                  />
+                </div>
+                <BoardBadge
+                  classification={free ? grade.classification : tone === "best" ? "best" : null}
+                  analysing={grade.pending}
+                  square={played?.to}
+                  orientation={color}
+                  containerRef={boardRef}
+                />
+              </div>
+            </div>
           </div>
         </div>
       </div>

@@ -1,6 +1,15 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
+import { commands, type BestMoves } from "@/bindings";
+import { checkAnswer } from "@/components/home/warmup/checkAnswer";
+import { afterBest } from "@/utils/accounts/practiceLines";
+import type { LocalEngine } from "@/utils/engines";
 import type { ClassifiedMove } from "@/utils/classification/types";
 import {
+    comparableWarmups,
+    DURATIONS,
+    STAGES,
+    STAGE_SECONDS,
+    warmupPlan,
     firstPace,
     type Level,
     nextPace,
@@ -8,6 +17,8 @@ import {
     offDay,
     openingLines,
     quickAnswer,
+    gradeLoss,
+    reference,
     remember,
     type Seen,
     usualShare,
@@ -16,6 +27,19 @@ import {
     type WarmupResult,
 } from "@/utils/accounts/warmup";
 import { daysLeft } from "@/utils/accounts/practice";
+
+test("all nonempty stage combinations allocate exactly the selected duration", () => {
+    expect(warmupPlan(10, [...STAGES]).seconds).toEqual(STAGE_SECONDS);
+    expect(() => warmupPlan(3, [])).toThrow("Select at least one warm-up stage");
+    for (const minutes of DURATIONS) {
+        for (let mask = 1; mask < 16; mask++) {
+            const selected = STAGES.filter((_, i) => mask & (1 << i));
+            const { seconds } = warmupPlan(minutes, selected);
+            expect(Object.values(seconds).reduce((sum, n) => sum + n, 0)).toBe(minutes * 60);
+            expect(STAGES.filter((stage) => seconds[stage] > 0)).toEqual(selected);
+        }
+    }
+});
 
 const DAY = 86_400_000;
 const NOW = 100 * DAY;
@@ -28,10 +52,10 @@ const position = (key: string, over: Partial<WarmupPosition> = {}): WarmupPositi
     color: "white",
     best: "a2a3",
     bestSan: "a3",
-    alsoGood: null,
+    line: [],
+    alternatives: [],
     last: null,
     mate: null,
-    win: 60,
     played: { uci: "h2h3", san: "h3" } as ClassifiedMove,
     puzzle: null,
     ...over,
@@ -70,19 +94,87 @@ test("three right answers bring harder positions, two wrong ones easier", () => 
 });
 
 test("an answer is known without the engine whenever the report settles it", () => {
-    const decide = position("a:decide", { level: "decide", kind: "several", alsoGood: "b2b3" });
-    expect(quickAnswer(decide, "a2a3", "a3")).toBe(true);
-    expect(quickAnswer(decide, "b2b3", "b3")).toBe(true);
-    expect(quickAnswer(decide, "h2h3", "h3")).toBe(false);
+    const decide = position("a:decide", {
+        level: "decide",
+        kind: "several",
+        alternatives: [
+            { uci: "b2b3", verdict: "excellent" },
+            { uci: "h2h3", verdict: "wrong" },
+        ],
+    });
+    expect(quickAnswer(decide, "a2a3", "a3")).toBe("best");
+    expect(quickAnswer(decide, "b2b3", "b3")).toBe("excellent");
+    expect(quickAnswer(decide, "h2h3", "h3")).toBe("wrong");
     expect(quickAnswer(decide, "c2c3", "c3")).toBeNull();
-    expect(quickAnswer({ ...decide, kind: "single" }, "c2c3", "c3")).toBe(false);
-    expect(quickAnswer(position("a:wake"), "c2c3", "c3")).toBe(false);
-    expect(quickAnswer(position("a:wake"), "c2c3", "c3#")).toBe(true);
+    expect(
+        quickAnswer(position("single", { level: "decide", kind: "single" }), "c2c3", "c3"),
+    ).toBeNull();
+    expect(quickAnswer(position("a:wake"), "c2c3", "c3")).toBeNull();
+    expect(quickAnswer(position("a:wake", { mate: 1 }), "c2c3", "c3#")).toBe("best");
     expect(quickAnswer(position("a:see", { mate: 2 }), "c2c3", "c3")).toBeNull();
     // Castling is the same move however it is written.
     const castle = position("a:wake", { best: "e1h1" });
-    expect(quickAnswer(castle, "e1g1", "O-O")).toBe(true);
-    expect(quickAnswer(castle, "e1c1", "O-O-O")).toBe(false);
+    expect(quickAnswer(castle, "e1g1", "O-O")).toBe("best");
+    expect(quickAnswer(castle, "e1c1", "O-O-O")).toBeNull();
+});
+
+test("excellent alternatives count across all report lines, for either color", () => {
+    const pv = (uci: string, value: number, type = "cp") =>
+        ({ uciMoves: [uci], sanMoves: [uci], score: { value: { type, value } } }) as BestMoves;
+    for (const color of ["white", "black"] as const) {
+        const sign = color === "white" ? 1 : -1;
+        const ref = reference(
+            [pv("a2a3", 0), pv("b2b3", -10 * sign), pv("c2c3", -18 * sign), pv("d2d3", -40 * sign)],
+            color,
+        );
+        const p = position("a", { ...ref, color, level: "see" });
+        expect(quickAnswer(p, "c2c3", "c3")).toBe("excellent");
+        expect(quickAnswer(p, "d2d3", "d3")).toBe("wrong");
+        expect(quickAnswer({ ...p, level: "decide" }, "d2d3", "d3")).toBe("good");
+        const mate = position("m", {
+            ...reference(
+                [
+                    pv("a2a3", 2 * sign, "mate"),
+                    pv("b2b3", 2 * sign, "mate"),
+                    pv("c2c3", 3 * sign, "mate"),
+                ],
+                color,
+            ),
+            color,
+        });
+        expect(quickAnswer(mate, "b2b3", "b3")).toBe("excellent");
+        expect(quickAnswer(mate, "c2c3", "c3")).toBe("wrong");
+        expect(quickAnswer({ ...mate, mate: 1 }, "b2b3", "b3")).toBe("wrong");
+    }
+    expect(gradeLoss(2, false)).toBe("wrong");
+    expect(gradeLoss(5, true)).toBe("wrong");
+});
+
+test("the engine checks unlisted moves even for a supposedly unique tactic", async () => {
+    const p = position("a", { level: "see", kind: "fork" });
+    const engine = { path: "test" } as LocalEngine;
+    const step = afterBest(p.fen, "c2c3")!;
+    const search = vi.spyOn(commands, "analyzeGame");
+    const scores = (after: number) =>
+        ({
+            status: "ok",
+            data: [20, after].map((value) => ({
+                best: [{ score: { value: { type: "cp", value } } }],
+            })),
+        }) as Awaited<ReturnType<typeof commands.analyzeGame>>;
+    try {
+        search
+            .mockResolvedValueOnce(scores(6))
+            .mockResolvedValueOnce(scores(-150))
+            .mockRejectedValueOnce(new Error("offline"));
+        expect(await checkAnswer(engine, p, step)).toBe("excellent");
+        expect(await checkAnswer(engine, p, step)).toBe("wrong");
+        expect(await checkAnswer(engine, p, step)).toBe("unverified");
+        expect(await checkAnswer(engine, { ...p, mate: 1 }, step)).toBe("wrong");
+        expect(search).toHaveBeenCalledTimes(3);
+    } finally {
+        search.mockRestore();
+    }
 });
 
 const result = (right: number, at = NOW): WarmupResult => ({
@@ -97,6 +189,11 @@ const result = (right: number, at = NOW): WarmupResult => ({
 
 test("a warm-up is only compared after five others, and only a clear drop counts", () => {
     const usual = Array.from({ length: 5 }, () => result(7));
+    const old = result(5);
+    const short = { ...old, minutes: 3 as const };
+    const partial = { ...old, scores: { ...old.scores, wake: { right: 0, total: 0 } } };
+    expect(comparableWarmups({ ...old, minutes: 10 }, [old, short, partial])).toEqual([old]);
+    expect(comparableWarmups(short, [old, short, partial])).toEqual([short]);
     expect(usualShare(usual.slice(1), "wake")).toBeNull();
     expect(usualShare(usual, "wake")).toBe(0.7);
     expect(usualShare(usual, "opening")).toBeNull();

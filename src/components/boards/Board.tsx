@@ -1,3 +1,4 @@
+import layout from "@/components/boards/BoardFrame.module.css";
 import type { DrawBrushes, DrawShape } from "@lichess-org/chessground/draw";
 import type { Key } from "@lichess-org/chessground/types";
 import { ActionIcon, Box, Center, Group, Text } from "@mantine/core";
@@ -112,9 +113,7 @@ const ALTERNATIVE_MAX_GAP = 2.5;
 const LARGE_BRUSH = 11;
 const MEDIUM_BRUSH = 7.5;
 const SMALL_BRUSH = 4;
-const BAR_HEIGHT = "1.9rem";
-/** The row of controls under the board, with its gap. */
-const CONTROLS_HEIGHT = "2.75rem";
+const BAR_HEIGHT = "var(--player-height)";
 
 interface ChessboardProps {
   analysisBoard?: boolean;
@@ -664,22 +663,8 @@ function Board({
 
   return (
     <>
-      <Box w="100%" h="100%" style={{ containerType: "size" }}>
-        <Box
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            width: "100%",
-            height: "100%",
-            gap: "0.5rem",
-            flexWrap: "nowrap",
-            // Visible: the classification badge and its animation stick out of the
-            // board on the h-file and the 8th rank, like chess.com.
-            overflow: "visible",
-            margin: "0 auto",
-            maxWidth: `calc(100cqh - 2 * ${BAR_HEIGHT} - 1rem - ${controls ? CONTROLS_HEIGHT : "0rem"} + 25px + var(--mantine-spacing-sm))`,
-          }}
-        >
+      <Box className={layout.stage}>
+        <Box className={layout.frame}>
           <BoardBar
             name={topPlayer}
             rating={orientation === "white" ? headers.black_elo : headers.white_elo}
@@ -706,15 +691,7 @@ function Board({
               />
             )}
           </BoardBar>
-          <Group
-            style={{
-              position: "relative",
-              flexWrap: "nowrap",
-              flex: 1,
-              minHeight: 0,
-            }}
-            gap="sm"
-          >
+          <Group className={layout.row} wrap="nowrap" gap={12}>
             {!previewing &&
               showComments &&
               outcomes.length === 0 &&
@@ -722,7 +699,7 @@ function Board({
               currentNode.annotations.length > 0 &&
               currentNode.move &&
               square !== undefined && (
-                <Box pl="2.5rem" w="100%" h="100%" pos="absolute">
+                <Box pl="var(--eval-space)" w="100%" h="100%" pos="absolute">
                   <Box pos="relative" w="100%" h="100%">
                     <AnnotationHint
                       orientation={orientation}
@@ -973,7 +950,7 @@ function Board({
               <Clock color={orientation} turn={turn} whiteTime={whiteTime} blackTime={blackTime} />
             )}
           </BoardBar>
-          {controls}
+          {controls && <div className={layout.tools}>{controls}</div>}
         </Box>
       </Box>
       <FideInfo opened={whiteFideOpen} setOpened={setWhiteFideOpen} name={headers.white} />

@@ -314,22 +314,19 @@
 .page .layout {
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 3fr) minmax(0, 2fr);
-  gap: 12px;
+  gap: 6px;
   flex: 1;
   min-height: 0;
 }
-.page .stage {
-  align-self: stretch;
-  justify-content: center;
-  container-type: size;
-}
 .page .board {
-  /* Beside the evaluation bar and its gap. */
-  width: min(100cqw - 37px, 100cqh);
+  width: var(--board-side);
   min-width: 0;
 }
 .page .eval {
-  height: min(100cqw - 37px, 100cqh);
+  height: var(--board-side);
+}
+.unframed {
+  display: contents;
 }
 .page .clip {
   border-radius: 0;
@@ -346,7 +343,7 @@
   border-radius: var(--cb-radius-md);
   background: var(--cb-surface);
 }
-@container practice (max-width: 850px) {
+@container practice (width < 844px) {
   .page .layout {
     grid-template: repeat(2, minmax(0, 1fr)) / minmax(0, 1fr);
   }
