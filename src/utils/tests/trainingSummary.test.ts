@@ -31,7 +31,9 @@ const report = {
 
 test("only the player's own moves after the start of the training count", () => {
     const summary = summarizeTraining(report, "white", 2, []);
-    expect(summary).toMatchObject({ accuracy: 60, unaided: 60, aidedMoves: 0 });
+    expect(summary).toMatchObject({ aidedMoves: 0 });
+    expect(summary.accuracy).toBeCloseTo(49.3, 1);
+    expect(summary.unaided).toBeCloseTo(49.3, 1);
     expect(summary).toMatchObject({ mistakes: 1, blunders: 1 });
     expect(summary.moments.map((m) => m.ply)).toEqual([3, 5]);
     expect(summary.biggest?.ply).toBe(5);
@@ -39,7 +41,9 @@ test("only the player's own moves after the start of the training count", () => 
 
 test("moves played with help are told apart, whatever their move counters", () => {
     const summary = summarizeTraining(report, "white", 2, [positionKey("position7 w - - 9 40")]);
-    expect(summary).toMatchObject({ accuracy: 60, unaided: 40, aidedMoves: 1 });
+    expect(summary).toMatchObject({ aidedMoves: 1 });
+    expect(summary.accuracy).toBeCloseTo(49.3, 1);
+    expect(summary.unaided).toBeCloseTo(34.6, 1);
 });
 
 test("a training left before a move has nothing to grade", () => {

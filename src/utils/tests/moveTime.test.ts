@@ -20,6 +20,7 @@ const score = (g: Game, classes: string): [string, Accuracy] => [
             white: { classes } as never,
             black: { classes } as never,
             phases: null,
+            classifier: 2,
         },
     },
 ];

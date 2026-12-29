@@ -27,6 +27,8 @@ export const CLASSIFICATION_CONFIG = {
     brilliantMaxWinBefore: 97,
     /** Brilliant: the resulting position must keep at least this win%. */
     brilliantMinWinAfter: 50,
+    /** Brilliant: without the sacrifice, the mover must not be winning easily anyway. */
+    brilliantMaxAlternative: 85,
 
     /** Minimum advantage offered by the opponent to detect a non-material opportunity. */
     missOpponentErrorMin: 10,

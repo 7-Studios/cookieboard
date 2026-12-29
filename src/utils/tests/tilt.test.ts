@@ -40,7 +40,7 @@ function score(accuracy: number, errors: number[] = []): Accuracy {
     return {
         white: accuracy,
         black: 72,
-        patterns: { white: pattern, black: pattern, phases: null },
+        patterns: { white: pattern, black: pattern, phases: null, classifier: 2 },
     };
 }
 const games = Array.from({ length: 51 }, (_, i) => game(i));

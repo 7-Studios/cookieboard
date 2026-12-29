@@ -1,5 +1,5 @@
 import type { DrawShape } from "@lichess-org/chessground/draw";
-import { type Move, parseUci } from "chessops";
+import { makeUci, type Move, parseUci } from "chessops";
 import { INITIAL_FEN, makeFen } from "chessops/fen";
 import { makeSan, parseSan } from "chessops/san";
 import { type Draft, produce } from "immer";
@@ -13,6 +13,7 @@ import { parseSanOrUci, positionFromFen } from "@/utils/chessops";
 import { isPrefix } from "@/utils/misc";
 import { getAnnotation } from "@/utils/score";
 import { findMoveClassification } from "@/utils/classification/lookup";
+import { isSacrifice } from "@/utils/classification/sacrifice";
 import type { ClassifiedMove } from "@/utils/classification/types";
 import { playMoveSound } from "@/utils/sound";
 import {
@@ -901,7 +902,7 @@ function addAnalysis(
                 curScore.value,
                 color,
                 prevMoves,
-                analysis[i].is_sacrifice,
+                !!parent && !!cur.move && isSacrifice(parent.fen, makeUci(cur.move)),
                 cur.san || "",
             );
             if (annotation) {

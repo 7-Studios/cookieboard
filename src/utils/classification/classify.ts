@@ -7,6 +7,7 @@ import { makeSan } from "chessops/san";
 import type { ScoreValue } from "@/bindings";
 import { positionFromFen } from "@/utils/chessops";
 import { type ClassificationConfig, CLASSIFICATION_CONFIG } from "./config";
+import { isSacrifice, materialBalance, PIECE_VALUE } from "./sacrifice";
 import {
     type Classification,
     type ClassifiedMove,
@@ -79,11 +80,31 @@ export function winPercent(score: ScoreValue, color: Color): number {
     return color === "white" ? white : 100 - white;
 }
 
-/** Lichess move accuracy from the mover's win% before and after the move. */
+/** Loss (win% points) around which a move's accuracy falls fastest. */
+const ACCURACY_LOSS_SCALE = 13.5;
+/** How sharply it falls there: small losses cost almost nothing. */
+const ACCURACY_SHARPNESS = 2.2;
+/** The worst move is worth e^-2.5 = 8%: past ~30 points a bigger blunder costs no more. */
+const ACCURACY_BLUNDER_COST = 2.5;
+
+/**
+ * Accuracy of one move from the mover's win% before and after it. Fitted with
+ * {@link meanAccuracy} on 110 games chess.com reviewed (players rated 250-900), by
+ * Stockfish at short times: mean error 4.4 points on games left out of the fit, against
+ * 10.6 for the Lichess formula, which was generous with bad games and too hard on a
+ * single blunder in a good one.
+ */
 export function moveAccuracy(winBefore: number, winAfter: number): number {
-    const diff = Math.max(0, winBefore - winAfter);
-    const raw = 103.1668 * Math.exp(-0.04354 * diff) - 3.1669 + 1;
-    return Math.max(0, Math.min(100, raw));
+    const loss = Math.max(0, winBefore - winAfter);
+    const severity = 1 - Math.exp(-((loss / ACCURACY_LOSS_SCALE) ** ACCURACY_SHARPNESS));
+    return 100 * Math.exp(-ACCURACY_BLUNDER_COST * severity);
+}
+
+/** Accuracy over several moves (a game, a phase, a drill): their geometric mean. */
+export function meanAccuracy(accuracies: number[]): number | null {
+    if (accuracies.length === 0) return null;
+    const logs = accuracies.reduce((sum, a) => sum + Math.log(Math.max(1, a)), 0);
+    return Math.min(100, Math.exp(logs / accuracies.length));
 }
 
 function bucket(win: number, cfg: ClassificationConfig): -1 | 0 | 1 {
@@ -116,6 +137,19 @@ interface MoveFacts {
     missedFork: boolean;
 }
 
+function canBeBrilliant(
+    winBefore: number,
+    winAfter: number,
+    loss: number,
+    cfg: ClassificationConfig,
+): boolean {
+    return (
+        loss < cfg.excellent &&
+        winAfter >= cfg.brilliantMinWinAfter &&
+        winBefore < cfg.brilliantMaxWinBefore
+    );
+}
+
 /** Pure decision table. Exported for unit tests. */
 export function classifyMove(f: MoveFacts, cfg: ClassificationConfig): Classification {
     // The only legal move is the engine move (chess.com's ten categories have no "forced").
@@ -124,11 +158,12 @@ export function classifyMove(f: MoveFacts, cfg: ClassificationConfig): Classific
     // a Good move would is classified on its own (chess.com: 4...Nc6 Inaccuracy).
     if (f.isBook && f.loss < cfg.good) return "book";
 
+    // What was there without the sacrifice: the second choice, or the engine's own move.
+    const otherwise = f.isBest ? f.secondBestWin : f.winBefore;
     if (
         f.isSacrifice &&
-        f.loss < cfg.excellent &&
-        f.winAfter >= cfg.brilliantMinWinAfter &&
-        f.winBefore < cfg.brilliantMaxWinBefore
+        canBeBrilliant(f.winBefore, f.winAfter, f.loss, cfg) &&
+        (otherwise === null || otherwise < cfg.brilliantMaxAlternative)
     ) {
         return "brilliant";
     }
@@ -166,19 +201,6 @@ export function classifyMove(f: MoveFacts, cfg: ClassificationConfig): Classific
     if (penalty < cfg.inaccuracy) return "inaccuracy";
     if (penalty < cfg.mistake) return "mistake";
     return "blunder";
-}
-
-const PIECE_VALUE = { pawn: 1, knight: 3, bishop: 3, rook: 5, queen: 9, king: 0 } as const;
-
-function materialBalance(pos: Position, color: Color): number {
-    let total = 0;
-    for (const role of Object.keys(PIECE_VALUE) as Role[]) {
-        total +=
-            (pos.board.pieces(color, role).size() -
-                pos.board.pieces(opposite(color), role).size()) *
-            PIECE_VALUE[role];
-    }
-    return total;
 }
 
 /**
@@ -237,68 +259,14 @@ export function bestMoveForks(fen: string, uci: string): boolean {
     return targets.length >= 2 && targets.some((role) => value(role) > value(piece.role));
 }
 
-function stdDev(xs: number[]): number {
-    const m = xs.reduce((a, b) => a + b, 0) / xs.length;
-    return Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / xs.length);
-}
-
-function harmonic(xs: number[]): number {
-    if (xs.length === 0) return 0;
-    return xs.length / xs.reduce((a, b) => a + 1 / Math.max(1, b), 0);
-}
-
-/**
- * Game accuracy: the Lichess formula (mean of a volatility-weighted mean and a
- * harmonic mean of the per-move accuracies) averaged with the plain mean.
- */
-export function gameAccuracy(
-    moves: ClassifiedMove[],
-    initialWhiteWin: number,
-): {
+/** Game accuracy of each player: the {@link meanAccuracy} of their moves. */
+export function gameAccuracy(moves: Pick<ClassifiedMove, "color" | "accuracy">[]): {
     white: number;
     black: number;
 } {
-    const whiteWins = [initialWhiteWin];
-    for (const m of moves) {
-        const last = whiteWins[whiteWins.length - 1];
-        whiteWins.push(
-            m.winAfter === null ? last : m.color === "white" ? m.winAfter : 100 - m.winAfter,
-        );
-    }
-
-    const windowSize = Math.max(2, Math.min(8, Math.floor(moves.length / 10)));
-    const windows: number[][] = [];
-    if (whiteWins.length >= windowSize) {
-        for (let i = 0; i < windowSize - 2; i++) windows.push(whiteWins.slice(0, windowSize));
-        for (let i = 0; i + windowSize <= whiteWins.length; i++) {
-            windows.push(whiteWins.slice(i, i + windowSize));
-        }
-    }
-    const weights = moves.map((_, i) =>
-        windows[i] ? Math.max(0.5, Math.min(12, stdDev(windows[i]))) : 1,
-    );
-
-    const result = { white: 0, black: 0 };
-    for (const color of ["white", "black"] as const) {
-        let weighted = 0;
-        let weightSum = 0;
-        const accs: number[] = [];
-        moves.forEach((m, i) => {
-            if (m.color !== color || m.accuracy === null) return;
-            weighted += m.accuracy * weights[i];
-            weightSum += weights[i];
-            accs.push(m.accuracy);
-        });
-        if (accs.length > 0) {
-            const lichess = (weighted / weightSum + harmonic(accs)) / 2;
-            const mean = accs.reduce((a, b) => a + b, 0) / accs.length;
-            // Lichess' formula alone punishes a single blunder hard in short games;
-            // averaging it with the plain mean matched chess.com's accuracy (72.4 /
-            // 58.9 vs 72.9 / 58.5 on luk7otemido x yoyo9761321).
-            result[color] = (lichess + mean) / 2;
-        }
-    }
-    return result;
+    const side = (color: Color) =>
+        meanAccuracy(moves.flatMap((m) => (m.color === color ? (m.accuracy ?? []) : []))) ?? 0;
+    return { white: side("white"), black: side("black") };
 }
 
 /** Classifies every move of the analysed main line. */
@@ -363,7 +331,10 @@ export function classifyGame(input: ClassifyInput): GameClassification {
                         (bestSan !== null && bestSan === san) ||
                         pos.isCheckmate() ||
                         keepsForcedMate(before[0]?.score.value, scoreAfter, color),
-                    isSacrifice: afterEntry?.is_sacrifice ?? false,
+                    // Judged here, not by the engine run's flag, so saved reports get it too.
+                    isSacrifice:
+                        canBeBrilliant(winBefore, winAfter, loss, cfg) &&
+                        isSacrifice(fenBefore, input.moves[i]),
                     winBefore,
                     winAfter,
                     loss,
@@ -403,8 +374,7 @@ export function classifyGame(input: ClassifyInput): GameClassification {
         });
     }
 
-    const initialScore = input.analysis[0]?.best[0]?.score.value;
-    const accuracy = gameAccuracy(moves, initialScore ? winPercent(initialScore, "white") : 50);
+    const accuracy = gameAccuracy(moves);
     white.accuracy = accuracy.white;
     black.accuracy = accuracy.black;
 

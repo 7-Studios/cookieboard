@@ -224,8 +224,9 @@ export function isBadMove(c: Classification): boolean {
 export function summarize(moves: UserMoveRecord[]) {
     const counts: Partial<Record<Classification, number>> = {};
     for (const m of moves) counts[m.classification] = (counts[m.classification] ?? 0) + 1;
-    const accuracy =
-        moves.length === 0 ? null : moves.reduce((s, m) => s + m.accuracy, 0) / moves.length;
+    // meanAccuracy from classification/classify, repeated because of the import rule above.
+    const logs = moves.reduce((sum, m) => sum + Math.log(Math.max(1, m.accuracy)), 0);
+    const accuracy = moves.length === 0 ? null : Math.min(100, Math.exp(logs / moves.length));
     return { counts, accuracy };
 }
 

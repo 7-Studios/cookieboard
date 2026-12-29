@@ -686,7 +686,11 @@ export type NormalizedGame = { id: number; fen: string; event: string; site: str
 export type OpeningBookConfig = { path: string; maxPly?: bigint }
 export type OutOpening = { name: string; fen: string }
 export type Outcome = "1-0" | "0-1" | "1/2-1/2" | "*"
-export type Patterns = { white: MovePattern; black: MovePattern; phases: PhaseAccuracies | null }
+export type Patterns = { white: MovePattern; black: MovePattern; phases: PhaseAccuracies | null; 
+/**
+ * Version of the classification rules that made the summary.
+ */
+classifier: number | null }
 export type PhaseAccuracies = { opening: SideAccuracy; middlegame: SideAccuracy; endgame: SideAccuracy }
 /**
  * Matching moves are counted for each way of guessing the player's move.

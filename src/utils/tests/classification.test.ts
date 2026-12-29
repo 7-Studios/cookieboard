@@ -12,6 +12,7 @@ import {
     winPercentFromCp,
 } from "@/utils/classification/classify";
 import { CLASSIFICATION_CONFIG } from "@/utils/classification/config";
+import { isSacrifice } from "@/utils/classification/sacrifice";
 
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const cfg = { ...CLASSIFICATION_CONFIG };
@@ -132,6 +133,10 @@ describe("classifyMove thresholds", () => {
         expect(classifyMove({ ...sac, winBefore: 99, winAfter: 99 }, cfg)).toBe("best");
         expect(classifyMove({ ...sac, winBefore: 40, winAfter: 40 }, cfg)).toBe("best");
         expect(classifyMove({ ...sac, isBest: false, loss: 3, winAfter: 57 }, cfg)).toBe("good");
+        // Winning easily without it too.
+        expect(classifyMove({ ...sac, winBefore: 91, winAfter: 91, secondBestWin: 90 }, cfg)).toBe(
+            "best",
+        );
     });
 
     test("great is the only good move and changes the expected result", () => {
@@ -240,6 +245,26 @@ describe("bestMoveForks", () => {
     test("a rook hitting a knight and a bishop is not", () => {
         const fen = "4k3/8/8/1n4b1/8/8/8/R3K3 w - - 0 1";
         expect(bestMoveForks(fen, "a1a5")).toBe(false);
+    });
+});
+
+describe("isSacrifice", () => {
+    test("offering a piece the opponent can take is one", () => {
+        // Greek gift: Bxh7+ gives a bishop for a pawn.
+        const greek = "rnbq1rk1/pppn1ppp/4p3/3pP3/1b1P4/2NB1N2/PPP2PPP/R1BQK2R w KQ - 0 7";
+        expect(isSacrifice(greek, "d3h7")).toBe(true);
+        expect(isSacrifice(greek, "e1g1")).toBe(false);
+    });
+
+    // luk7otemido x xadrezdechampagnat, 2026-12-28: these four were Brilliant, though the
+    // black queen is attacked, the captures are trades and nothing is given up.
+    test.each([
+        ["1r3rk1/pb1Q1pp1/1pn1pq1p/2b5/1PB1P3/P1N2N2/2P2PPP/R4RK1 b - - 0 12", "f8d8"],
+        ["1r1r2k1/pbQ2pp1/1pn1pq1p/2b5/1PB1P3/P1N2N2/2P2PPP/R4RK1 b - - 2 13", "c5d6"],
+        ["1b1r2k1/pb3pp1/1pn1pq1p/8/1PB5/P1N2N2/2P2PPP/3R1RK1 b - - 1 16", "d8d1"],
+        ["1b4k1/pb3pp1/1pn1pq1p/8/1PB5/P1N2N2/2P2PPP/3R2K1 b - - 0 17", "c6e5"],
+    ])("skipping a capture or trading is not (%s %s)", (fen, uci) => {
+        expect(isSacrifice(fen, uci)).toBe(false);
     });
 });
 
@@ -390,13 +415,27 @@ describe("gameAccuracy", () => {
     test("perfect play is 100%", () => {
         const moves = Array.from({ length: 20 }, (_, i) => ({
             color: i % 2 === 0 ? "white" : "black",
-            winAfter: i % 2 === 0 ? 55 : 45,
             accuracy: 100,
         })) as never;
-        const acc = gameAccuracy(moves, 55);
+        const acc = gameAccuracy(moves);
         expect(acc.white).toBeCloseTo(100);
         expect(acc.black).toBeCloseTo(100);
     });
+});
+
+test("one blunder in a good game costs less than steady errors", () => {
+    const side = (losses: number[]) =>
+        gameAccuracy(
+            losses.map((l) => ({ color: "white" as const, accuracy: moveAccuracy(100, 100 - l) })),
+        ).white;
+    // Losses of two games chess.com reviewed: 85.5 (the last move allowed mate) and 35.7.
+    const oneBlunder = side([1, 6, 1, 1, 8, 3, 1, 0, 0, 4, 0, 0, 0, 9, 0, 0, 2, 0, 3, 4, 94]);
+    const steady = side([
+        1, 0, 1, 5, 2, 3, 1, 3, 39, 28, 3, 3, 8, 15, 0, 26, 19, 18, 23, 22, 27, 0, 25, 2, 0, 0, 3,
+        4,
+    ]);
+    expect(oneBlunder).toBeGreaterThan(75);
+    expect(steady).toBeLessThan(50);
 });
 
 describe("phaseAccuracy", () => {
@@ -411,9 +450,12 @@ describe("phaseAccuracy", () => {
         ];
         // middlegame starts at move index 2 (ply 3), endgame at index 4 (ply 5)
         const acc = phaseAccuracy(moves, 2, 4);
-        expect(acc.opening).toEqual({ white: 100, black: 80 });
-        expect(acc.middlegame).toEqual({ white: 60, black: null });
-        expect(acc.endgame).toEqual({ white: 50, black: null });
-        expect(phaseAccuracy(moves, null, null).opening.white).toBe(70);
+        expect(acc.opening.white).toBeCloseTo(100);
+        expect(acc.opening.black).toBeCloseTo(80);
+        expect(acc.middlegame.white).toBeCloseTo(60);
+        expect(acc.middlegame.black).toBeNull();
+        expect(acc.endgame.white).toBeCloseTo(50);
+        expect(acc.endgame.black).toBeNull();
+        expect(phaseAccuracy(moves, null, null).opening.white).toBeCloseTo(66.9, 1);
     });
 });

@@ -1,4 +1,5 @@
 import type { Color } from "chessops";
+import { meanAccuracy } from "@/utils/classification/classify";
 import type { ClassifiedMove } from "@/utils/classification/types";
 import type { GameReport } from "@/utils/reports/format";
 import { reviewMistakes } from "@/utils/reports/mistakes";
@@ -9,10 +10,7 @@ export const positionKey = (fen: string) => fen.split(" ").slice(0, 4).join(" ")
 /** Positions worth another try, at most. */
 const MOMENTS = 5;
 
-const mean = (moves: ClassifiedMove[]) => {
-    const known = moves.flatMap((m) => m.accuracy ?? []);
-    return known.length ? known.reduce((a, b) => a + b, 0) / known.length : null;
-};
+const mean = (moves: ClassifiedMove[]) => meanAccuracy(moves.flatMap((m) => m.accuracy ?? []));
 
 /**
  * The player's side of a training game. Moves before its start were not theirs to find, and

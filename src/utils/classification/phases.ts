@@ -1,3 +1,4 @@
+import { meanAccuracy } from "./classify";
 import type { ClassifiedMove } from "./types";
 
 export const GAME_PHASES = ["opening", "middlegame", "endgame"] as const;
@@ -27,15 +28,13 @@ export function phaseAccuracy(
     endgamePly: number | null,
 ): PhaseAccuracies {
     const phaseOf = (ply: number) => phaseOfPly(ply, middlegamePly, endgamePly);
-    const sums: Record<string, { total: number; n: number }> = {};
+    const values: Record<string, number[]> = {};
     for (const m of moves) {
         if (m.accuracy === null) continue;
         const key = `${phaseOf(m.ply)}:${m.color}`;
-        sums[key] ??= { total: 0, n: 0 };
-        sums[key].total += m.accuracy;
-        sums[key].n++;
+        (values[key] ??= []).push(m.accuracy);
     }
-    const avg = (key: string) => (sums[key] ? sums[key].total / sums[key].n : null);
+    const avg = (key: string) => meanAccuracy(values[key] ?? []);
     return Object.fromEntries(
         GAME_PHASES.map((p) => [p, { white: avg(`${p}:white`), black: avg(`${p}:black`) }]),
     ) as PhaseAccuracies;

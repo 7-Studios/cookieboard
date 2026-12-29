@@ -70,6 +70,7 @@ function score(s: Side): Accuracy {
         patterns: {
             white: pattern,
             black: pattern,
+            classifier: 2,
             phases: {
                 opening: both(opening),
                 middlegame: both(middlegame),

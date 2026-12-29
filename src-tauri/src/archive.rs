@@ -113,6 +113,8 @@ pub struct Patterns {
     white: MovePattern,
     black: MovePattern,
     phases: Option<PhaseAccuracies>,
+    /// Version of the classification rules that made the summary.
+    classifier: Option<u32>,
 }
 
 #[derive(serde::Serialize, specta::Type)]

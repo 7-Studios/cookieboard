@@ -11,6 +11,9 @@ import { automaticId, readReport } from "./files";
 import { missedTactic, tacticAfter } from "./tactics";
 import { errorTheme } from "./themes";
 
+/** Raise when the categories or the accuracy change: older summaries are then rebuilt. */
+const CLASSIFIER_VERSION = 2;
+
 export function checked<T>(result: { status: "ok"; data: T } | { status: "error"; error: string }) {
     if (result.status === "error") throw new Error(result.error);
     return result.data;
@@ -91,7 +94,7 @@ export function summarize(report: GameReport) {
         };
     };
     return {
-        classifier: 1,
+        classifier: CLASSIFIER_VERSION,
         engine: report.engine.name,
         version: report.engine.version,
         mode: report.goMode,
@@ -145,7 +148,9 @@ async function backfill() {
             {
                 ...score,
                 complete: patterns?.white.errors != null,
-                detailed: patterns?.white.classes != null,
+                detailed:
+                    patterns?.white.classes != null &&
+                    (patterns.classifier ?? 1) >= CLASSIFIER_VERSION,
             },
         ]),
     );
@@ -158,7 +163,8 @@ async function backfill() {
             console.warn("Could not index report", name, error);
         }
     };
-    // Summaries from before the error list or the move categories are complete enough for the stats:
+    // Summaries from before the error list are read again first. The ones without the move
+    // categories, or by older classification rules, are complete enough for the stats:
     // they are upgraded in the background, without delaying the first load.
     const later: [string, string, string][] = [];
     for (const { hash, name } of checked(files)) {
@@ -175,7 +181,11 @@ async function backfill() {
             for (const [i, item] of later.entries()) {
                 await index(...item);
                 if ((i + 1) % 25 === 0 || i === later.length - 1)
-                    void mutate((key) => Array.isArray(key) && key[0] === "accountAccuracy");
+                    void mutate(
+                        (key) =>
+                            Array.isArray(key) &&
+                            (key[0] === "accountAccuracy" || key[0] === "game-report-stats"),
+                    );
             }
         })();
 }

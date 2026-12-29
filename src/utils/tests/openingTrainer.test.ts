@@ -197,7 +197,7 @@ describe("session end", () => {
             { ply: 5, san: "h3", classification: "inaccuracy", accuracy: 70, bestSan: "Bc4" },
         ]);
         expect(s.counts).toEqual({ book: 1, best: 1, inaccuracy: 1 });
-        expect(s.accuracy).toBeCloseTo(90);
+        expect(s.accuracy).toBeCloseTo(88.8, 1);
         expect(summarize([]).accuracy).toBeNull();
     });
 });
