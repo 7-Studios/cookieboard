@@ -39,8 +39,11 @@
   line-height: 1.45;
 }
 
-.play button {
+.actions {
   z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
   margin-top: auto;
 }
 

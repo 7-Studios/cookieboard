@@ -16,6 +16,7 @@ import { Route as FilesRouteImport } from './routes/files'
 import { Route as GamesRouteImport } from './routes/games'
 import { Route as PracticeRouteImport } from './routes/practice'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as WarmupRouteImport } from './routes/warmup'
 import { Route as DatabasesIndexRouteImport } from './routes/databases/index'
 import { Route as DatabasesDatabaseIdRouteImport } from './routes/databases/$databaseId'
 
@@ -54,6 +55,11 @@ const SettingsRoute = SettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WarmupRoute = WarmupRouteImport.update({
+  id: '/warmup',
+  path: '/warmup',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DatabasesIndexRoute = DatabasesIndexRouteImport.update({
   id: '/databases/',
   path: '/databases/',
@@ -73,6 +79,7 @@ export interface FileRoutesByFullPath {
   '/games': typeof GamesRoute
   '/practice': typeof PracticeRoute
   '/settings': typeof SettingsRoute
+  '/warmup': typeof WarmupRoute
   '/databases/$databaseId': typeof DatabasesDatabaseIdRoute
   '/databases/': typeof DatabasesIndexRoute
 }
@@ -84,6 +91,7 @@ export interface FileRoutesByTo {
   '/games': typeof GamesRoute
   '/practice': typeof PracticeRoute
   '/settings': typeof SettingsRoute
+  '/warmup': typeof WarmupRoute
   '/databases/$databaseId': typeof DatabasesDatabaseIdRoute
   '/databases': typeof DatabasesIndexRoute
 }
@@ -96,6 +104,7 @@ export interface FileRoutesById {
   '/games': typeof GamesRoute
   '/practice': typeof PracticeRoute
   '/settings': typeof SettingsRoute
+  '/warmup': typeof WarmupRoute
   '/databases/$databaseId': typeof DatabasesDatabaseIdRoute
   '/databases/': typeof DatabasesIndexRoute
 }
@@ -109,6 +118,7 @@ export interface FileRouteTypes {
     | '/games'
     | '/practice'
     | '/settings'
+    | '/warmup'
     | '/databases/$databaseId'
     | '/databases/'
   fileRoutesByTo: FileRoutesByTo
@@ -120,6 +130,7 @@ export interface FileRouteTypes {
     | '/games'
     | '/practice'
     | '/settings'
+    | '/warmup'
     | '/databases/$databaseId'
     | '/databases'
   id:
@@ -131,6 +142,7 @@ export interface FileRouteTypes {
     | '/games'
     | '/practice'
     | '/settings'
+    | '/warmup'
     | '/databases/$databaseId'
     | '/databases/'
   fileRoutesById: FileRoutesById
@@ -143,6 +155,7 @@ export interface RootRouteChildren {
   GamesRoute: typeof GamesRoute
   PracticeRoute: typeof PracticeRoute
   SettingsRoute: typeof SettingsRoute
+  WarmupRoute: typeof WarmupRoute
   DatabasesDatabaseIdRoute: typeof DatabasesDatabaseIdRoute
   DatabasesIndexRoute: typeof DatabasesIndexRoute
 }
@@ -198,6 +211,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/warmup': {
+      id: '/warmup'
+      path: '/warmup'
+      fullPath: '/warmup'
+      preLoaderRoute: typeof WarmupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/databases/': {
       id: '/databases/'
       path: '/databases'
@@ -223,6 +243,7 @@ const rootRouteChildren: RootRouteChildren = {
   GamesRoute: GamesRoute,
   PracticeRoute: PracticeRoute,
   SettingsRoute: SettingsRoute,
+  WarmupRoute: WarmupRoute,
   DatabasesDatabaseIdRoute: DatabasesDatabaseIdRoute,
   DatabasesIndexRoute: DatabasesIndexRoute,
 }

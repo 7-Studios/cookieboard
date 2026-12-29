@@ -9,7 +9,7 @@ const REVIEW_DAYS = [3, 7];
 /** Solved this many times, each on its day, an error is learned and not asked again. */
 export const LEARNED_HITS = REVIEW_DAYS.length + 1;
 
-/** Times an error was solved in a row, and when it last was. */
+/** Times an error was solved in a row, and when it last was. None after missing it in the warm-up. */
 export interface Review {
     hits: number;
     last: number;
@@ -29,6 +29,7 @@ const day = (time: number) => {
 /** Days until the error is asked again: 0 when it is due, null once learned. */
 export function daysLeft({ hits, last }: Review, now = Date.now()) {
     if (hits >= LEARNED_HITS) return null;
+    if (hits === 0) return 0;
     return Math.max(0, day(last) + REVIEW_DAYS[hits - 1] - day(now));
 }
 
